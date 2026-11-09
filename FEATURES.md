@@ -1,0 +1,124 @@
+# ComicCollect feature checklist
+
+☑ = built and covered by an automated test or checked on screen · ◐ = built, but not yet tried against the real
+outside service or device (no account, hardware or network was available) · ☐ = not built yet
+
+## 1. Supported formats & reading
+- ☑ CBZ/ZIP, CBR/RAR (RAR4 and RAR5 via UnRAR), PDF, EPUB. PDF pages are the page's embedded picture (scanned
+  comics); pure-text PDF pages show a clear "can't draw this page yet" message.
+- ☑ Responsive browsing on desktop, tablet and phone. The desktop window has everything; the built-in web reader
+  (`http://<host>:8585/`) covers browse, search, series, reading and progress on phones and tablets.
+- ☑ Reader modes: single page, double page (wide spreads shown alone), continuous webtoon scroll; fit screen /
+  width / height / original size, zoom.
+- ☑ Left-to-right and right-to-left (automatic for manga tagged in ComicInfo.xml; switchable per series).
+- ☑ Dedicated EPUB reader for text books (chapters, font size, light/dark page); image-only EPUBs open in the
+  comic reader.
+- ☑ On-the-fly conversion of WebP/BMP/other images to JPEG/PNG for clients that can't show them (`Accept`
+  header aware; `?convert=png|jpeg`).
+- ☑ Per-user read progress; Keep Reading and On Deck shelves on the home page (desktop, web, OPDS, API).
+- ☑ Full-text search (SQLite FTS5) plus filters: genre, author, publisher, tag, language, age rating, read
+  status, kind (issues/TPB/GN/one-shot), watched, collection; several sort orders.
+- ☑ Download single books, whole series and read lists (desktop: copy to a folder; API/web: file or ZIP).
+
+## 2. Library organisation
+- ☑ Multiple libraries, each with its own folder and settings.
+- ☑ Folder-based series detection (subfolder = series, file = book; files at the root are one-shots).
+- ☑ Collections (groups of series) and read lists (ordered books, reorderable).
+- ☑ Import ComicRack `.cbl` read lists (matched by series name, number and year).
+- ☑ One-shots folder option.
+- ☑ Import books from outside the libraries straight into a chosen series folder (Series › Manage).
+
+## 3. Metadata
+- ☑ Embedded metadata: ComicInfo.xml (archives), EPUB OPF (title, authors, series, ISBN…), PDF document info.
+- ☑ Manual editing of series and book details, with a lock so scans don't overwrite edits.
+- ☑ Roll book metadata up into the series (automatic for empty fields; on demand to overwrite).
+- ☑ Choose which book's cover represents the series; thumbnails generated automatically (background loading).
+- ☑ Local artwork: `cover.jpg`/`folder.jpg` for series and `<book name>.jpg` for books.
+- ☑ ISBN barcodes (EAN-13) read from the first and last pages (own decoder; tested on generated barcodes).
+- ◐ ComicVine (your API key; ≥1.1 s between requests, cached, back-off on 420/429): parsing is tested, but no
+  key was available for live calls.
+- ☑ comics.org (Grand Comics Database) lookups fill missing publisher, year and issue count (Series › Manage).
+  Checked against the live API.
+- ☑ Meta-tagging: ComicInfo.xml written during post-processing, or on demand for a book or whole series
+  ("manual post-processing"). CBR becomes CBZ when tagged.
+- ☑ series.json (Mylar schema) written per series folder and imported when present.
+- ☑ Annuals: detected from file names/ComicInfo, shown in their own section of the series, and ComicVine
+  "<Series> Annual" volumes are tracked under the main series.
+
+## 4. Watchlist, releases & story arcs
+- ◐ Watchlist of followed series, refreshed from ComicVine on a schedule.
+- ☑ Wanted list, download history, per-series pause / resume / refresh.
+- ◐ Weekly pull list: a week's releases with Watch / Want / Search now; 4 weeks ahead to 6 months back.
+- ◐ Story arcs: reading order, optional arc folder (issues copied in, numbered), want missing issues, make a
+  read list from an arc.
+- ☑ TPBs and GNs tracked as their own series kind, with their own folder naming in post-processing.
+- ◐ Scan an existing library, match series to ComicVine and want the missing issues (Settings › Libraries ›
+  Match to ComicVine).
+
+## 5. Searching & downloading
+- ◐ Download clients: SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent, Blackhole folder
+  (blackhole is tested; the others follow each client's public API but weren't run against real clients).
+- ◐ Indexers: several Newznab and Torznab indexers, raw/custom RSS feeds, and syncing indexers from Prowlarr
+  (feed parsing is tested).
+- ◐ Direct-download (DDL) providers: a search URL template returning direct file links; ComicCollect downloads
+  and post-processes the file itself.
+- ☑ RSS checks, scheduled searches and manual "search now".
+- ☑ Failed downloads: the release is blocklisted and a replacement search starts automatically.
+- ☑ Duplicate rules: prefer CBZ, prefer the larger file, keep existing or take the new copy.
+- ☑ Folder monitoring: files dropped in the watch folder are post-processed into the library.
+- ☑ The hand-off: post-processing renames, tags, converts and moves the file into the series folder, then scans
+  that folder, so the book appears in the library and the issue becomes "Downloaded" (end-to-end test).
+
+## 6. File management & maintenance
+- ☑ Token renaming (`$Series $Issue ($Year)`, `$Series ($Year)`, `$Volume`, `$Publisher`, `$Title`, `$Month`,
+  `$Type`, `$Arc`) with zero-padding and safe file names.
+- ☑ CBR→CBZ conversion: in the background after library scans (setting) and during post-processing.
+- ☑ Wrong extensions fixed automatically (a ZIP named .cbr becomes .cbz).
+- ☑ Duplicate files (by size, then SHA-256) and duplicate pages (page hashes) with page removal across books.
+- ☑ Trash bin with restore; optional "forget missing books after each scan".
+- ☑ Scanning on start-up, on an interval or manually; exclude patterns; file-type list; "ignore modified times"
+  for cloud drives.
+
+## 7. Users, access & security
+- ☑ Multiple users with per-library access, age-rating caps and label allow/deny rules.
+- ☑ Username/password (Argon2), API keys (stored hashed), "remember me" sessions.
+- ◐ OAuth2 / OpenID Connect single sign-on (authorization-code flow; not tried against a live provider).
+- ☑ Admin vs. reader roles; only admins manage downloads, indexers and settings (window and API).
+
+## 8. Sync, integrations & API
+- ☑ REST API for every feature, OpenAPI 3 document (`/api/v2/openapi.json`, `docs/openapi.json`), API-key auth.
+- ☑ OPDS 1.2 and OPDS 2 catalogs with OPDS-PSE page streaming and a reading-progression endpoint.
+- ◐ Kobo sync (EPUB library, downloads, covers, reading position both ways). Tested with simulated requests,
+  not on a Kobo.
+- ☑ KOReader progress sync (kosync protocol, partial-MD5 and file-name matching).
+- ◐ Mihon (Tachiyomi): a Komga-style `/api/v1` subset so the existing Komga extension can browse and read.
+  Tested with simulated requests, not with the app itself.
+- ◐ Notifications on snatch / download / failure: Discord, Telegram, Pushover, Slack, Gotify, e-mail (SMTP over
+  TLS), an Apprise API server, or any JSON webhook. Apprise itself is a Python program, so it's supported
+  through its HTTP API instead of being built in.
+
+## 9. Platform & administration
+- ◐ Windows (built and run), Linux, macOS, Raspberry Pi/ARM (portable Rust; not yet built on those systems).
+- ◐ Docker image (amd64 + arm64 via `docker buildx`) and sample `docker-compose.yml` (not built here: no Docker
+  on this machine).
+- ☐ (optional) Tray app. The desktop window already runs the server while open; a tray icon isn't built.
+- ☑ Ready for translation: interface text comes from `i18n/en.json`; drop `<code>.json` files into the data
+  folder's `i18n` folder. A test checks every key has English text.
+- ☑ Update check (daily, configurable feed) with a notice in the top bar.
+- ☑ Maintenance mode, database backup / restore, JSON export / import.
+- ☑ One-click diagnostic bundle (sanitised settings, system info, job log, redacted logs).
+- ☑ Background job dashboard (running, queued, finished; progress; cancel).
+
+## Non-functional requirements
+- ☑ 50,000+ books: paginated, virtualised grids and indexed queries. Test with 50,000 books / 2,500 series:
+  series page 167 ms, filtered list 5 ms, search 6 ms, On Deck 34 ms (debug build).
+- ☑ Long jobs run on worker threads, never block the window, and can be cancelled.
+- ☑ ComicVine rate limiting, caching (with stale fallback) and back-off.
+- ☑ Files are never changed without "Allow ComicCollect to change my files" (Settings › Safety) or an explicit
+  confirmation; removals go to the trash.
+- ☑ Secrets encrypted at rest (ChaCha20-Poly1305), passwords and API keys hashed, logs redacted.
+- ☑ Clear error messages and structured JSON-lines logs with rotation.
+
+## Deliverables
+- ☑ Source in a Git repository · ☑ README with install steps and screenshots · ☑ this checklist ·
+  ☑ automated tests (60) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).

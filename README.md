@@ -1,0 +1,123 @@
+# ComicCollect
+
+One self-hosted program that is both a **comic / manga / eBook library server and reader** and an **automated
+comic downloader and library manager**. It has one database, one user system and one API. Anything the downloader
+post-processes shows up in the library straight away.
+
+- Read CBZ, CBR (RAR4/RAR5), PDF and EPUB in a fast desktop reader, a phone-friendly web reader, or any
+  OPDS / KOReader / Kobo / Mihon app.
+- Organise libraries, series, collections and read lists; edit metadata; import ComicInfo.xml, EPUB details,
+  series.json and ComicRack reading lists.
+- Watch series on ComicVine, follow the weekly pull list and story arcs, search Newznab/Torznab indexers and
+  send releases to SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent or a blackhole folder.
+- Finished downloads are renamed, tagged, converted to CBZ and filed into the right series folder automatically.
+
+| Home | Reader | Series |
+|---|---|---|
+| ![Home](docs/screenshots/home.png) | ![Reader](docs/screenshots/reader.png) | ![Book](docs/screenshots/book.png) |
+| **Browse with filters** | **EPUB reader** | **Downloader** |
+| ![Browse](docs/screenshots/browse.png) | ![EPUB](docs/screenshots/epub-reader.png) | ![Downloader](docs/screenshots/downloader.png) |
+
+See [FEATURES.md](FEATURES.md) for the full checklist and [ARCHITECTURE.md](ARCHITECTURE.md) for the tech stack,
+design, data model and build phases.
+
+## Install
+
+### Desktop (Windows, macOS, Linux)
+
+1. Install Rust from <https://rustup.rs> (on Windows also install "Visual Studio Build Tools" with the C++ workload;
+   on Linux install `build-essential pkg-config libgtk-3-dev`).
+2. Build: `cargo build --release`
+3. Run: `target/release/comiccollect` (`comiccollect.exe` on Windows).
+
+On first start ComicCollect creates an **admin** account and a small generated **Sample Library**. The home page
+shows the admin password once, for signing in from phones, e-readers and browsers. Add your own folders under
+**Settings › Libraries**.
+
+### Headless / Raspberry Pi / NAS (no window)
+
+```sh
+cargo build --release --no-default-features      # server only, no GUI libraries needed
+COMICCOLLECT_ADMIN_PASSWORD=choose-one \
+COMICCOLLECT_LIBRARIES="Comics=/srv/comics;Manga=/srv/manga" \
+  target/release/comiccollect --server-only --data-dir /var/lib/comiccollect
+```
+
+The admin password is printed on first start if you don't set one. Run it as a service (systemd, NSSM on
+Windows, launchd on macOS) to keep it running.
+
+### Docker (amd64 and arm64)
+
+```sh
+docker compose up -d                 # uses the sample docker-compose.yml
+# or build a multi-arch image yourself:
+docker buildx build --platform linux/amd64,linux/arm64 -t comiccollect:latest .
+```
+
+Edit the folders in [docker-compose.yml](docker-compose.yml) first. Data lives in `/config`.
+
+## Using it
+
+| From | How |
+|---|---|
+| The desktop window | Everything: reading, browsing, downloader, settings, maintenance. |
+| A phone or tablet browser | `http://<computer>:8585/` (web reader: browse, search, read, progress). |
+| OPDS apps (Panels, Chunky, KyBook, Moon+…) | `http://<computer>:8585/opds/v1.2/catalog` or `/opds/v2/catalog`, with your username and password. Page streaming (OPDS-PSE) is supported. |
+| KOReader | Progress sync → custom server `http://<computer>:8585/koreader/<API key>` (any username/password). |
+| Kobo eReader | In `.kobo/Kobo/Kobo eReader.conf` set `api_endpoint=http://<computer>:8585/kobo/<API key>`. |
+| Mihon (Tachiyomi) | Install the Komga extension and point it at `http://<computer>:8585` with your username and password. |
+| Scripts | REST API at `/api/v2`, documented at `/api/docs` and in [docs/openapi.json](docs/openapi.json). Send `X-Api-Key: <key>`. |
+
+Create API keys under **Settings › Users › Edit**.
+
+## Configuration
+
+Settings are edited in the window (**Settings**) or through `PATCH /api/v2/settings`. They're stored in the
+database, and secrets (API keys, passwords) are encrypted with a key kept in `secret.key` beside it.
+
+| Where | What |
+|---|---|
+| Data folder | Windows `%APPDATA%\ComicCollect`, macOS `~/Library/Application Support/ComicCollect`, Linux `~/.local/share/ComicCollect`; override with `--data-dir` or `COMICCOLLECT_DATA`. Holds `comiccollect.db`, `thumbnails/`, `logs/`, `backups/`, `i18n/`. |
+| `COMICCOLLECT_ADMIN_PASSWORD` | Password for the first admin account. |
+| `COMICCOLLECT_LIBRARIES` | First start: `Name=/path;Other=/path2` libraries to create. |
+| `COMICCOLLECT_COMICVINE_KEY` | Your ComicVine API key. |
+| `--port` | Network server port (default 8585). |
+
+**Safety:** ComicCollect never renames, tags, converts or deletes files in your libraries unless **Settings ›
+Safety › Allow ComicCollect to change my files** is on, or you confirm a delete. Deleted files go to a trash bin
+you can restore from.
+
+**Renaming tokens:** `$Series $Issue $Year $Volume $VolumeN $Publisher $Title $Month $Type $Arc`. For example
+folder `$Series ($Year)` and file `$Series $Issue ($Year)` give `Saga (2012)/Saga 007 (2012).cbz`.
+
+**Translations:** copy `i18n/en.json` to `<data folder>/i18n/<code>.json`, translate the values, and pick the
+language under **Settings › Interface**.
+
+## Command line
+
+```
+comiccollect [--server-only] [--data-dir <folder>] [--port <n>] [--no-sample]
+             [--screenshot <file.png>] [--page <name>] [--openapi <file>]
+```
+
+`--screenshot` draws about 120 frames, saves a picture of the window and exits. `--page` opens a screen at
+start (`browse`, `series:<id>`, `read:<id>`, `downloader`, `settings`, …).
+
+## Development
+
+```sh
+cargo test        # 60 tests: formats, scanner, downloader hand-off, HTTP server end to end, 50k-book performance…
+cargo build       # desktop build
+cargo build --no-default-features   # server-only build
+```
+
+Source layout: `src/formats` (CBZ/CBR/PDF/EPUB), `src/scanner.rs`, `src/metadata` (ComicInfo, series.json, .cbl,
+ComicVine, GCD), `src/downloader` (indexers, clients, post-processing, watchlist, pull list, arcs),
+`src/server` (REST, Komga-compatible API, OPDS, KOReader, Kobo, SSO, web reader), `src/ui` (desktop window),
+`src/jobs.rs` + `src/tasks.rs` (background jobs and scheduler).
+
+## Licence
+
+MIT (see [LICENSE](LICENSE)). The code is original. CBR support compiles RARLAB's freeware **UnRAR** source
+through the `unrar` crate. Its licence allows free use for extracting archives (not for creating RAR files) and
+does not change ComicCollect's MIT licence. No code from Komga, Mylar3 or ComicTagger is included.

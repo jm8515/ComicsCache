@@ -1,0 +1,3404 @@
+{
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "in": "header",
+        "name": "X-Api-Key",
+        "type": "apiKey"
+      },
+      "basic": {
+        "scheme": "basic",
+        "type": "http"
+      },
+      "bearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "REST API for the ComicCollect library server, reader and downloader. Authenticate with an API key (X-Api-Key header or api_key query), a session (cookie or Bearer token from /api/v2/login), or HTTP Basic auth. Also available: a Komga-compatible subset at /api/v1 (for Mihon), OPDS at /opds/v1.2/catalog and /opds/v2/catalog, and KOReader sync at /koreader/{api_key}.",
+    "title": "ComicCollect API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/api/v2/arcs": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Story arcs.",
+        "tags": [
+          "Story arcs"
+        ]
+      },
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Create an arc; body {name, publisher?, comicvine_id?}.",
+        "tags": [
+          "Story arcs"
+        ]
+      }
+    },
+    "/api/v2/arcs/{id}": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "An arc's issues in reading order.",
+        "tags": [
+          "Story arcs"
+        ]
+      }
+    },
+    "/api/v2/arcs/{id}/refresh": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Reload an arc from ComicVine.",
+        "tags": [
+          "Story arcs"
+        ]
+      }
+    },
+    "/api/v2/books": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "List books. Query: q, series_id, library_id, readlist_id, read_status, format, sort (number|added|title|release), page, size.",
+        "tags": [
+          "Books"
+        ]
+      }
+    },
+    "/api/v2/books/{id}": {
+      "delete": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Delete the book file (to the trash); requires ?confirm=true.",
+        "tags": [
+          "Books"
+        ]
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "One book with your progress.",
+        "tags": [
+          "Books"
+        ]
+      },
+      "patch": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Edit book metadata.",
+        "tags": [
+          "Books"
+        ]
+      }
+    },
+    "/api/v2/books/{id}/convert": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Convert a CBR to CBZ.",
+        "tags": [
+          "Maintenance"
+        ]
+      }
+    },
+    "/api/v2/books/{id}/epub/chapters": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Number of chapters in a text EPUB.",
+        "tags": [
+          "Reading"
+        ]
+      }
+    },
+    "/api/v2/books/{id}/epub/chapters/{n}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "A chapter as simple blocks (heading, paragraph, image, rule).",
+        "tags": [
+          "Reading"
+        ]
+      }
+    },
+    "/api/v2/books/{id}/epub/resource": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "An image inside an EPUB; ?path=.",
+        "tags": [
+          "Reading"
+        ]
+      }
+    },
+    "/api/v2/books/{id}/file": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Download the original file.",
+        "tags": [
+          "Reading"
+        ]
+      }
+    },
+    "/api/v2/books/{id}/pages": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Page list.",
+        "tags": [
+          "Reading"
+        ]
+      }
+    },
+    "/api/v2/books/{id}/pages/{n}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "One page image (0-based). WebP and other formats are converted for clients that don't accept them; ?convert=png|jpeg forces a format.",
+        "tags": [
+          "Reading"
+        ]
+      }
+    },
+    "/api/v2/books/{id}/progress": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Clear progress (mark unread).",
+        "tags": [
+          "Reading"
+        ]
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Your progress.",
+        "tags": [
+          "Reading"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Save progress; body {page, completed?, locator?, device?}.",
+        "tags": [
+          "Reading"
+        ]
+      }
+    },
+    "/api/v2/books/{id}/tag": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Write ComicInfo.xml into the file (manual post-processing).",
+        "tags": [
+          "Metadata"
+        ]
+      }
+    },
+    "/api/v2/books/{id}/thumbnail": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Book cover thumbnail.",
+        "tags": [
+          "Reading"
+        ]
+      }
+    },
+    "/api/v2/clients": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Download clients.",
+        "tags": [
+          "Downloader"
+        ]
+      },
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Add a client; body {name, kind (sabnzbd|nzbget|qbittorrent|transmission|deluge|rtorrent|blackhole), url, username, password, api_key, category, directory}.",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/clients/{id}": {
+      "delete": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Delete a client.",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/clients/{id}/test": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Test a client.",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/collections": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "All collections.",
+        "tags": [
+          "Collections"
+        ]
+      },
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Create a collection; body {name}.",
+        "tags": [
+          "Collections"
+        ]
+      }
+    },
+    "/api/v2/collections/{id}": {
+      "delete": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Delete a collection.",
+        "tags": [
+          "Collections"
+        ]
+      }
+    },
+    "/api/v2/collections/{id}/series": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Series in a collection.",
+        "tags": [
+          "Collections"
+        ]
+      },
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Add a series; body {series_id}.",
+        "tags": [
+          "Collections"
+        ]
+      }
+    },
+    "/api/v2/collections/{id}/series/{series_id}": {
+      "delete": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "series_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Remove a series.",
+        "tags": [
+          "Collections"
+        ]
+      }
+    },
+    "/api/v2/comicvine/search": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Search ComicVine volumes; ?q=.",
+        "tags": [
+          "Releases"
+        ]
+      }
+    },
+    "/api/v2/downloads": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Download queue and results.",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/facets": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Values for filter menus (publishers, genres, tags, languages, authors).",
+        "tags": [
+          "Search"
+        ]
+      }
+    },
+    "/api/v2/history": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Snatch/download/failure history.",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/indexers": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Indexers.",
+        "tags": [
+          "Downloader"
+        ]
+      },
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Add an indexer; body {name, kind (newznab|torznab|rss|ddl), url, api_key, categories}.",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/indexers/sync-prowlarr": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Copy indexers from Prowlarr.",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/indexers/{id}": {
+      "delete": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Delete an indexer.",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/indexers/{id}/test": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Test an indexer.",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/issues/{id}": {
+      "patch": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Set an issue's status; body {status}.",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/issues/{id}/search": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Search indexers for one issue now.",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/jobs": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Running, queued and finished background jobs.",
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/api/v2/jobs/{id}/cancel": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Cancel a job.",
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/api/v2/libraries": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Libraries you can see.",
+        "tags": [
+          "Libraries"
+        ]
+      },
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Add a library; body {name, root_path, settings?}.",
+        "tags": [
+          "Libraries"
+        ]
+      }
+    },
+    "/api/v2/libraries/{id}": {
+      "delete": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Remove a library from ComicCollect (files are not touched).",
+        "tags": [
+          "Libraries"
+        ]
+      },
+      "patch": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Change a library's name, folder or settings.",
+        "tags": [
+          "Libraries"
+        ]
+      }
+    },
+    "/api/v2/libraries/{id}/match": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Match series to ComicVine; ?want_missing=true wants missing issues.",
+        "tags": [
+          "Libraries"
+        ]
+      }
+    },
+    "/api/v2/libraries/{id}/scan": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Queue a scan.",
+        "tags": [
+          "Libraries"
+        ]
+      }
+    },
+    "/api/v2/login": {
+      "post": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Sign in with username and password; body {username, password, remember}. Returns a session token and sets a cookie.",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v2/logout": {
+      "post": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "End the current session.",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v2/maintenance/backup": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Download a database backup.",
+        "tags": [
+          "Maintenance"
+        ]
+      },
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Save a database backup in the data folder.",
+        "tags": [
+          "Maintenance"
+        ]
+      }
+    },
+    "/api/v2/maintenance/diagnostics": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Download a diagnostic bundle (sanitized).",
+        "tags": [
+          "Maintenance"
+        ]
+      }
+    },
+    "/api/v2/maintenance/export": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Download a JSON export.",
+        "tags": [
+          "Maintenance"
+        ]
+      }
+    },
+    "/api/v2/maintenance/mode": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Turn maintenance mode on/off; body {on}.",
+        "tags": [
+          "Maintenance"
+        ]
+      }
+    },
+    "/api/v2/maintenance/system": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "System information.",
+        "tags": [
+          "Maintenance"
+        ]
+      }
+    },
+    "/api/v2/maintenance/trash": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Trash bin.",
+        "tags": [
+          "Maintenance"
+        ]
+      }
+    },
+    "/api/v2/maintenance/trash/empty": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Empty the trash; requires ?confirm=true.",
+        "tags": [
+          "Maintenance"
+        ]
+      }
+    },
+    "/api/v2/maintenance/trash/{id}/restore": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Restore from the trash.",
+        "tags": [
+          "Maintenance"
+        ]
+      }
+    },
+    "/api/v2/me": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "The signed-in user.",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v2/me/api-keys": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "List your API keys.",
+        "tags": [
+          "Auth"
+        ]
+      },
+      "post": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Create an API key; body {name}. The key is shown once.",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v2/me/api-keys/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Delete one of your API keys.",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v2/notifications": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Notification targets.",
+        "tags": [
+          "Notifications"
+        ]
+      },
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Add a target; body {kind, name, config{...}, on_snatch, on_download, on_fail}.",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v2/notifications/{id}": {
+      "delete": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Delete a target.",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v2/notifications/{id}/test": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Send a test notification.",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v2/postprocess": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Post-process a file or folder; body {path}.",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/pull-list": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "A week's releases; ?week=YYYY-MM-DD.",
+        "tags": [
+          "Releases"
+        ]
+      }
+    },
+    "/api/v2/pull-list/refresh": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Fetch a week's releases from ComicVine.",
+        "tags": [
+          "Releases"
+        ]
+      }
+    },
+    "/api/v2/readlists": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "All read lists.",
+        "tags": [
+          "Read lists"
+        ]
+      },
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Create a read list; body {name, summary?}.",
+        "tags": [
+          "Read lists"
+        ]
+      }
+    },
+    "/api/v2/readlists/import-cbl": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Import a ComicRack .cbl file (send the XML as the body).",
+        "tags": [
+          "Read lists"
+        ]
+      }
+    },
+    "/api/v2/readlists/{id}": {
+      "delete": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Delete a read list.",
+        "tags": [
+          "Read lists"
+        ]
+      }
+    },
+    "/api/v2/readlists/{id}/books": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Books in reading order.",
+        "tags": [
+          "Read lists"
+        ]
+      },
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Append a book; body {book_id}.",
+        "tags": [
+          "Read lists"
+        ]
+      }
+    },
+    "/api/v2/readlists/{id}/books/{book_id}": {
+      "delete": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Remove a book.",
+        "tags": [
+          "Read lists"
+        ]
+      }
+    },
+    "/api/v2/readlists/{id}/download": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Download the read list as a ZIP.",
+        "tags": [
+          "Read lists"
+        ]
+      }
+    },
+    "/api/v2/search": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Full-text search over series and books; ?q=.",
+        "tags": [
+          "Search"
+        ]
+      }
+    },
+    "/api/v2/search-wanted": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Search for every wanted issue.",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/series": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "List series. Query: q, library_id, publisher, genre, tag, author, language, age_rating_max, read_status (unread|in_progress|read), type, watched, collection_id, sort (name|added|updated|year|books), page, size.",
+        "tags": [
+          "Series"
+        ]
+      }
+    },
+    "/api/v2/series/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "One series.",
+        "tags": [
+          "Series"
+        ]
+      },
+      "patch": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Edit series metadata (any Series field).",
+        "tags": [
+          "Series"
+        ]
+      }
+    },
+    "/api/v2/series/{id}/books": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Books in a series with your progress.",
+        "tags": [
+          "Series"
+        ]
+      }
+    },
+    "/api/v2/series/{id}/download": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Download every book of the series as a ZIP.",
+        "tags": [
+          "Series"
+        ]
+      }
+    },
+    "/api/v2/series/{id}/issues": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Issues ComicVine lists for a watched series, with status.",
+        "tags": [
+          "Series"
+        ]
+      }
+    },
+    "/api/v2/series/{id}/pause": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Pause automatic searching.",
+        "tags": [
+          "Watchlist"
+        ]
+      }
+    },
+    "/api/v2/series/{id}/read": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Mark the whole series read.",
+        "tags": [
+          "Series"
+        ]
+      }
+    },
+    "/api/v2/series/{id}/refresh": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Refresh issues from ComicVine.",
+        "tags": [
+          "Watchlist"
+        ]
+      }
+    },
+    "/api/v2/series/{id}/resume": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Resume automatic searching.",
+        "tags": [
+          "Watchlist"
+        ]
+      }
+    },
+    "/api/v2/series/{id}/series-json": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Write series.json into the series folder.",
+        "tags": [
+          "Metadata"
+        ]
+      }
+    },
+    "/api/v2/series/{id}/thumbnail": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Series cover (JPEG).",
+        "tags": [
+          "Series"
+        ]
+      }
+    },
+    "/api/v2/series/{id}/unread": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Mark the whole series unread.",
+        "tags": [
+          "Series"
+        ]
+      }
+    },
+    "/api/v2/series/{id}/unwatch": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Stop watching.",
+        "tags": [
+          "Watchlist"
+        ]
+      }
+    },
+    "/api/v2/series/{id}/watch": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Watch the series.",
+        "tags": [
+          "Watchlist"
+        ]
+      }
+    },
+    "/api/v2/settings": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Settings (secrets shown as [set]).",
+        "tags": [
+          "Settings"
+        ]
+      },
+      "patch": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Change settings (send only the fields to change).",
+        "tags": [
+          "Settings"
+        ]
+      }
+    },
+    "/api/v2/shelves": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Keep Reading, On Deck and Recently Added shelves.",
+        "tags": [
+          "Search"
+        ]
+      }
+    },
+    "/api/v2/users": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "All users.",
+        "tags": [
+          "Users"
+        ]
+      },
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Create a user; body {username, password, is_admin}.",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/v2/users/{id}": {
+      "delete": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Delete a user.",
+        "tags": [
+          "Users"
+        ]
+      },
+      "patch": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Change roles, library access, age rating cap, label rules or password.",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/v2/wanted": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Issues with a status (default Wanted); ?status=.",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/watchlist": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Watch a ComicVine volume; body {comicvine_id, want (all|future|keep), type (ongoing|tpb|gn)}.",
+        "tags": [
+          "Watchlist"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "apiKey": []
+    },
+    {
+      "basic": []
+    },
+    {
+      "bearer": []
+    }
+  ],
+  "servers": [
+    {
+      "url": "/"
+    }
+  ]
+}

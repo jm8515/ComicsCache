@@ -1,0 +1,206 @@
+//! Application-wide settings, stored as JSON in the `settings` table. Secret fields are kept encrypted.
+
+use crate::db::Db;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DuplicateRule {
+    /// Keep whichever copy is a CBZ; fall back to the larger file.
+    PreferCbz,
+    PreferLarger,
+    KeepExisting,
+    KeepNew,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AppSettings {
+    // Network server
+    pub server_enabled: bool,
+    pub server_bind: String,
+    pub server_port: u16,
+    pub public_url: String,
+    pub session_days: u32,
+    pub remember_me_days: u32,
+
+    // Single sign-on (OpenID Connect)
+    pub oidc_enabled: bool,
+    pub oidc_issuer: String,
+    pub oidc_client_id: String,
+    pub oidc_client_secret: String,
+    pub oidc_auto_create_users: bool,
+
+    // Metadata sources
+    pub comicvine_api_key: String,
+    pub comicvine_min_interval_ms: u64,
+    pub metadata_cache_hours: u32,
+    pub gcd_enabled: bool,
+
+    // Safety
+    /// Master switch: without it nothing in a user's library folders is renamed, tagged, converted or deleted.
+    pub allow_file_changes: bool,
+    pub use_trash: bool,
+
+    // Downloader
+    pub downloader_enabled: bool,
+    pub search_interval_minutes: u32,
+    pub rss_enabled: bool,
+    pub rss_interval_minutes: u32,
+    pub download_poll_seconds: u32,
+    pub watchlist_refresh_hours: u32,
+    pub watch_folder: String,
+    pub watch_folder_enabled: bool,
+    pub watch_folder_interval_seconds: u32,
+    pub destination_library_id: Option<i64>,
+    pub auto_want_new_issues: bool,
+    pub retry_failed_downloads: bool,
+    pub min_release_size_mb: u32,
+    pub max_release_size_mb: u32,
+    pub prefer_torrent: bool,
+    pub prowlarr_url: String,
+    pub prowlarr_api_key: String,
+
+    // Post-processing
+    pub pp_rename_files: bool,
+    pub pp_rename_folders: bool,
+    pub folder_format: String,
+    pub file_format: String,
+    pub issue_zero_pad: u8,
+    pub pp_meta_tag: bool,
+    pub pp_convert_cbr: bool,
+    pub pp_write_series_json: bool,
+    pub duplicate_rule: DuplicateRule,
+    pub tpb_folder_format: String,
+    pub annuals_in_series_folder: bool,
+
+    // Story arcs
+    pub arc_folder_root: String,
+    pub arc_folder_format: String,
+
+    // Interface and maintenance
+    pub language: String,
+    pub update_check: bool,
+    pub update_url: String,
+    pub maintenance_mode: bool,
+    pub thumbnail_size: u32,
+    pub page_hash_on_scan: bool,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        AppSettings {
+            server_enabled: true,
+            server_bind: "0.0.0.0".into(),
+            server_port: 8585,
+            public_url: String::new(),
+            session_days: 1,
+            remember_me_days: 30,
+            oidc_enabled: false,
+            oidc_issuer: String::new(),
+            oidc_client_id: String::new(),
+            oidc_client_secret: String::new(),
+            oidc_auto_create_users: true,
+            comicvine_api_key: String::new(),
+            comicvine_min_interval_ms: 1100,
+            metadata_cache_hours: 24,
+            gcd_enabled: true,
+            allow_file_changes: false,
+            use_trash: true,
+            downloader_enabled: true,
+            search_interval_minutes: 360,
+            rss_enabled: true,
+            rss_interval_minutes: 20,
+            download_poll_seconds: 60,
+            watchlist_refresh_hours: 24,
+            watch_folder: String::new(),
+            watch_folder_enabled: false,
+            watch_folder_interval_seconds: 120,
+            destination_library_id: None,
+            auto_want_new_issues: true,
+            retry_failed_downloads: true,
+            min_release_size_mb: 0,
+            max_release_size_mb: 0,
+            prefer_torrent: false,
+            prowlarr_url: String::new(),
+            prowlarr_api_key: String::new(),
+            pp_rename_files: true,
+            pp_rename_folders: true,
+            folder_format: "$Series ($Year)".into(),
+            file_format: "$Series $Issue ($Year)".into(),
+            issue_zero_pad: 3,
+            pp_meta_tag: true,
+            pp_convert_cbr: true,
+            pp_write_series_json: true,
+            duplicate_rule: DuplicateRule::PreferCbz,
+            tpb_folder_format: "$Series ($Year) [$Type]".into(),
+            annuals_in_series_folder: true,
+            arc_folder_root: String::new(),
+            arc_folder_format: "$Arc ($Year)".into(),
+            language: "en".into(),
+            update_check: true,
+            update_url: "https://api.github.com/repos/comiccollect/comiccollect/releases/latest".into(),
+            maintenance_mode: false,
+            thumbnail_size: 300,
+            page_hash_on_scan: false,
+        }
+    }
+}
+
+const SECRET_FIELDS: [&str; 3] = ["comicvine_api_key", "oidc_client_secret", "prowlarr_api_key"];
+
+impl AppSettings {
+    pub fn load(db: &Db) -> AppSettings {
+        let Some(raw) = db.setting("app") else { return AppSettings::default() };
+        let mut v: serde_json::Value = serde_json::from_str(&raw).unwrap_or_default();
+        for f in SECRET_FIELDS {
+            if let Some(s) = v.get(f).and_then(|x| x.as_str()) {
+                let plain = crate::secrets::decrypt(s);
+                v[f] = serde_json::Value::String(plain);
+            }
+        }
+        serde_json::from_value(v).unwrap_or_default()
+    }
+
+    pub fn save(&self, db: &Db) -> Result<(), String> {
+        let mut v = serde_json::to_value(self).map_err(|e| e.to_string())?;
+        for f in SECRET_FIELDS {
+            if let Some(s) = v.get(f).and_then(|x| x.as_str()) {
+                let enc = crate::secrets::encrypt(s);
+                v[f] = serde_json::Value::String(enc);
+            }
+        }
+        db.set_setting("app", &v.to_string()).map_err(|e| e.to_string())
+    }
+
+    /// A copy safe to show or export: all secrets replaced with a marker.
+    pub fn sanitized(&self) -> serde_json::Value {
+        let mut v = serde_json::to_value(self).unwrap_or_default();
+        for f in SECRET_FIELDS {
+            if v.get(f).and_then(|x| x.as_str()).map(|s| !s.is_empty()).unwrap_or(false) {
+                v[f] = serde_json::Value::String("[set]".into());
+            }
+        }
+        v
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn secrets_are_encrypted_at_rest() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open_temp(dir.path()).unwrap();
+        let mut s = AppSettings::default();
+        s.comicvine_api_key = "cv-secret-123".into();
+        s.server_port = 9999;
+        s.save(&db).unwrap();
+        let raw = db.setting("app").unwrap();
+        assert!(!raw.contains("cv-secret-123"));
+        let back = AppSettings::load(&db);
+        assert_eq!(back.comicvine_api_key, "cv-secret-123");
+        assert_eq!(back.server_port, 9999);
+        assert_eq!(back.sanitized()["comicvine_api_key"], "[set]");
+    }
+}

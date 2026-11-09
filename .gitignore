@@ -1,0 +1,5 @@
+/target
+/shots
+*.db
+*.db-wal
+*.db-shm

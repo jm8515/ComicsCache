@@ -1,0 +1,246 @@
+#![recursion_limit = "512"]
+// Several helpers exist for the REST API and future screens before every caller does.
+#![allow(dead_code)]
+#![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
+//! ComicCollect: comic/manga/eBook library server + reader + automated downloader in one program.
+
+mod auth;
+mod barcode;
+mod ctx;
+mod db;
+mod downloader;
+mod formats;
+mod http;
+mod i18n;
+mod imaging;
+mod jobs;
+mod logging;
+mod maintenance;
+mod metadata;
+mod models;
+mod naming;
+mod notify;
+mod repo;
+mod sample;
+mod scanner;
+mod secrets;
+mod server;
+mod settings;
+mod tasks;
+#[cfg(feature = "desktop")]
+mod ui;
+
+use std::path::PathBuf;
+
+struct Args {
+    screenshot: Option<PathBuf>,
+    server_only: bool,
+    data_dir: Option<PathBuf>,
+    port: Option<u16>,
+    no_sample: bool,
+    page: Option<String>,
+}
+
+fn parse_args() -> Args {
+    let mut a = Args { screenshot: None, server_only: false, data_dir: None, port: None, no_sample: false, page: None };
+    let mut it = std::env::args().skip(1);
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--screenshot" => a.screenshot = it.next().map(PathBuf::from),
+            "--server-only" | "--headless" => a.server_only = true,
+            "--data-dir" => a.data_dir = it.next().map(PathBuf::from),
+            "--port" => a.port = it.next().and_then(|p| p.parse().ok()),
+            "--no-sample" => a.no_sample = true,
+            "--page" => a.page = it.next(),
+            "--openapi" => {
+                let p = it.next().unwrap_or_else(|| "openapi.json".into());
+                std::fs::write(&p, serde_json::to_string_pretty(&server::openapi::spec()).unwrap()).expect("write the OpenAPI file");
+                println!("Wrote {p}");
+                std::process::exit(0);
+            }
+            "--help" | "-h" => {
+                println!(
+                    "ComicCollect {}\n\nUsage: comiccollect [options]\n  --server-only        run without a window (Docker, NAS, Raspberry Pi)\n  --data-dir <folder>  where the database, thumbnails and logs live\n  --port <n>           network server port (default 8585)\n  --no-sample          don't create the sample library on first start\n  --screenshot <png>   draw ~120 frames, save a picture of the window, exit
+  --openapi <file>     write the REST API description (OpenAPI 3) and exit
+  --page <name>        start on a page: home, browse, series:<id>, book:<id>, read:<id>,
+                       collections, readlists, downloader, jobs, settings, maintenance\n\nEnvironment: COMICCOLLECT_DATA (data folder), COMICCOLLECT_ADMIN_PASSWORD (first admin password)",
+                    env!("CARGO_PKG_VERSION")
+                );
+                std::process::exit(0);
+            }
+            _ => eprintln!("Ignoring unknown option {arg}"),
+        }
+    }
+    a
+}
+
+fn data_dir(a: &Args) -> PathBuf {
+    a.data_dir
+        .clone()
+        .or_else(|| std::env::var_os("COMICCOLLECT_DATA").map(PathBuf::from))
+        .unwrap_or_else(|| dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("ComicCollect"))
+}
+
+/// Creates the generated sample library and registers it.
+pub fn create_sample_library(core: &ctx::CoreRef) -> Result<String, String> {
+    let root = sample::create(&core.data_dir)?;
+    let mut s = models::LibrarySettings::default();
+    s.read_isbn_barcodes = true;
+    let id = repo::create_library(&core.db, "Sample Library", &root.to_string_lossy(), &s)?;
+    tasks::scan_library(core, id);
+    Ok("Created a sample library; scanning it now".into())
+}
+
+/// First start: an admin account, and (for desktop use) a small sample library with a little reading history.
+fn first_run(core: &ctx::CoreRef, args: &Args) {
+    if auth::user_count(&core.db) == 0 {
+        let pw = std::env::var("COMICCOLLECT_ADMIN_PASSWORD").ok().filter(|p| p.len() >= 6).unwrap_or_else(|| {
+            use rand::Rng;
+            rand::thread_rng().sample_iter(&rand::distributions::Alphanumeric).take(12).map(char::from).collect()
+        });
+        match auth::create_user(&core.db, "admin", &pw, true) {
+            Ok(_) => {
+                log::info!(target: "comiccollect", "Created the admin account");
+                // Shown once in the window (and printed for headless installs) so other devices can sign in.
+                let _ = core.db.set_setting("first_run_password", &secrets::encrypt(&pw));
+                if args.server_only || !cfg!(feature = "desktop") {
+                    println!("ComicCollect admin account: username \"admin\", password \"{pw}\" (change it after signing in)");
+                }
+            }
+            Err(e) => log::warn!(target: "comiccollect", "Couldn't create the admin account: {e}"),
+        }
+    }
+    if repo::libraries(&core.db).is_empty() && core.db.setting("sample_created").is_none() && !args.no_sample && !args.server_only {
+        let _ = core.db.set_setting("sample_created", "1");
+        match sample::create(&core.data_dir) {
+            Ok(root) => {
+                let mut s = models::LibrarySettings::default();
+                s.read_isbn_barcodes = true;
+                if let Ok(id) = repo::create_library(&core.db, "Sample Library", &root.to_string_lossy(), &s) {
+                    match scanner::scan_library(core, &jobs::JobCtx::detached(), id, None) {
+                        Ok(r) => log::info!(target: "comiccollect", "Sample library: {}", r.summary()),
+                        Err(e) => log::warn!(target: "comiccollect", "Sample library scan failed: {e}"),
+                    }
+                    seed_sample_progress(core);
+                }
+            }
+            Err(e) => log::warn!(target: "comiccollect", "Couldn't create the sample library: {e}"),
+        }
+    }
+}
+
+/// Docker-friendly set-up from the environment on first start:
+/// COMICCOLLECT_LIBRARIES="Comics=/comics;Manga=/manga", COMICCOLLECT_COMICVINE_KEY=...
+fn env_setup(core: &ctx::CoreRef) {
+    if repo::libraries(&core.db).is_empty() {
+        if let Ok(spec) = std::env::var("COMICCOLLECT_LIBRARIES") {
+            for part in spec.split(';').filter(|p| !p.trim().is_empty()) {
+                let (name, path) = part.split_once('=').unwrap_or((part, part));
+                match repo::create_library(&core.db, name.trim(), path.trim(), &models::LibrarySettings::default()) {
+                    Ok(id) => {
+                        tasks::scan_library(core, id);
+                    }
+                    Err(e) => log::warn!(target: "comiccollect", "COMICCOLLECT_LIBRARIES: {e}"),
+                }
+            }
+        }
+    }
+    if let Ok(key) = std::env::var("COMICCOLLECT_COMICVINE_KEY") {
+        let mut st = core.settings();
+        if st.comicvine_api_key.is_empty() && !key.trim().is_empty() {
+            st.comicvine_api_key = key.trim().to_string();
+            let _ = core.save_settings(st);
+        }
+    }
+}
+
+/// Gives the sample library a little reading history so the home shelves have something to show.
+fn seed_sample_progress(core: &ctx::CoreRef) {
+    let Some(admin) = auth::list_users(&core.db).into_iter().find(|u| u.is_admin) else { return };
+    let access = auth::Access::for_user(&admin);
+    let (series, _) = repo::list_series(&core.db, &access, &Default::default(), 0, 50).unwrap_or_default();
+    for (name, done, page) in [("Starlight Rangers", 2usize, 4i64), ("Moonlit Garden", 1, 0), ("Iron Harbor", 0, 6)] {
+        let Some(s) = series.iter().find(|s| s.series.name == name) else { continue };
+        let books = repo::books_in_series(&core.db, s.series.id).unwrap_or_default();
+        for (i, b) in books.iter().enumerate() {
+            if i < done {
+                let _ = repo::set_progress(&core.db, admin.id, b.id, b.page_count - 1, true, "", "sample");
+            } else if i == done && page > 0 {
+                let _ = repo::set_progress(&core.db, admin.id, b.id, page, false, "", "sample");
+            }
+        }
+    }
+}
+
+fn main() {
+    let args = parse_args();
+    let dir = data_dir(&args);
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        eprintln!("Can't create the data folder {}: {e}", dir.display());
+        std::process::exit(1);
+    }
+    logging::init(&dir.join("logs"));
+    log::info!(target: "comiccollect", "ComicCollect {} starting; data folder {}", env!("CARGO_PKG_VERSION"), dir.display());
+    if let Some(msg) = maintenance::apply_pending_restore(&dir) {
+        log::info!(target: "comiccollect", "{msg}");
+    }
+    if let Err(e) = secrets::init(&dir) {
+        log::warn!(target: "comiccollect", "Couldn't prepare the secrets key: {e}");
+    }
+    let db = match db::Db::open(&dir.join("comiccollect.db")) {
+        Ok(db) => db,
+        Err(e) => {
+            eprintln!("Can't open the database: {e}");
+            std::process::exit(1);
+        }
+    };
+    let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).clamp(2, 4);
+    let core = ctx::Core::new(db, dir.clone(), workers);
+    tasks::init(&core);
+    if let Some(p) = args.port {
+        let mut st = core.settings();
+        st.server_port = p;
+        let _ = core.save_settings(st);
+    }
+    i18n::set_language(&dir, &core.settings().language);
+    first_run(&core, &args);
+    env_setup(&core);
+    let status = server::start(core.clone());
+    *core.server_status.lock().unwrap() = status.clone();
+    tasks::start_scheduler(core.clone());
+
+    if args.server_only {
+        log::info!(target: "comiccollect", "Running without a window. {status}");
+        println!("{status}");
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(3600));
+        }
+    }
+
+    #[cfg(feature = "desktop")]
+    run_window(core, &args, status);
+}
+
+#[cfg(feature = "desktop")]
+fn run_window(core: ctx::CoreRef, args: &Args, status: String) {
+    let shot = args.screenshot.clone();
+    let start_page = args.page.clone();
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default().with_inner_size([1360.0, 860.0]).with_min_inner_size([900.0, 600.0]).with_title("ComicCollect"),
+        persist_window: shot.is_none(),
+        ..Default::default()
+    };
+    let c2 = core.clone();
+    let result = eframe::run_native("ComicCollect", options, Box::new(move |cc| {
+        let mut app = ui::App::new(cc, c2, shot, status);
+        if let Some(p) = start_page {
+            app.start_on(&cc.egui_ctx, &p);
+        }
+        Ok(Box::new(app))
+    }));
+    core.jobs.shutdown();
+    if let Err(e) = result {
+        eprintln!("The window couldn't start: {e}");
+        std::process::exit(1);
+    }
+}

@@ -1,0 +1,755 @@
+//! Settings: libraries, users, server and sign-in, metadata, downloader, indexers, download clients,
+//! post-processing, notifications, safety and interface.
+
+use super::widgets::*;
+use super::{App, Confirm, ConfirmAction};
+use crate::ctx::CoreRef;
+use crate::downloader::{clients, indexers};
+use crate::i18n::t;
+use crate::models::*;
+use crate::settings::{AppSettings, DuplicateRule};
+use egui::RichText;
+
+#[derive(Default, PartialEq, Clone, Copy, Debug)]
+pub enum Tab {
+    #[default]
+    Libraries,
+    Users,
+    Server,
+    Metadata,
+    Downloader,
+    Indexers,
+    Clients,
+    PostProcessing,
+    Notifications,
+    Safety,
+    Interface,
+}
+
+pub struct State {
+    pub tab: Tab,
+    draft: AppSettings,
+    lib_edit: Option<Library>,
+    user_edit: Option<User>,
+    new_user: (String, String, bool),
+    new_password: String,
+    new_key_name: String,
+    shown_key: Option<String>,
+    ix_edit: Option<indexers::Indexer>,
+    cl_edit: Option<clients::Client>,
+    n_edit: Option<crate::notify::Notifier>,
+    test: Option<Pending<String>>,
+}
+
+impl State {
+    pub fn new(core: &CoreRef) -> State {
+        State {
+            tab: Tab::Libraries,
+            draft: core.settings(),
+            lib_edit: None,
+            user_edit: None,
+            new_user: (String::new(), String::new(), false),
+            new_password: String::new(),
+            new_key_name: String::new(),
+            shown_key: None,
+            ix_edit: None,
+            cl_edit: None,
+            n_edit: None,
+            test: None,
+        }
+    }
+}
+
+fn row(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::Ui)) {
+    ui.label(label);
+    add(ui);
+    ui.end_row();
+}
+
+fn text(ui: &mut egui::Ui, label: &str, v: &mut String) {
+    row(ui, label, |ui| {
+        ui.add(egui::TextEdit::singleline(v).desired_width(380.0));
+    });
+}
+
+fn secret(ui: &mut egui::Ui, label: &str, v: &mut String) {
+    row(ui, label, |ui| {
+        ui.add(egui::TextEdit::singleline(v).password(true).desired_width(380.0));
+    });
+}
+
+fn folder(ui: &mut egui::Ui, label: &str, v: &mut String) {
+    row(ui, label, |ui| {
+        ui.horizontal(|ui| {
+            ui.add(egui::TextEdit::singleline(v).desired_width(330.0));
+            if ui.button("📁").clicked() {
+                if let Some(p) = rfd::FileDialog::new().pick_folder() {
+                    *v = p.to_string_lossy().to_string();
+                }
+            }
+        });
+    });
+}
+
+fn num<T: egui::emath::Numeric>(ui: &mut egui::Ui, label: &str, v: &mut T, range: std::ops::RangeInclusive<T>, suffix: &str) {
+    row(ui, label, |ui| {
+        ui.add(egui::DragValue::new(v).range(range).suffix(suffix));
+    });
+}
+
+fn check(ui: &mut egui::Ui, label: &str, v: &mut bool, help: &str) {
+    row(ui, label, |ui| {
+        ui.checkbox(v, RichText::new(help).color(MUTED));
+    });
+}
+
+fn form(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui)) {
+    egui::Grid::new(id).num_columns(2).spacing([18.0, 9.0]).min_col_width(200.0).show(ui, add);
+}
+
+pub fn show(app: &mut App, ui: &mut egui::Ui) {
+    if !app.is_admin() {
+        muted(ui, t("admin.only"));
+        return;
+    }
+    if let Some(r) = app.settings_ui.test.as_ref().and_then(|p| p.take()) {
+        app.settings_ui.test = None;
+        app.report(r);
+    }
+    section_title(ui, t("nav.settings"));
+    ui.horizontal_wrapped(|ui| {
+        for (tab, label) in [
+            (Tab::Libraries, t("set.libraries")),
+            (Tab::Users, t("set.users")),
+            (Tab::Server, t("set.server")),
+            (Tab::Metadata, t("set.metadata")),
+            (Tab::Downloader, t("set.downloader")),
+            (Tab::Indexers, t("set.indexers")),
+            (Tab::Clients, t("set.clients")),
+            (Tab::PostProcessing, t("set.pp")),
+            (Tab::Notifications, t("set.notifications")),
+            (Tab::Safety, t("set.safety")),
+            (Tab::Interface, t("set.interface")),
+        ] {
+            if chip(ui, label, app.settings_ui.tab == tab).clicked() {
+                app.settings_ui.tab = tab;
+                app.settings_ui.draft = app.core.settings();
+            }
+        }
+    });
+    ui.add_space(10.0);
+    egui::ScrollArea::vertical().id_salt(("settings", app.settings_ui.tab as u8)).auto_shrink([false, false]).show(ui, |ui| match app.settings_ui.tab {
+        Tab::Libraries => libraries(app, ui),
+        Tab::Users => users(app, ui),
+        Tab::Server => {
+            let d = &mut app.settings_ui.draft;
+            form(ui, "server", |ui| {
+                check(ui, t("set.server_on"), &mut d.server_enabled, t("set.server_on_help"));
+                text(ui, t("set.bind"), &mut d.server_bind);
+                num(ui, t("set.port"), &mut d.server_port, 1..=65535, "");
+                text(ui, t("set.public_url"), &mut d.public_url);
+                num(ui, t("set.session_days"), &mut d.session_days, 1..=365, " days");
+                num(ui, t("set.remember_days"), &mut d.remember_me_days, 1..=3650, " days");
+                check(ui, t("set.oidc"), &mut d.oidc_enabled, t("set.oidc_help"));
+                text(ui, t("set.oidc_issuer"), &mut d.oidc_issuer);
+                text(ui, t("set.oidc_client"), &mut d.oidc_client_id);
+                secret(ui, t("set.oidc_secret"), &mut d.oidc_client_secret);
+                check(ui, t("set.oidc_create"), &mut d.oidc_auto_create_users, t("set.oidc_create_help"));
+            });
+            muted(ui, t("set.server_note"));
+            muted(ui, format!("OPDS: /opds/v1.2/catalog · /opds/v2/catalog   ·   API: /api/docs   ·   KOReader: /koreader/<API key>   ·   SSO callback: /auth/oidc/callback"));
+            save_button(app, ui);
+        }
+        Tab::Metadata => {
+            let d = &mut app.settings_ui.draft;
+            form(ui, "meta", |ui| {
+                secret(ui, t("set.cv_key"), &mut d.comicvine_api_key);
+                num(ui, t("set.cv_interval"), &mut d.comicvine_min_interval_ms, 1000..=10000, " ms");
+                num(ui, t("set.cache_hours"), &mut d.metadata_cache_hours, 0..=720, " h");
+                check(ui, t("set.gcd"), &mut d.gcd_enabled, t("set.gcd_help"));
+                num(ui, t("set.thumb_size"), &mut d.thumbnail_size, 120..=600, " px");
+            });
+            muted(ui, t("set.cv_note"));
+            save_button(app, ui);
+        }
+        Tab::Downloader => {
+            let libs = crate::repo::libraries(&app.core.db);
+            let d = &mut app.settings_ui.draft;
+            form(ui, "dl", |ui| {
+                check(ui, t("set.dl_on"), &mut d.downloader_enabled, t("set.dl_on_help"));
+                row(ui, t("set.dest_lib"), |ui| {
+                    let name = d.destination_library_id.and_then(|id| libs.iter().find(|l| l.id == id)).map(|l| l.name.clone()).unwrap_or_else(|| t("set.first_lib").into());
+                    egui::ComboBox::from_id_salt("destlib").selected_text(name).show_ui(ui, |ui| {
+                        ui.selectable_value(&mut d.destination_library_id, None, t("set.first_lib"));
+                        for l in &libs {
+                            ui.selectable_value(&mut d.destination_library_id, Some(l.id), &l.name);
+                        }
+                    });
+                });
+                num(ui, t("set.search_every"), &mut d.search_interval_minutes, 60..=10080, " min");
+                check(ui, t("set.rss"), &mut d.rss_enabled, t("set.rss_help"));
+                num(ui, t("set.rss_every"), &mut d.rss_interval_minutes, 10..=1440, " min");
+                num(ui, t("set.poll"), &mut d.download_poll_seconds, 15..=3600, " s");
+                num(ui, t("set.watch_refresh"), &mut d.watchlist_refresh_hours, 1..=168, " h");
+                check(ui, t("set.auto_want"), &mut d.auto_want_new_issues, t("set.auto_want_help"));
+                check(ui, t("set.retry"), &mut d.retry_failed_downloads, t("set.retry_help"));
+                num(ui, t("set.min_size"), &mut d.min_release_size_mb, 0..=10000, " MB");
+                num(ui, t("set.max_size"), &mut d.max_release_size_mb, 0..=100000, " MB");
+                check(ui, t("set.prefer_torrent"), &mut d.prefer_torrent, t("set.prefer_torrent_help"));
+                check(ui, t("set.watch_folder_on"), &mut d.watch_folder_enabled, t("set.watch_folder_help"));
+                folder(ui, t("set.watch_folder"), &mut d.watch_folder);
+                num(ui, t("set.watch_every"), &mut d.watch_folder_interval_seconds, 30..=86400, " s");
+            });
+            save_button(app, ui);
+        }
+        Tab::Indexers => indexers_tab(app, ui),
+        Tab::Clients => clients_tab(app, ui),
+        Tab::PostProcessing => {
+            let d = &mut app.settings_ui.draft;
+            form(ui, "pp", |ui| {
+                check(ui, t("set.rename_files"), &mut d.pp_rename_files, "");
+                text(ui, t("set.file_format"), &mut d.file_format);
+                check(ui, t("set.rename_folders"), &mut d.pp_rename_folders, "");
+                text(ui, t("set.folder_format"), &mut d.folder_format);
+                text(ui, t("set.tpb_format"), &mut d.tpb_folder_format);
+                num(ui, t("set.zero_pad"), &mut d.issue_zero_pad, 0..=5, "");
+                check(ui, t("set.pp_tag"), &mut d.pp_meta_tag, t("set.pp_tag_help"));
+                check(ui, t("set.pp_convert"), &mut d.pp_convert_cbr, "");
+                check(ui, t("set.pp_json"), &mut d.pp_write_series_json, "");
+                check(ui, t("set.annuals"), &mut d.annuals_in_series_folder, t("set.annuals_help"));
+                row(ui, t("set.dupes"), |ui| {
+                    egui::ComboBox::from_id_salt("dupes").selected_text(format!("{:?}", d.duplicate_rule)).show_ui(ui, |ui| {
+                        ui.selectable_value(&mut d.duplicate_rule, DuplicateRule::PreferCbz, "Prefer CBZ, then larger");
+                        ui.selectable_value(&mut d.duplicate_rule, DuplicateRule::PreferLarger, "Prefer larger file");
+                        ui.selectable_value(&mut d.duplicate_rule, DuplicateRule::KeepExisting, "Always keep what I have");
+                        ui.selectable_value(&mut d.duplicate_rule, DuplicateRule::KeepNew, "Always take the new copy");
+                    });
+                });
+                folder(ui, t("set.arc_root"), &mut d.arc_folder_root);
+                text(ui, t("set.arc_format"), &mut d.arc_folder_format);
+            });
+            let example = crate::naming::apply_template(&d.file_format, &crate::naming::TokenValues { series: "Saga", issue: "7", year: Some(2012), volume: Some(1), publisher: "Image", title: "Chapter Seven", month: "11", kind: "", arc: "", zero_pad: d.issue_zero_pad });
+            let fexample = crate::naming::apply_template(&d.folder_format, &crate::naming::TokenValues { series: "Saga", issue: "", year: Some(2012), volume: Some(1), publisher: "Image", title: "", month: "", kind: "", arc: "", zero_pad: 0 });
+            ui.label(RichText::new(format!("{}: {fexample}/{example}.cbz", t("set.example"))).color(ACCENT));
+            muted(ui, t("set.tokens"));
+            save_button(app, ui);
+        }
+        Tab::Notifications => notifications_tab(app, ui),
+        Tab::Safety => {
+            let d = &mut app.settings_ui.draft;
+            form(ui, "safety", |ui| {
+                check(ui, t("set.allow_changes"), &mut d.allow_file_changes, t("set.allow_changes_help"));
+                check(ui, t("set.use_trash"), &mut d.use_trash, t("set.use_trash_help"));
+            });
+            save_button(app, ui);
+        }
+        Tab::Interface => {
+            let langs = crate::i18n::available(&app.core.data_dir);
+            let d = &mut app.settings_ui.draft;
+            form(ui, "ui", |ui| {
+                row(ui, t("set.language"), |ui| {
+                    egui::ComboBox::from_id_salt("lang").selected_text(d.language.clone()).show_ui(ui, |ui| {
+                        for l in &langs {
+                            ui.selectable_value(&mut d.language, l.clone(), l);
+                        }
+                    });
+                });
+                check(ui, t("set.update_check"), &mut d.update_check, "");
+                text(ui, t("set.update_url"), &mut d.update_url);
+            });
+            muted(ui, format!("{} {}", t("set.translations"), app.core.data_dir.join("i18n").display()));
+            if save_button(app, ui) {
+                crate::i18n::set_language(&app.core.data_dir, &app.core.settings().language);
+            }
+        }
+    });
+}
+
+fn save_button(app: &mut App, ui: &mut egui::Ui) -> bool {
+    ui.add_space(10.0);
+    let mut saved = false;
+    ui.horizontal(|ui| {
+        if primary_button(ui, t("action.save")).clicked() {
+            let r = app.core.save_settings(app.settings_ui.draft.clone()).map(|_| t("set.saved"));
+            saved = r.is_ok();
+            app.report(r);
+        }
+        if ui.button(t("set.revert")).clicked() {
+            app.settings_ui.draft = app.core.settings();
+        }
+    });
+    saved
+}
+
+fn library_form(ui: &mut egui::Ui, l: &mut Library) {
+    let s = &mut l.settings;
+    form(ui, "libform", |ui| {
+        text(ui, t("field.name"), &mut l.name);
+        folder(ui, t("set.lib_folder"), &mut l.root_path);
+        check(ui, t("set.scan_startup"), &mut s.scan_on_startup, "");
+        num(ui, t("set.scan_every"), &mut s.scan_interval_minutes, 0..=10080, " min (0 = off)");
+        let mut ex = s.exclude_patterns.join(", ");
+        text(ui, t("set.exclude"), &mut ex);
+        s.exclude_patterns = split_list(&ex);
+        let mut ft = s.file_types.join(", ");
+        text(ui, t("set.file_types"), &mut ft);
+        s.file_types = split_list(&ft).into_iter().map(|x| x.trim_start_matches('.').to_lowercase()).collect();
+        text(ui, t("set.oneshots"), &mut s.oneshots_folder);
+        check(ui, t("set.force_mtime"), &mut s.force_directory_mtime, t("set.force_mtime_help"));
+        check(ui, t("set.import_ci"), &mut s.import_comicinfo, "");
+        check(ui, t("set.import_epub"), &mut s.import_epub_metadata, "");
+        check(ui, t("set.import_art"), &mut s.import_local_artwork, t("set.import_art_help"));
+        check(ui, t("set.import_json"), &mut s.import_series_json, "");
+        check(ui, t("set.write_json"), &mut s.write_series_json, t("set.needs_changes"));
+        check(ui, t("set.isbn"), &mut s.read_isbn_barcodes, t("set.isbn_help"));
+        check(ui, t("set.hash"), &mut s.hash_files, "");
+        check(ui, t("set.empty_trash"), &mut s.empty_trash_after_scan, t("set.empty_trash_help"));
+        check(ui, t("set.auto_convert"), &mut s.convert_cbr_to_cbz, t("set.needs_changes"));
+        check(ui, t("set.fix_ext"), &mut s.fix_wrong_extensions, t("set.needs_changes"));
+    });
+}
+
+fn libraries(app: &mut App, ui: &mut egui::Ui) {
+    let core = app.core.clone();
+    for l in crate::repo::libraries(&core.db) {
+        frame_panel().show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(RichText::new(&l.name).strong().size(16.0));
+                    muted(ui, &l.root_path);
+                    muted(ui, format!("{}: {}", t("set.last_scan"), l.last_scan.clone().unwrap_or_else(|| "—".into())));
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(egui::Button::new(RichText::new(t("action.remove")).color(BAD))).clicked() {
+                        app.confirm = Some(Confirm { title: t("set.remove_lib").into(), body: format!("{}\n{}", l.name, t("confirm.remove_lib")), button: t("action.remove").into(), action: ConfirmAction::DeleteLibrary(l.id) });
+                    }
+                    if ui.button(t("action.edit")).clicked() {
+                        app.settings_ui.lib_edit = Some(l.clone());
+                    }
+                    if ui.button(t("set.match_cv")).on_hover_text(t("set.match_cv_help")).clicked() {
+                        let id = crate::tasks::match_library(&core, l.id, true);
+                        app.queued(id, "Matching to ComicVine");
+                    }
+                    if ui.button(t("set.read_isbn")).clicked() {
+                        let id = crate::tasks::isbn_scan(&core, l.id);
+                        app.queued(id, "Reading ISBN barcodes");
+                    }
+                    if primary_button(ui, t("library.scan")).clicked() {
+                        let id = crate::tasks::scan_library(&core, l.id);
+                        app.queued(id, "Library scan");
+                    }
+                });
+            });
+        });
+        ui.add_space(6.0);
+    }
+    ui.add_space(6.0);
+    if app.settings_ui.lib_edit.is_none() && primary_button(ui, &format!("➕ {}", t("set.add_lib"))).clicked() {
+        app.settings_ui.lib_edit = Some(Library { id: 0, name: String::new(), root_path: String::new(), settings: LibrarySettings::default(), last_scan: None });
+    }
+    if let Some(mut l) = app.settings_ui.lib_edit.take() {
+        frame_panel().show(ui, |ui| {
+            ui.label(RichText::new(if l.id == 0 { t("set.add_lib") } else { t("action.edit") }).strong());
+            library_form(ui, &mut l);
+            ui.horizontal(|ui| {
+                let mut keep = true;
+                if primary_button(ui, t("action.save")).clicked() {
+                    let r = if l.id == 0 {
+                        crate::repo::create_library(&core.db, &l.name, &l.root_path, &l.settings).map(|id| {
+                            crate::tasks::scan_library(&core, id);
+                            "Library added; scanning now".to_string()
+                        })
+                    } else {
+                        crate::repo::update_library(&core.db, &l).map(|_| "Saved".to_string()).map_err(|e| e.to_string())
+                    };
+                    keep = r.is_err();
+                    app.report(r);
+                }
+                if ui.button(t("action.cancel")).clicked() {
+                    keep = false;
+                }
+                if keep {
+                    app.settings_ui.lib_edit = Some(l.clone());
+                }
+            });
+        });
+    }
+}
+
+fn users(app: &mut App, ui: &mut egui::Ui) {
+    let core = app.core.clone();
+    let libs = crate::repo::libraries(&core.db);
+    for u in crate::auth::list_users(&core.db) {
+        frame_panel().show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(&u.username).strong().size(16.0));
+                ui.label(RichText::new(if u.is_admin { t("user.admin") } else { t("user.reader") }).color(if u.is_admin { ACCENT } else { MUTED }));
+                let mut limits = Vec::new();
+                if !u.all_libraries {
+                    limits.push(format!("{} {}", u.library_ids.len(), t("set.libs_allowed")));
+                }
+                if let Some(a) = u.age_rating_max {
+                    limits.push(format!("≤ {a}+"));
+                }
+                if !u.labels_allow.is_empty() {
+                    limits.push(format!("only: {}", u.labels_allow));
+                }
+                if !u.labels_exclude.is_empty() {
+                    limits.push(format!("not: {}", u.labels_exclude));
+                }
+                muted(ui, limits.join(" · "));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if u.id != app.user.id && ui.add(egui::Button::new(RichText::new(t("action.delete")).color(BAD))).clicked() {
+                        app.confirm = Some(Confirm { title: t("set.delete_user").into(), body: u.username.clone(), button: t("action.delete").into(), action: ConfirmAction::DeleteUser(u.id) });
+                    }
+                    if ui.button(t("action.edit")).clicked() {
+                        app.settings_ui.user_edit = Some(u.clone());
+                        app.settings_ui.shown_key = None;
+                    }
+                });
+            });
+        });
+        ui.add_space(4.0);
+    }
+    if let Some(mut u) = app.settings_ui.user_edit.take() {
+        let mut keep = true;
+        frame_panel().show(ui, |ui| {
+            ui.label(RichText::new(format!("{} {}", t("action.edit"), u.username)).strong());
+            form(ui, "useredit", |ui| {
+                check(ui, t("user.admin"), &mut u.is_admin, t("set.admin_help"));
+                text(ui, "E-mail", &mut u.email);
+                check(ui, t("set.all_libs"), &mut u.all_libraries, "");
+                if !u.all_libraries {
+                    row(ui, t("set.libs_allowed"), |ui| {
+                        ui.vertical(|ui| {
+                            for l in &libs {
+                                let mut on = u.library_ids.contains(&l.id);
+                                if ui.checkbox(&mut on, &l.name).changed() {
+                                    if on {
+                                        u.library_ids.push(l.id);
+                                    } else {
+                                        u.library_ids.retain(|x| *x != l.id);
+                                    }
+                                }
+                            }
+                        });
+                    });
+                }
+                row(ui, t("set.age_cap"), |ui| {
+                    let ages = [(None, "No limit"), (Some(0), "Everyone"), (Some(10), "10+"), (Some(13), "Teen (13+)"), (Some(15), "15+"), (Some(17), "Mature (17+)")];
+                    egui::ComboBox::from_id_salt("agecap").selected_text(ages.iter().find(|a| a.0 == u.age_rating_max).map(|a| a.1).unwrap_or("Custom")).show_ui(ui, |ui| {
+                        for (v, l) in ages {
+                            ui.selectable_value(&mut u.age_rating_max, v, l);
+                        }
+                    });
+                });
+                text(ui, t("set.labels_allow"), &mut u.labels_allow);
+                text(ui, t("set.labels_exclude"), &mut u.labels_exclude);
+                secret(ui, t("set.new_password"), &mut app.settings_ui.new_password);
+            });
+            ui.horizontal(|ui| {
+                if primary_button(ui, t("action.save")).clicked() {
+                    let mut r = crate::auth::update_user(&core.db, &u).map(|_| "Saved".to_string()).map_err(|e| e.to_string());
+                    if r.is_ok() && !app.settings_ui.new_password.is_empty() {
+                        r = crate::auth::set_password(&core.db, u.id, &app.settings_ui.new_password).map(|_| "Saved with the new password".into());
+                        app.settings_ui.new_password.clear();
+                    }
+                    keep = r.is_err();
+                    if u.id == app.user.id {
+                        if let Some(me) = crate::auth::get_user(&core.db, u.id) {
+                            app.access = crate::auth::Access::for_user(&me);
+                            app.user = me;
+                        }
+                    }
+                    app.report(r);
+                }
+                if ui.button(t("action.close")).clicked() {
+                    keep = false;
+                }
+            });
+            ui.add_space(8.0);
+            ui.label(RichText::new(t("set.api_keys")).strong());
+            for k in crate::auth::list_api_keys(&core.db, u.id) {
+                ui.horizontal(|ui| {
+                    ui.label(format!("{}  {}…  {}", k.name, k.prefix, k.last_used.clone().map(|l| format!("used {l}")).unwrap_or_else(|| "never used".into())));
+                    if ui.small_button(t("action.delete")).clicked() {
+                        crate::auth::delete_api_key(&core.db, k.id);
+                    }
+                });
+            }
+            ui.horizontal(|ui| {
+                ui.add(egui::TextEdit::singleline(&mut app.settings_ui.new_key_name).hint_text(t("set.key_name")).desired_width(200.0));
+                if ui.button(t("set.new_key")).clicked() {
+                    let name = if app.settings_ui.new_key_name.is_empty() { "API key".to_string() } else { app.settings_ui.new_key_name.clone() };
+                    match crate::auth::create_api_key(&core.db, u.id, &name) {
+                        Ok(k) => app.settings_ui.shown_key = Some(k),
+                        Err(e) => app.toast_err(e),
+                    }
+                }
+            });
+            if let Some(k) = app.settings_ui.shown_key.clone() {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&k).monospace().color(ACCENT));
+                    if ui.button(t("set.copy")).clicked() {
+                        ui.ctx().copy_text(k.clone());
+                    }
+                });
+                muted(ui, t("set.key_once"));
+            }
+        });
+        if keep {
+            app.settings_ui.user_edit = Some(u);
+        }
+    }
+    ui.add_space(8.0);
+    frame_panel().show(ui, |ui| {
+        ui.label(RichText::new(t("set.add_user")).strong());
+        ui.horizontal(|ui| {
+            let nu = &mut app.settings_ui.new_user;
+            ui.add(egui::TextEdit::singleline(&mut nu.0).hint_text(t("user.username")).desired_width(160.0));
+            ui.add(egui::TextEdit::singleline(&mut nu.1).password(true).hint_text(t("user.password")).desired_width(160.0));
+            ui.checkbox(&mut nu.2, t("user.admin"));
+            if primary_button(ui, t("lists.create")).clicked() {
+                let (n, p, a) = nu.clone();
+                let r = crate::auth::create_user(&core.db, &n, &p, a).map(|_| format!("Created {n}"));
+                if r.is_ok() {
+                    *nu = (String::new(), String::new(), false);
+                }
+                app.report(r);
+            }
+        });
+    });
+}
+
+fn indexers_tab(app: &mut App, ui: &mut egui::Ui) {
+    let core = app.core.clone();
+    for ix in indexers::list(&core.db) {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(if ix.enabled { "✔" } else { "○" }).color(if ix.enabled { GOOD } else { MUTED }));
+            ui.label(RichText::new(&ix.name).strong());
+            muted(ui, format!("{} · {} · priority {}{}", ix.kind, ix.url, ix.priority, if ix.source == "prowlarr" { " · from Prowlarr" } else { "" }));
+            if ui.small_button(t("action.test")).clicked() && app.settings_ui.test.is_none() {
+                let ix2 = ix.clone();
+                app.settings_ui.test = Some(Pending::spawn(ui.ctx(), move || indexers::test(&ix2)));
+            }
+            if ui.small_button(t("action.edit")).clicked() {
+                app.settings_ui.ix_edit = Some(ix.clone());
+            }
+            if ui.small_button(t("action.delete")).clicked() {
+                indexers::delete(&core.db, ix.id);
+            }
+        });
+    }
+    if app.settings_ui.test.is_some() {
+        ui.spinner();
+    }
+    ui.horizontal(|ui| {
+        if primary_button(ui, &format!("➕ {}", t("set.add_indexer"))).clicked() {
+            app.settings_ui.ix_edit = Some(indexers::Indexer { kind: "newznab".into(), categories: "7030".into(), enabled: true, ..Default::default() });
+        }
+    });
+    if let Some(mut ix) = app.settings_ui.ix_edit.take() {
+        let mut keep = true;
+        frame_panel().show(ui, |ui| {
+            form(ui, "ixform", |ui| {
+                text(ui, t("field.name"), &mut ix.name);
+                row(ui, t("field.type"), |ui| {
+                    egui::ComboBox::from_id_salt("ixkind").selected_text(indexers::KINDS.iter().find(|k| k.0 == ix.kind).map(|k| k.1).unwrap_or("")).show_ui(ui, |ui| {
+                        for (k, l) in indexers::KINDS {
+                            if ui.selectable_label(ix.kind == k, l).clicked() {
+                                ix.kind = k.into();
+                            }
+                        }
+                    });
+                });
+                text(ui, t("set.url"), &mut ix.url);
+                secret(ui, "API key", &mut ix.api_key);
+                text(ui, t("set.categories"), &mut ix.categories);
+                num(ui, t("set.priority"), &mut ix.priority, -100..=100, "");
+                check(ui, t("set.enabled"), &mut ix.enabled, "");
+            });
+            muted(ui, t("set.indexer_help"));
+            ui.horizontal(|ui| {
+                if primary_button(ui, t("action.save")).clicked() {
+                    let r = indexers::save(&core.db, &ix).map(|_| "Saved");
+                    keep = r.is_err();
+                    app.report(r);
+                }
+                if ui.button(t("action.cancel")).clicked() {
+                    keep = false;
+                }
+            });
+        });
+        if keep {
+            app.settings_ui.ix_edit = Some(ix);
+        }
+    }
+    ui.add_space(12.0);
+    frame_panel().show(ui, |ui| {
+        ui.label(RichText::new("Prowlarr").strong());
+        {
+            let d = &mut app.settings_ui.draft;
+            form(ui, "prowlarr", |ui| {
+                text(ui, t("set.url"), &mut d.prowlarr_url);
+                secret(ui, "API key", &mut d.prowlarr_api_key);
+            });
+        }
+        ui.horizontal(|ui| {
+            if ui.button(t("action.save")).clicked() {
+                let r = core.save_settings(app.settings_ui.draft.clone()).map(|_| "Saved");
+                app.report(r);
+            }
+            if ui.button(t("set.sync_prowlarr")).clicked() {
+                let _ = core.save_settings(app.settings_ui.draft.clone());
+                let id = crate::tasks::prowlarr_sync(&core);
+                app.queued(id, "Prowlarr sync");
+            }
+        });
+    });
+}
+
+fn clients_tab(app: &mut App, ui: &mut egui::Ui) {
+    let core = app.core.clone();
+    for cl in clients::list(&core.db) {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(if cl.enabled { "✔" } else { "○" }).color(if cl.enabled { GOOD } else { MUTED }));
+            ui.label(RichText::new(&cl.name).strong());
+            muted(ui, format!("{} · {}", clients::KINDS.iter().find(|k| k.0 == cl.kind).map(|k| k.1).unwrap_or(""), if cl.kind == "blackhole" { &cl.directory } else { &cl.url }));
+            if ui.small_button(t("action.test")).clicked() && app.settings_ui.test.is_none() {
+                let c2 = cl.clone();
+                app.settings_ui.test = Some(Pending::spawn(ui.ctx(), move || clients::test(&c2)));
+            }
+            if ui.small_button(t("action.edit")).clicked() {
+                app.settings_ui.cl_edit = Some(cl.clone());
+            }
+            if ui.small_button(t("action.delete")).clicked() {
+                clients::delete(&core.db, cl.id);
+            }
+        });
+    }
+    if app.settings_ui.test.is_some() {
+        ui.spinner();
+    }
+    if primary_button(ui, &format!("➕ {}", t("set.add_client"))).clicked() {
+        app.settings_ui.cl_edit = Some(clients::Client { kind: "sabnzbd".into(), category: "comics".into(), enabled: true, ..Default::default() });
+    }
+    if let Some(mut cl) = app.settings_ui.cl_edit.take() {
+        let mut keep = true;
+        frame_panel().show(ui, |ui| {
+            form(ui, "clform", |ui| {
+                text(ui, t("field.name"), &mut cl.name);
+                row(ui, t("field.type"), |ui| {
+                    egui::ComboBox::from_id_salt("clkind").selected_text(clients::KINDS.iter().find(|k| k.0 == cl.kind).map(|k| k.1).unwrap_or("")).show_ui(ui, |ui| {
+                        for (k, l, _) in clients::KINDS {
+                            if ui.selectable_label(cl.kind == k, l).clicked() {
+                                cl.kind = k.into();
+                            }
+                        }
+                    });
+                });
+                if cl.kind != "blackhole" {
+                    text(ui, t("set.url"), &mut cl.url);
+                }
+                if matches!(cl.kind.as_str(), "nzbget" | "qbittorrent" | "transmission" | "rtorrent") {
+                    text(ui, t("user.username"), &mut cl.username);
+                }
+                if matches!(cl.kind.as_str(), "nzbget" | "qbittorrent" | "transmission" | "deluge" | "rtorrent") {
+                    secret(ui, t("user.password"), &mut cl.password);
+                }
+                if cl.kind == "sabnzbd" {
+                    secret(ui, "API key", &mut cl.api_key);
+                }
+                if matches!(cl.kind.as_str(), "sabnzbd" | "nzbget" | "qbittorrent") {
+                    text(ui, t("set.category"), &mut cl.category);
+                }
+                folder(ui, if cl.kind == "blackhole" { t("set.blackhole") } else { t("set.save_path") }, &mut cl.directory);
+                num(ui, t("set.priority"), &mut cl.priority, -100..=100, "");
+                check(ui, t("set.enabled"), &mut cl.enabled, "");
+            });
+            ui.horizontal(|ui| {
+                if primary_button(ui, t("action.save")).clicked() {
+                    let r = clients::save(&core.db, &cl).map(|_| "Saved");
+                    keep = r.is_err();
+                    app.report(r);
+                }
+                if ui.button(t("action.cancel")).clicked() {
+                    keep = false;
+                }
+            });
+        });
+        if keep {
+            app.settings_ui.cl_edit = Some(cl);
+        }
+    }
+    muted(ui, t("set.client_help"));
+}
+
+fn notifications_tab(app: &mut App, ui: &mut egui::Ui) {
+    let core = app.core.clone();
+    for n in crate::notify::list(&core) {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(if n.enabled { "✔" } else { "○" }).color(if n.enabled { GOOD } else { MUTED }));
+            ui.label(RichText::new(&n.name).strong());
+            let evs: Vec<&str> = [(n.on_snatch, "snatches"), (n.on_download, "downloads"), (n.on_fail, "failures")].iter().filter(|x| x.0).map(|x| x.1).collect();
+            muted(ui, format!("{} · {}", n.kind, evs.join(", ")));
+            if ui.small_button(t("action.test")).clicked() && app.settings_ui.test.is_none() {
+                let n2 = n.clone();
+                app.settings_ui.test = Some(Pending::spawn(ui.ctx(), move || crate::notify::deliver(&n2, crate::notify::Event::Test, "This is a test notification from ComicCollect").map(|_| "Test sent".to_string())));
+            }
+            if ui.small_button(t("action.edit")).clicked() {
+                app.settings_ui.n_edit = Some(n.clone());
+            }
+            if ui.small_button(t("action.delete")).clicked() {
+                crate::notify::delete(&core, n.id);
+            }
+        });
+    }
+    if primary_button(ui, &format!("➕ {}", t("set.add_notification"))).clicked() {
+        app.settings_ui.n_edit = Some(crate::notify::Notifier { kind: "discord".into(), name: "Discord".into(), on_snatch: true, on_download: true, on_fail: true, enabled: true, ..Default::default() });
+    }
+    if let Some(mut n) = app.settings_ui.n_edit.take() {
+        let mut keep = true;
+        frame_panel().show(ui, |ui| {
+            form(ui, "nform", |ui| {
+                text(ui, t("field.name"), &mut n.name);
+                row(ui, t("field.type"), |ui| {
+                    egui::ComboBox::from_id_salt("nkind").selected_text(crate::notify::KINDS.iter().find(|k| k.0 == n.kind).map(|k| k.1).unwrap_or("")).show_ui(ui, |ui| {
+                        for (k, l, _) in crate::notify::KINDS {
+                            if ui.selectable_label(n.kind == k, l).clicked() {
+                                n.kind = k.into();
+                            }
+                        }
+                    });
+                });
+                if let Some((_, _, fields)) = crate::notify::KINDS.iter().find(|k| k.0 == n.kind) {
+                    for (key, label, is_secret) in fields.iter() {
+                        let mut v = n.config.get(*key).and_then(|x| x.as_str()).unwrap_or("").to_string();
+                        if *is_secret {
+                            secret(ui, label, &mut v);
+                        } else {
+                            text(ui, label, &mut v);
+                        }
+                        n.config.insert(key.to_string(), serde_json::Value::String(v));
+                    }
+                }
+                check(ui, t("set.on_snatch"), &mut n.on_snatch, "");
+                check(ui, t("set.on_download"), &mut n.on_download, "");
+                check(ui, t("set.on_fail"), &mut n.on_fail, "");
+                check(ui, t("set.enabled"), &mut n.enabled, "");
+            });
+            ui.horizontal(|ui| {
+                if primary_button(ui, t("action.save")).clicked() {
+                    let r = crate::notify::save(&core, &n).map(|_| "Saved");
+                    keep = r.is_err();
+                    app.report(r);
+                }
+                if ui.button(t("action.cancel")).clicked() {
+                    keep = false;
+                }
+            });
+        });
+        if keep {
+            app.settings_ui.n_edit = Some(n);
+        }
+    }
+}

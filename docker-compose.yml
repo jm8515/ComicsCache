@@ -1,0 +1,21 @@
+# Sample docker-compose file. Change the folders on the left of each ":" to yours.
+services:
+  comiccollect:
+    build: .
+    image: comiccollect:latest
+    container_name: comiccollect
+    ports:
+      - "8585:8585"
+    environment:
+      TZ: "Europe/London"
+      # First start only: the admin password and the libraries to create.
+      COMICCOLLECT_ADMIN_PASSWORD: "change-me-please"
+      COMICCOLLECT_LIBRARIES: "Comics=/comics;Manga=/manga"
+      # Optional: your ComicVine API key (stored encrypted after first start).
+      # COMICCOLLECT_COMICVINE_KEY: ""
+    volumes:
+      - ./config:/config            # database, thumbnails, logs, backups
+      - /srv/media/comics:/comics   # your comic library
+      - /srv/media/manga:/manga
+      - /srv/downloads:/downloads   # where download clients put finished files
+    restart: unless-stopped

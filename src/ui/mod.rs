@@ -1,0 +1,539 @@
+//! The desktop window: navigation, top bar, toasts, confirmations and the `--screenshot` mode.
+
+mod admin;
+mod browse;
+mod downloader;
+mod home;
+mod lists;
+mod reader;
+mod series;
+mod settings;
+pub mod widgets;
+
+use crate::auth::Access;
+use crate::ctx::CoreRef;
+use crate::i18n::t;
+use crate::models::User;
+use egui::{Color32, RichText};
+use std::path::PathBuf;
+use std::time::Instant;
+use widgets::*;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Page {
+    Home,
+    Browse,
+    Series(i64),
+    Book(i64),
+    Reader(i64),
+    Search,
+    Collections,
+    ReadLists,
+    Downloader,
+    Jobs,
+    Settings,
+    Maintenance,
+}
+
+pub enum ConfirmAction {
+    DeleteBook(i64),
+    DeleteLibrary(i64),
+    DeleteUser(i64),
+    DeleteCollection(i64),
+    DeleteReadList(i64),
+    EmptyTrash,
+    RemoveDuplicatePage(String),
+    ConvertCbr(Option<i64>),
+    FixExtensions(Option<i64>),
+    MetaTag(Vec<i64>),
+    RestoreBackup(PathBuf),
+}
+
+pub struct Confirm {
+    pub title: String,
+    pub body: String,
+    pub button: String,
+    pub action: ConfirmAction,
+}
+
+pub struct App {
+    pub core: CoreRef,
+    pub user: User,
+    pub access: Access,
+    pub page: Page,
+    pub back: Vec<Page>,
+    pub thumbs: Thumbs,
+    toasts: Vec<(String, Instant, bool)>,
+    pub search: String,
+    pub confirm: Option<Confirm>,
+    pub seen_version: u64,
+    pub home: home::State,
+    pub browse: browse::State,
+    pub series: series::State,
+    pub reader: Option<reader::ReaderState>,
+    pub lists: lists::State,
+    pub dl: downloader::State,
+    pub settings_ui: settings::State,
+    pub admin: admin::State,
+    pub switch_user: Option<(String, String, String)>,
+    screenshot: Option<(PathBuf, u32)>,
+    frames: u32,
+    server_status: String,
+}
+
+impl App {
+    pub fn new(cc: &eframe::CreationContext, core: CoreRef, screenshot: Option<PathBuf>, server_status: String) -> App {
+        apply_theme(&cc.egui_ctx);
+        let users = crate::auth::list_users(&core.db);
+        let wanted: Option<i64> = core.db.setting("desktop_user_id").and_then(|v| v.parse().ok());
+        let user = wanted.and_then(|id| users.iter().find(|u| u.id == id).cloned()).or_else(|| users.iter().find(|u| u.is_admin).cloned()).or_else(|| users.first().cloned()).expect("an admin user exists");
+        let access = Access::for_user(&user);
+        let thumbs = Thumbs::new(core.clone(), cc.egui_ctx.clone());
+        App {
+            settings_ui: settings::State::new(&core),
+            core,
+            user,
+            access,
+            page: Page::Home,
+            back: vec![],
+            thumbs,
+            toasts: vec![],
+            search: String::new(),
+            confirm: None,
+            seen_version: 0,
+            home: Default::default(),
+            browse: Default::default(),
+            series: Default::default(),
+            reader: None,
+            lists: Default::default(),
+            dl: Default::default(),
+            admin: Default::default(),
+            switch_user: None,
+            screenshot: screenshot.map(|p| (p, 0)),
+            frames: 0,
+            server_status,
+        }
+    }
+
+    /// Opens a page by name (the `--page` option).
+    pub fn start_on(&mut self, ctx: &egui::Context, name: &str) {
+        let (kind, id) = name.split_once(':').map(|(k, v)| (k, v.parse::<i64>().ok())).unwrap_or((name, None));
+        match (kind, id) {
+            ("browse", _) => self.page = Page::Browse,
+            ("series", Some(i)) => self.page = Page::Series(i),
+            ("book", Some(i)) => self.page = Page::Book(i),
+            ("read", Some(i)) => self.open_reader(ctx, i),
+            ("collections", _) => self.page = Page::Collections,
+            ("readlists", _) => self.page = Page::ReadLists,
+            ("downloader", _) => self.page = Page::Downloader,
+            ("jobs", _) => self.page = Page::Jobs,
+            ("settings", _) => self.page = Page::Settings,
+            ("maintenance", _) => self.page = Page::Maintenance,
+            _ => self.page = Page::Home,
+        }
+    }
+
+    pub fn go(&mut self, p: Page) {
+        if self.page != p {
+            let prev = std::mem::replace(&mut self.page, p);
+            if !matches!(prev, Page::Reader(_)) {
+                self.back.push(prev);
+                if self.back.len() > 50 {
+                    self.back.remove(0);
+                }
+            }
+        }
+    }
+
+    pub fn go_back(&mut self) {
+        if let Some(p) = self.back.pop() {
+            self.page = p;
+        } else {
+            self.page = Page::Home;
+        }
+    }
+
+    pub fn open_reader(&mut self, ctx: &egui::Context, book_id: i64) {
+        match reader::ReaderState::open(ctx, &self.core, &self.access, book_id) {
+            Ok(r) => {
+                self.reader = Some(r);
+                if !matches!(self.page, Page::Reader(_)) {
+                    self.back.push(self.page.clone());
+                }
+                self.page = Page::Reader(book_id);
+            }
+            Err(e) => self.toast_err(e),
+        }
+    }
+
+    pub fn toast(&mut self, msg: impl Into<String>) {
+        self.toasts.push((msg.into(), Instant::now(), false));
+    }
+
+    pub fn toast_err(&mut self, msg: impl Into<String>) {
+        let m = msg.into();
+        log::warn!(target: "comiccollect::ui", "{m}");
+        self.toasts.push((m, Instant::now(), true));
+    }
+
+    /// Shows a result message from an action.
+    pub fn report<T: std::fmt::Display, E: std::fmt::Display>(&mut self, r: Result<T, E>) {
+        match r {
+            Ok(m) => self.toast(m.to_string()),
+            Err(e) => self.toast_err(e.to_string()),
+        }
+    }
+
+    pub fn queued(&mut self, id: Option<u64>, what: &str) {
+        match id {
+            Some(_) => self.toast(format!("{what} started; follow it under Jobs")),
+            None => self.toast(format!("{what} is already running")),
+        }
+    }
+
+    pub fn is_admin(&self) -> bool {
+        self.user.is_admin
+    }
+
+    pub fn set_user(&mut self, u: User) {
+        let _ = self.core.db.set_setting("desktop_user_id", &u.id.to_string());
+        self.access = Access::for_user(&u);
+        self.user = u;
+        self.seen_version = 0;
+        self.page = Page::Home;
+        self.back.clear();
+    }
+
+    fn run_confirm(&mut self, ctx: &egui::Context, a: ConfirmAction) {
+        let core = self.core.clone();
+        match a {
+            ConfirmAction::DeleteBook(id) => {
+                let r = crate::maintenance::delete_book(&core, id);
+                if r.is_ok() && self.page == Page::Book(id) {
+                    self.go_back();
+                }
+                self.report(r);
+            }
+            ConfirmAction::DeleteLibrary(id) => {
+                let r = crate::repo::delete_library(&core.db, id).map(|_| "Library removed (your files were not touched)");
+                self.report(r);
+            }
+            ConfirmAction::DeleteUser(id) => {
+                let r = crate::auth::delete_user(&core.db, id).map(|_| "User deleted");
+                self.report(r);
+            }
+            ConfirmAction::DeleteCollection(id) => {
+                let r = crate::repo::delete_collection(&core.db, id).map(|_| "Collection deleted");
+                self.lists.selected_collection = None;
+                self.report(r);
+            }
+            ConfirmAction::DeleteReadList(id) => {
+                let r = crate::repo::delete_readlist(&core.db, id).map(|_| "Read list deleted");
+                self.lists.selected_readlist = None;
+                self.report(r);
+            }
+            ConfirmAction::EmptyTrash => {
+                let r = crate::maintenance::empty_trash(&core);
+                self.report(r);
+            }
+            ConfirmAction::RemoveDuplicatePage(h) => {
+                let id = crate::tasks::remove_duplicate_page(&core, h);
+                self.queued(id, "Removing the duplicate page");
+            }
+            ConfirmAction::ConvertCbr(lib) => {
+                let id = crate::tasks::convert_cbr(&core, lib);
+                self.queued(id, "CBR to CBZ conversion");
+            }
+            ConfirmAction::FixExtensions(lib) => {
+                let id = crate::tasks::fix_extensions(&core, lib);
+                self.queued(id, "Fixing file extensions");
+            }
+            ConfirmAction::MetaTag(ids) => {
+                let id = crate::tasks::meta_tag(&core, ids);
+                self.queued(id, "Meta-tagging");
+            }
+            ConfirmAction::RestoreBackup(p) => {
+                let r = crate::maintenance::stage_restore(&core, &p);
+                self.report(r);
+            }
+        }
+        self.thumbs.begin_frame(ctx);
+    }
+
+    fn top_bar(&mut self, ctx: &egui::Context) {
+        egui::TopBottomPanel::top("top")
+            .exact_height(54.0)
+            .frame(egui::Frame::NONE.fill(Color32::from_rgb(0x10, 0x12, 0x17)).inner_margin(egui::Margin::symmetric(14, 8)).stroke(egui::Stroke::new(1.0_f32, LINE)))
+            .show(ctx, |ui| {
+                ui.horizontal_centered(|ui| {
+                    let back = ui.add_enabled(!self.back.is_empty(), egui::Button::new(RichText::new("⬅").size(16.0)).frame(false));
+                    if back.on_hover_text(t("action.back")).clicked() {
+                        self.go_back();
+                    }
+                    ui.label(RichText::new("📖").color(ACCENT).size(20.0));
+                    ui.label(RichText::new("ComicCollect").strong().size(18.0).color(TEXT));
+                    ui.add_space(24.0);
+                    let resp = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(t("search.hint")).desired_width(360.0).margin(egui::vec2(10.0, 6.0)));
+                    if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !self.search.trim().is_empty() {
+                        self.browse.filter.query = self.search.clone();
+                        self.browse.dirty = true;
+                        self.go(Page::Search);
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let label = format!("👤 {}", self.user.username);
+                        ui.menu_button(label, |ui| {
+                            ui.label(RichText::new(if self.user.is_admin { t("user.admin") } else { t("user.reader") }).color(MUTED));
+                            if ui.button(t("user.switch")).clicked() {
+                                self.switch_user = Some((String::new(), String::new(), String::new()));
+                                ui.close_menu();
+                            }
+                        });
+                        let snap = self.core.jobs.snapshot();
+                        let busy = snap.running.len() + snap.queued.len();
+                        let txt = if busy > 0 { format!("⟳ {busy} {}", t("jobs.active")) } else { format!("✔ {}", t("jobs.idle")) };
+                        if ui.add(egui::Button::new(RichText::new(txt).color(if busy > 0 { ACCENT } else { MUTED })).frame(false)).clicked() {
+                            self.go(Page::Jobs);
+                        }
+                        if let Some(v) = self.core.update_available.lock().unwrap().clone() {
+                            ui.label(RichText::new(format!("⬆ {} {v}", t("update.available"))).color(GOOD));
+                        }
+                    });
+                });
+            });
+    }
+
+    fn nav(&mut self, ctx: &egui::Context) {
+        egui::SidePanel::left("nav")
+            .exact_width(212.0)
+            .resizable(false)
+            .frame(egui::Frame::NONE.fill(PANEL).inner_margin(egui::Margin::symmetric(10, 12)).stroke(egui::Stroke::new(1.0_f32, LINE)))
+            .show(ctx, |ui| {
+                let item = |ui: &mut egui::Ui, icon: &str, label: &str, active: bool| -> bool {
+                    let text = RichText::new(format!("{icon}   {label}")).size(14.5).color(if active { ACCENT } else { TEXT });
+                    let b = egui::Button::new(text).fill(if active { Color32::from_rgb(0x2a, 0x24, 0x1a) } else { Color32::TRANSPARENT }).stroke(egui::Stroke::NONE).min_size(egui::vec2(190.0, 34.0));
+                    ui.add(b).clicked()
+                };
+                let p = self.page.clone();
+                ui.label(RichText::new(t("nav.section.read")).size(11.5).color(MUTED));
+                if item(ui, "🏠", t("nav.home"), p == Page::Home) {
+                    self.go(Page::Home);
+                }
+                if item(ui, "📚", t("nav.browse"), p == Page::Browse && self.browse.filter.library_id.is_none()) {
+                    self.browse.filter.library_id = None;
+                    self.browse.dirty = true;
+                    self.go(Page::Browse);
+                }
+                let libs: Vec<_> = crate::repo::libraries(&self.core.db).into_iter().filter(|l| self.access.can_see_library(l.id)).collect();
+                for lib in libs {
+                    let active = p == Page::Browse && self.browse.filter.library_id == Some(lib.id);
+                    if item(ui, "   ›", &lib.name, active) {
+                        self.browse.filter.library_id = Some(lib.id);
+                        self.browse.page = 0;
+                        self.browse.dirty = true;
+                        self.go(Page::Browse);
+                    }
+                }
+                if item(ui, "⭐", t("nav.collections"), p == Page::Collections) {
+                    self.go(Page::Collections);
+                }
+                if item(ui, "📑", t("nav.readlists"), p == Page::ReadLists) {
+                    self.go(Page::ReadLists);
+                }
+                if self.is_admin() {
+                    ui.add_space(10.0);
+                    ui.label(RichText::new(t("nav.section.get")).size(11.5).color(MUTED));
+                    if item(ui, "📡", t("nav.downloader"), p == Page::Downloader) {
+                        self.go(Page::Downloader);
+                    }
+                    ui.add_space(10.0);
+                    ui.label(RichText::new(t("nav.section.manage")).size(11.5).color(MUTED));
+                    if item(ui, "⚙", t("nav.settings"), p == Page::Settings) {
+                        self.go(Page::Settings);
+                    }
+                    if item(ui, "🛠", t("nav.maintenance"), p == Page::Maintenance) {
+                        self.go(Page::Maintenance);
+                    }
+                }
+                if item(ui, "⏱", t("nav.jobs"), p == Page::Jobs) {
+                    self.go(Page::Jobs);
+                }
+                ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                    ui.label(RichText::new(&self.server_status).size(11.0).color(MUTED));
+                    let s = crate::repo::stats(&self.core.db);
+                    ui.label(RichText::new(format!("{} {} · {} {}", s.series, t("stats.series"), s.books, t("stats.books"))).size(11.5).color(MUTED));
+                });
+            });
+    }
+
+    fn toasts(&mut self, ctx: &egui::Context) {
+        self.toasts.retain(|t| t.1.elapsed().as_secs() < if t.2 { 9 } else { 5 });
+        if self.toasts.is_empty() {
+            return;
+        }
+        egui::Area::new(egui::Id::new("toasts")).anchor(egui::Align2::RIGHT_BOTTOM, [-16.0, -16.0]).order(egui::Order::Foreground).show(ctx, |ui| {
+            for (msg, _, err) in self.toasts.iter().rev().take(4) {
+                egui::Frame::NONE.fill(if *err { Color32::from_rgb(0x4a, 0x1f, 0x22) } else { Color32::from_rgb(0x22, 0x3a, 0x2c) }).corner_radius(8).inner_margin(egui::Margin::symmetric(14, 10)).show(ui, |ui| {
+                    ui.set_max_width(420.0);
+                    ui.label(RichText::new(msg).color(TEXT));
+                });
+                ui.add_space(6.0);
+            }
+        });
+        ctx.request_repaint_after(std::time::Duration::from_millis(500));
+    }
+
+    fn modals(&mut self, ctx: &egui::Context) {
+        if let Some(c) = &self.confirm {
+            let mut decided = None;
+            let resp = egui::Modal::new(egui::Id::new("confirm")).show(ctx, |ui| {
+                ui.set_max_width(440.0);
+                ui.heading(&c.title);
+                ui.add_space(6.0);
+                ui.label(&c.body);
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    if primary_button(ui, &c.button).clicked() {
+                        decided = Some(true);
+                    }
+                    if ui.button(t("action.cancel")).clicked() {
+                        decided = Some(false);
+                    }
+                });
+            });
+            if resp.should_close() && decided.is_none() {
+                decided = Some(false);
+            }
+            if let Some(yes) = decided {
+                let c = self.confirm.take().unwrap();
+                if yes {
+                    self.run_confirm(ctx, c.action);
+                }
+            }
+        }
+        if self.switch_user.is_some() {
+            let mut close = false;
+            let mut chosen = None;
+            let (user, pass, err) = self.switch_user.as_mut().unwrap();
+            let resp = egui::Modal::new(egui::Id::new("switch")).show(ctx, |ui| {
+                ui.set_width(340.0);
+                ui.heading(t("user.switch"));
+                ui.add_space(6.0);
+                ui.add(egui::TextEdit::singleline(user).hint_text(t("user.username")));
+                let pw = ui.add(egui::TextEdit::singleline(pass).password(true).hint_text(t("user.password")));
+                if !err.is_empty() {
+                    ui.label(RichText::new(err.as_str()).color(BAD));
+                }
+                ui.horizontal(|ui| {
+                    if primary_button(ui, t("user.signin")).clicked() || (pw.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
+                        match crate::auth::login(&self.core.db, user, pass) {
+                            Some(u) => chosen = Some(u),
+                            None => *err = t("user.wrong").to_string(),
+                        }
+                    }
+                    if ui.button(t("action.cancel")).clicked() {
+                        close = true;
+                    }
+                });
+            });
+            if resp.should_close() {
+                close = true;
+            }
+            if let Some(u) = chosen {
+                self.switch_user = None;
+                let name = u.username.clone();
+                self.set_user(u);
+                self.toast(format!("Signed in as {name}"));
+            } else if close {
+                self.switch_user = None;
+            }
+        }
+    }
+
+    fn screenshot_step(&mut self, ctx: &egui::Context) {
+        let Some((path, state)) = self.screenshot.clone() else { return };
+        ctx.request_repaint();
+        if state == 0 && self.frames >= 120 {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
+            self.screenshot = Some((path, 1));
+            return;
+        }
+        if state == 1 {
+            let shot = ctx.input(|i| {
+                i.events.iter().find_map(|e| match e {
+                    egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                    _ => None,
+                })
+            });
+            if let Some(img) = shot {
+                let [w, h] = img.size;
+                let mut buf = image::RgbaImage::new(w as u32, h as u32);
+                for (i, px) in img.pixels.iter().enumerate() {
+                    buf.put_pixel((i % w) as u32, (i / w) as u32, image::Rgba(px.to_array()));
+                }
+                if let Some(parent) = path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                match buf.save(&path) {
+                    Ok(_) => log::info!(target: "comiccollect::ui", "Saved screenshot to {}", path.display()),
+                    Err(e) => eprintln!("Couldn't save the screenshot: {e}"),
+                }
+                self.screenshot = Some((path, 2));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
+    }
+}
+
+impl eframe::App for App {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.frames += 1;
+        self.thumbs.begin_frame(ctx);
+        let v = crate::db::data_version();
+        let changed = v != self.seen_version;
+        if changed {
+            self.seen_version = v;
+            self.home.dirty = true;
+            self.browse.dirty = true;
+            self.series.dirty = true;
+            self.lists.dirty = true;
+            self.dl.dirty = true;
+        }
+        if self.core.jobs.busy() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(400));
+        }
+
+        if let Page::Reader(_) = self.page {
+            if self.reader.is_some() {
+                reader::show(self, ctx);
+                self.toasts(ctx);
+                self.modals(ctx);
+                self.screenshot_step(ctx);
+                return;
+            }
+            self.page = Page::Home;
+        }
+        self.top_bar(ctx);
+        self.nav(ctx);
+        if self.core.settings().maintenance_mode {
+            egui::TopBottomPanel::top("maint").frame(egui::Frame::NONE.fill(Color32::from_rgb(0x4a, 0x35, 0x12)).inner_margin(8)).show(ctx, |ui| {
+                ui.label(RichText::new(t("maintenance.banner")).color(TEXT));
+            });
+        }
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(BG).inner_margin(egui::Margin::symmetric(22, 16))).show(ctx, |ui| match self.page.clone() {
+            Page::Home => home::show(self, ui),
+            Page::Browse | Page::Search => browse::show(self, ui),
+            Page::Series(id) => series::show_series(self, ui, id),
+            Page::Book(id) => series::show_book(self, ui, id),
+            Page::Collections => lists::show_collections(self, ui),
+            Page::ReadLists => lists::show_readlists(self, ui),
+            Page::Downloader => downloader::show(self, ui),
+            Page::Jobs => admin::show_jobs(self, ui),
+            Page::Settings => settings::show(self, ui),
+            Page::Maintenance => admin::show_maintenance(self, ui),
+            Page::Reader(_) => {}
+        });
+        self.toasts(ctx);
+        self.modals(ctx);
+        self.screenshot_step(ctx);
+    }
+}

@@ -1,0 +1,186 @@
+//! The OpenAPI 3 document for `/api/v2` and a plain HTML reference page at `/api/docs`.
+
+use super::Reply;
+use serde_json::{json, Map, Value};
+
+/// (method, path, tag, summary, admin only)
+pub const ROUTES: &[(&str, &str, &str, &str, bool)] = &[
+    ("POST", "/api/v2/login", "Auth", "Sign in with username and password; body {username, password, remember}. Returns a session token and sets a cookie.", false),
+    ("POST", "/api/v2/logout", "Auth", "End the current session.", false),
+    ("GET", "/api/v2/me", "Auth", "The signed-in user.", false),
+    ("GET", "/api/v2/me/api-keys", "Auth", "List your API keys.", false),
+    ("POST", "/api/v2/me/api-keys", "Auth", "Create an API key; body {name}. The key is shown once.", false),
+    ("DELETE", "/api/v2/me/api-keys/{id}", "Auth", "Delete one of your API keys.", false),
+    ("GET", "/api/v2/libraries", "Libraries", "Libraries you can see.", false),
+    ("POST", "/api/v2/libraries", "Libraries", "Add a library; body {name, root_path, settings?}.", true),
+    ("PATCH", "/api/v2/libraries/{id}", "Libraries", "Change a library's name, folder or settings.", true),
+    ("DELETE", "/api/v2/libraries/{id}", "Libraries", "Remove a library from ComicCollect (files are not touched).", true),
+    ("POST", "/api/v2/libraries/{id}/scan", "Libraries", "Queue a scan.", true),
+    ("POST", "/api/v2/libraries/{id}/match", "Libraries", "Match series to ComicVine; ?want_missing=true wants missing issues.", true),
+    ("GET", "/api/v2/series", "Series", "List series. Query: q, library_id, publisher, genre, tag, author, language, age_rating_max, read_status (unread|in_progress|read), type, watched, collection_id, sort (name|added|updated|year|books), page, size.", false),
+    ("GET", "/api/v2/series/{id}", "Series", "One series.", false),
+    ("PATCH", "/api/v2/series/{id}", "Series", "Edit series metadata (any Series field).", true),
+    ("GET", "/api/v2/series/{id}/books", "Series", "Books in a series with your progress.", false),
+    ("GET", "/api/v2/series/{id}/thumbnail", "Series", "Series cover (JPEG).", false),
+    ("GET", "/api/v2/series/{id}/download", "Series", "Download every book of the series as a ZIP.", false),
+    ("POST", "/api/v2/series/{id}/read", "Series", "Mark the whole series read.", false),
+    ("POST", "/api/v2/series/{id}/unread", "Series", "Mark the whole series unread.", false),
+    ("GET", "/api/v2/series/{id}/issues", "Series", "Issues ComicVine lists for a watched series, with status.", false),
+    ("POST", "/api/v2/series/{id}/watch", "Watchlist", "Watch the series.", true),
+    ("POST", "/api/v2/series/{id}/unwatch", "Watchlist", "Stop watching.", true),
+    ("POST", "/api/v2/series/{id}/pause", "Watchlist", "Pause automatic searching.", true),
+    ("POST", "/api/v2/series/{id}/resume", "Watchlist", "Resume automatic searching.", true),
+    ("POST", "/api/v2/series/{id}/refresh", "Watchlist", "Refresh issues from ComicVine.", true),
+    ("POST", "/api/v2/series/{id}/series-json", "Metadata", "Write series.json into the series folder.", true),
+    ("GET", "/api/v2/books", "Books", "List books. Query: q, series_id, library_id, readlist_id, read_status, format, sort (number|added|title|release), page, size.", false),
+    ("GET", "/api/v2/books/{id}", "Books", "One book with your progress.", false),
+    ("PATCH", "/api/v2/books/{id}", "Books", "Edit book metadata.", true),
+    ("DELETE", "/api/v2/books/{id}", "Books", "Delete the book file (to the trash); requires ?confirm=true.", true),
+    ("GET", "/api/v2/books/{id}/pages", "Reading", "Page list.", false),
+    ("GET", "/api/v2/books/{id}/pages/{n}", "Reading", "One page image (0-based). WebP and other formats are converted for clients that don't accept them; ?convert=png|jpeg forces a format.", false),
+    ("GET", "/api/v2/books/{id}/thumbnail", "Reading", "Book cover thumbnail.", false),
+    ("GET", "/api/v2/books/{id}/file", "Reading", "Download the original file.", false),
+    ("GET", "/api/v2/books/{id}/progress", "Reading", "Your progress.", false),
+    ("PUT", "/api/v2/books/{id}/progress", "Reading", "Save progress; body {page, completed?, locator?, device?}.", false),
+    ("DELETE", "/api/v2/books/{id}/progress", "Reading", "Clear progress (mark unread).", false),
+    ("GET", "/api/v2/books/{id}/epub/chapters", "Reading", "Number of chapters in a text EPUB.", false),
+    ("GET", "/api/v2/books/{id}/epub/chapters/{n}", "Reading", "A chapter as simple blocks (heading, paragraph, image, rule).", false),
+    ("GET", "/api/v2/books/{id}/epub/resource", "Reading", "An image inside an EPUB; ?path=.", false),
+    ("POST", "/api/v2/books/{id}/tag", "Metadata", "Write ComicInfo.xml into the file (manual post-processing).", true),
+    ("POST", "/api/v2/books/{id}/convert", "Maintenance", "Convert a CBR to CBZ.", true),
+    ("GET", "/api/v2/search", "Search", "Full-text search over series and books; ?q=.", false),
+    ("GET", "/api/v2/shelves", "Search", "Keep Reading, On Deck and Recently Added shelves.", false),
+    ("GET", "/api/v2/facets", "Search", "Values for filter menus (publishers, genres, tags, languages, authors).", false),
+    ("GET", "/api/v2/collections", "Collections", "All collections.", false),
+    ("POST", "/api/v2/collections", "Collections", "Create a collection; body {name}.", true),
+    ("DELETE", "/api/v2/collections/{id}", "Collections", "Delete a collection.", true),
+    ("GET", "/api/v2/collections/{id}/series", "Collections", "Series in a collection.", false),
+    ("POST", "/api/v2/collections/{id}/series", "Collections", "Add a series; body {series_id}.", true),
+    ("DELETE", "/api/v2/collections/{id}/series/{series_id}", "Collections", "Remove a series.", true),
+    ("GET", "/api/v2/readlists", "Read lists", "All read lists.", false),
+    ("POST", "/api/v2/readlists", "Read lists", "Create a read list; body {name, summary?}.", true),
+    ("POST", "/api/v2/readlists/import-cbl", "Read lists", "Import a ComicRack .cbl file (send the XML as the body).", true),
+    ("DELETE", "/api/v2/readlists/{id}", "Read lists", "Delete a read list.", true),
+    ("GET", "/api/v2/readlists/{id}/books", "Read lists", "Books in reading order.", false),
+    ("POST", "/api/v2/readlists/{id}/books", "Read lists", "Append a book; body {book_id}.", true),
+    ("DELETE", "/api/v2/readlists/{id}/books/{book_id}", "Read lists", "Remove a book.", true),
+    ("GET", "/api/v2/readlists/{id}/download", "Read lists", "Download the read list as a ZIP.", false),
+    ("GET", "/api/v2/wanted", "Downloader", "Issues with a status (default Wanted); ?status=.", true),
+    ("PATCH", "/api/v2/issues/{id}", "Downloader", "Set an issue's status; body {status}.", true),
+    ("POST", "/api/v2/issues/{id}/search", "Downloader", "Search indexers for one issue now.", true),
+    ("POST", "/api/v2/search-wanted", "Downloader", "Search for every wanted issue.", true),
+    ("GET", "/api/v2/history", "Downloader", "Snatch/download/failure history.", true),
+    ("GET", "/api/v2/downloads", "Downloader", "Download queue and results.", true),
+    ("GET", "/api/v2/indexers", "Downloader", "Indexers.", true),
+    ("POST", "/api/v2/indexers", "Downloader", "Add an indexer; body {name, kind (newznab|torznab|rss|ddl), url, api_key, categories}.", true),
+    ("DELETE", "/api/v2/indexers/{id}", "Downloader", "Delete an indexer.", true),
+    ("POST", "/api/v2/indexers/{id}/test", "Downloader", "Test an indexer.", true),
+    ("POST", "/api/v2/indexers/sync-prowlarr", "Downloader", "Copy indexers from Prowlarr.", true),
+    ("GET", "/api/v2/clients", "Downloader", "Download clients.", true),
+    ("POST", "/api/v2/clients", "Downloader", "Add a client; body {name, kind (sabnzbd|nzbget|qbittorrent|transmission|deluge|rtorrent|blackhole), url, username, password, api_key, category, directory}.", true),
+    ("DELETE", "/api/v2/clients/{id}", "Downloader", "Delete a client.", true),
+    ("POST", "/api/v2/clients/{id}/test", "Downloader", "Test a client.", true),
+    ("GET", "/api/v2/pull-list", "Releases", "A week's releases; ?week=YYYY-MM-DD.", true),
+    ("POST", "/api/v2/pull-list/refresh", "Releases", "Fetch a week's releases from ComicVine.", true),
+    ("GET", "/api/v2/comicvine/search", "Releases", "Search ComicVine volumes; ?q=.", true),
+    ("POST", "/api/v2/watchlist", "Watchlist", "Watch a ComicVine volume; body {comicvine_id, want (all|future|keep), type (ongoing|tpb|gn)}.", true),
+    ("GET", "/api/v2/arcs", "Story arcs", "Story arcs.", true),
+    ("POST", "/api/v2/arcs", "Story arcs", "Create an arc; body {name, publisher?, comicvine_id?}.", true),
+    ("GET", "/api/v2/arcs/{id}", "Story arcs", "An arc's issues in reading order.", true),
+    ("POST", "/api/v2/arcs/{id}/refresh", "Story arcs", "Reload an arc from ComicVine.", true),
+    ("POST", "/api/v2/postprocess", "Downloader", "Post-process a file or folder; body {path}.", true),
+    ("GET", "/api/v2/jobs", "Jobs", "Running, queued and finished background jobs.", false),
+    ("POST", "/api/v2/jobs/{id}/cancel", "Jobs", "Cancel a job.", true),
+    ("GET", "/api/v2/users", "Users", "All users.", true),
+    ("POST", "/api/v2/users", "Users", "Create a user; body {username, password, is_admin}.", true),
+    ("PATCH", "/api/v2/users/{id}", "Users", "Change roles, library access, age rating cap, label rules or password.", true),
+    ("DELETE", "/api/v2/users/{id}", "Users", "Delete a user.", true),
+    ("GET", "/api/v2/settings", "Settings", "Settings (secrets shown as [set]).", true),
+    ("PATCH", "/api/v2/settings", "Settings", "Change settings (send only the fields to change).", true),
+    ("GET", "/api/v2/notifications", "Notifications", "Notification targets.", true),
+    ("POST", "/api/v2/notifications", "Notifications", "Add a target; body {kind, name, config{...}, on_snatch, on_download, on_fail}.", true),
+    ("DELETE", "/api/v2/notifications/{id}", "Notifications", "Delete a target.", true),
+    ("POST", "/api/v2/notifications/{id}/test", "Notifications", "Send a test notification.", true),
+    ("POST", "/api/v2/maintenance/backup", "Maintenance", "Save a database backup in the data folder.", true),
+    ("GET", "/api/v2/maintenance/backup", "Maintenance", "Download a database backup.", true),
+    ("GET", "/api/v2/maintenance/export", "Maintenance", "Download a JSON export.", true),
+    ("GET", "/api/v2/maintenance/diagnostics", "Maintenance", "Download a diagnostic bundle (sanitized).", true),
+    ("GET", "/api/v2/maintenance/system", "Maintenance", "System information.", true),
+    ("POST", "/api/v2/maintenance/mode", "Maintenance", "Turn maintenance mode on/off; body {on}.", true),
+    ("GET", "/api/v2/maintenance/trash", "Maintenance", "Trash bin.", true),
+    ("POST", "/api/v2/maintenance/trash/{id}/restore", "Maintenance", "Restore from the trash.", true),
+    ("POST", "/api/v2/maintenance/trash/empty", "Maintenance", "Empty the trash; requires ?confirm=true.", true),
+];
+
+pub fn spec() -> Value {
+    let mut paths = Map::new();
+    for (method, path, tag, summary, admin) in ROUTES {
+        let params: Vec<Value> = path
+            .split('/')
+            .filter(|s| s.starts_with('{'))
+            .map(|s| json!({"name": s.trim_matches(|c| c == '{' || c == '}'), "in": "path", "required": true, "schema": {"type": "string"}}))
+            .collect();
+        let mut op = json!({
+            "tags": [tag],
+            "summary": summary,
+            "parameters": params,
+            "responses": {"200": {"description": "OK"}, "401": {"description": "Not signed in"}, "404": {"description": "Not found"}}
+        });
+        if *admin {
+            op["responses"]["403"] = json!({"description": "Admins only"});
+            op["description"] = json!("Admin only.");
+        }
+        if matches!(*method, "POST" | "PUT" | "PATCH") {
+            op["requestBody"] = json!({"required": false, "content": {"application/json": {"schema": {"type": "object"}}}});
+        }
+        let entry = paths.entry(path.to_string()).or_insert_with(|| json!({}));
+        entry[method.to_lowercase()] = op;
+    }
+    json!({
+        "openapi": "3.0.3",
+        "info": {"title": "ComicCollect API", "version": env!("CARGO_PKG_VERSION"), "description": "REST API for the ComicCollect library server, reader and downloader. Authenticate with an API key (X-Api-Key header or api_key query), a session (cookie or Bearer token from /api/v2/login), or HTTP Basic auth. Also available: a Komga-compatible subset at /api/v1 (for Mihon), OPDS at /opds/v1.2/catalog and /opds/v2/catalog, and KOReader sync at /koreader/{api_key}."},
+        "servers": [{"url": "/"}],
+        "components": {"securitySchemes": {
+            "apiKey": {"type": "apiKey", "in": "header", "name": "X-Api-Key"},
+            "basic": {"type": "http", "scheme": "basic"},
+            "bearer": {"type": "http", "scheme": "bearer"}
+        }},
+        "security": [{"apiKey": []}, {"basic": []}, {"bearer": []}],
+        "paths": paths
+    })
+}
+
+pub fn docs_page() -> Reply {
+    let mut rows = String::new();
+    let mut last_tag = "";
+    for (method, path, tag, summary, admin) in ROUTES {
+        if *tag != last_tag {
+            rows.push_str(&format!("<tr><th colspan=3>{tag}</th></tr>"));
+            last_tag = tag;
+        }
+        rows.push_str(&format!(
+            "<tr><td class=m>{method}</td><td><code>{}</code></td><td>{}{}</td></tr>",
+            crate::metadata::comicinfo::xml_escape(path),
+            crate::metadata::comicinfo::xml_escape(summary),
+            if *admin { " <b>(admin)</b>" } else { "" }
+        ));
+    }
+    Reply::text(
+        200,
+        "text/html; charset=utf-8",
+        format!(
+            "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>ComicCollect API</title><style>body{{font-family:system-ui;background:#14161c;color:#e8e8ee;margin:2em}}table{{border-collapse:collapse;width:100%}}td,th{{padding:6px;border-bottom:1px solid #333;text-align:left}}th{{color:#f0a33a;padding-top:18px}}.m{{font-weight:bold;width:70px}}code{{color:#9fd3ff}}a{{color:#f0a33a}}</style><h1>ComicCollect API</h1><p>Machine-readable spec: <a href='/api/v2/openapi.json'>/api/v2/openapi.json</a></p><table>{rows}</table>"
+        ),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn spec_has_every_route() {
+        let s = super::spec();
+        assert_eq!(s["openapi"], "3.0.3");
+        assert!(s["paths"]["/api/v2/books/{id}/pages/{n}"]["get"].is_object());
+        assert!(s["paths"]["/api/v2/series"]["get"]["summary"].as_str().unwrap().contains("read_status"));
+    }
+}

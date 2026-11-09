@@ -1,0 +1,428 @@
+//! Built-in HTTP server: REST API (+ OpenAPI), a Komga-compatible subset for Mihon, OPDS v1/v2 with
+//! page streaming, KOReader sync, single sign-on, and a small responsive web reader.
+
+pub mod api;
+pub mod compat;
+pub mod kobo;
+pub mod koreader;
+pub mod oidc;
+pub mod opds;
+pub mod openapi;
+pub mod web;
+
+use crate::auth::{self, Access};
+use crate::ctx::CoreRef;
+use crate::formats::BookSource;
+use crate::models::User;
+use std::collections::HashMap;
+use std::io::Read;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+pub struct Req<'a> {
+    pub method: String,
+    pub path: String,
+    pub segs: Vec<String>,
+    pub query: HashMap<String, String>,
+    pub headers: HashMap<String, String>,
+    pub body: Vec<u8>,
+    pub user: Option<User>,
+    pub core: &'a CoreRef,
+    pub base_url: String,
+}
+
+impl Req<'_> {
+    pub fn q(&self, k: &str) -> Option<&str> {
+        self.query.get(k).map(|s| s.as_str()).filter(|s| !s.is_empty())
+    }
+    pub fn q_i64(&self, k: &str) -> Option<i64> {
+        self.q(k).and_then(|v| v.parse().ok())
+    }
+    pub fn header(&self, k: &str) -> Option<&str> {
+        self.headers.get(&k.to_ascii_lowercase()).map(|s| s.as_str())
+    }
+    pub fn json(&self) -> Result<serde_json::Value, Reply> {
+        if self.body.is_empty() {
+            return Ok(serde_json::json!({}));
+        }
+        serde_json::from_slice(&self.body).map_err(|e| Reply::error(400, &format!("The request body isn't valid JSON: {e}")))
+    }
+    pub fn user(&self) -> Result<&User, Reply> {
+        self.user.as_ref().ok_or_else(|| Reply::error(401, "Sign in first (session, API key or Basic auth)"))
+    }
+    pub fn admin(&self) -> Result<&User, Reply> {
+        let u = self.user()?;
+        if u.is_admin {
+            Ok(u)
+        } else {
+            Err(Reply::error(403, "Only admins can do that"))
+        }
+    }
+    pub fn access(&self) -> Result<Access, Reply> {
+        Ok(Access::for_user(self.user()?))
+    }
+    pub fn accepts_webp(&self) -> bool {
+        self.header("accept").map(|a| a.contains("image/webp")).unwrap_or(false)
+    }
+}
+
+pub enum Body {
+    Bytes(Vec<u8>),
+    File(std::fs::File, u64),
+}
+
+pub struct Reply {
+    pub status: u16,
+    pub content_type: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Body,
+}
+
+impl Reply {
+    pub fn bytes(status: u16, ct: &str, b: Vec<u8>) -> Reply {
+        Reply { status, content_type: ct.into(), headers: vec![], body: Body::Bytes(b) }
+    }
+    pub fn json(v: &serde_json::Value) -> Reply {
+        Reply::bytes(200, "application/json; charset=utf-8", serde_json::to_vec(v).unwrap_or_default())
+    }
+    pub fn json_with(status: u16, v: &serde_json::Value) -> Reply {
+        Reply::bytes(status, "application/json; charset=utf-8", serde_json::to_vec(v).unwrap_or_default())
+    }
+    pub fn ok() -> Reply {
+        Reply::json(&serde_json::json!({"ok": true}))
+    }
+    pub fn no_content() -> Reply {
+        Reply::bytes(204, "text/plain", vec![])
+    }
+    pub fn text(status: u16, ct: &str, s: String) -> Reply {
+        Reply::bytes(status, ct, s.into_bytes())
+    }
+    pub fn error(status: u16, msg: &str) -> Reply {
+        Reply::json_with(status, &serde_json::json!({"error": msg, "status": status}))
+    }
+    pub fn not_found() -> Reply {
+        Reply::error(404, "Not found")
+    }
+    pub fn file(path: &std::path::Path, ct: &str, download_name: Option<&str>) -> Reply {
+        match std::fs::File::open(path) {
+            Ok(f) => {
+                let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+                let mut r = Reply { status: 200, content_type: ct.into(), headers: vec![], body: Body::File(f, len) };
+                if let Some(n) = download_name {
+                    let ascii: String = n.chars().map(|c| if c.is_ascii() && c != '"' { c } else { '_' }).collect();
+                    r.headers.push(("Content-Disposition".into(), format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{}", urlencoding::encode(n))));
+                }
+                r
+            }
+            Err(_) => Reply::error(404, "The file is missing on disk"),
+        }
+    }
+    pub fn redirect(to: &str) -> Reply {
+        let mut r = Reply::bytes(302, "text/plain", vec![]);
+        r.headers.push(("Location".into(), to.into()));
+        r
+    }
+    pub fn with_header(mut self, k: &str, v: &str) -> Reply {
+        self.headers.push((k.into(), v.into()));
+        self
+    }
+}
+
+pub type Handled = Result<Reply, Reply>;
+
+/// Keeps a few books open so page-by-page streaming doesn't reopen archives every request.
+pub fn with_book_source<T>(book_id: i64, path: &str, f: impl FnOnce(&mut dyn BookSource) -> T) -> Result<T, String> {
+    static CACHE: OnceLock<Mutex<Vec<(i64, Instant, Arc<Mutex<Box<dyn BookSource>>>)>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(Vec::new()));
+    let src = {
+        let mut c = cache.lock().unwrap();
+        if let Some(e) = c.iter_mut().find(|e| e.0 == book_id) {
+            e.1 = Instant::now();
+            e.2.clone()
+        } else {
+            let s = Arc::new(Mutex::new(crate::formats::open(std::path::Path::new(path))?));
+            if c.len() >= 8 {
+                c.sort_by_key(|e| std::cmp::Reverse(e.1));
+                c.truncate(7);
+            }
+            c.push((book_id, Instant::now(), s.clone()));
+            s
+        }
+    };
+    let mut guard = src.lock().unwrap();
+    Ok(f(guard.as_mut()))
+}
+
+/// Remembers recent Basic-auth logins so OPDS clients don't pay for a password hash on every page.
+fn basic_auth(core: &CoreRef, header: &str) -> Option<User> {
+    use base64::Engine;
+    static CACHE: OnceLock<Mutex<HashMap<String, (i64, Instant)>>> = OnceLock::new();
+    let raw = header.strip_prefix("Basic ").or_else(|| header.strip_prefix("basic "))?;
+    let decoded = String::from_utf8(base64::engine::general_purpose::STANDARD.decode(raw.trim()).ok()?).ok()?;
+    let (user, pass) = decoded.split_once(':')?;
+    let key = auth::sha256_hex(decoded.as_bytes());
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some((uid, at)) = cache.lock().unwrap().get(&key).copied() {
+        if at.elapsed() < Duration::from_secs(600) {
+            return auth::get_user(&core.db, uid);
+        }
+    }
+    // An API key may also be sent as the password.
+    let u = auth::login(&core.db, user, pass).or_else(|| auth::user_for_api_key(&core.db, pass))?;
+    cache.lock().unwrap().insert(key, (u.id, Instant::now()));
+    Some(u)
+}
+
+pub fn cookie(req_headers: &HashMap<String, String>, name: &str) -> Option<String> {
+    req_headers.get("cookie")?.split(';').filter_map(|c| c.trim().split_once('=')).find(|(k, _)| *k == name).map(|(_, v)| v.to_string())
+}
+
+fn authenticate(core: &CoreRef, headers: &HashMap<String, String>, query: &HashMap<String, String>) -> Option<User> {
+    if let Some(k) = headers.get("x-api-key").or_else(|| query.get("api_key")) {
+        return auth::user_for_api_key(&core.db, k);
+    }
+    if let Some(a) = headers.get("authorization") {
+        if let Some(tok) = a.strip_prefix("Bearer ") {
+            return auth::user_for_session(&core.db, tok.trim()).or_else(|| auth::user_for_api_key(&core.db, tok.trim()));
+        }
+        return basic_auth(core, a);
+    }
+    if let Some(tok) = cookie(headers, "cc_session") {
+        return auth::user_for_session(&core.db, &tok);
+    }
+    None
+}
+
+fn parse_query(q: &str) -> HashMap<String, String> {
+    q.split('&')
+        .filter(|p| !p.is_empty())
+        .map(|p| {
+            let (k, v) = p.split_once('=').unwrap_or((p, ""));
+            let dec = |s: &str| urlencoding::decode(&s.replace('+', " ")).map(|c| c.to_string()).unwrap_or_default();
+            (dec(k), dec(v))
+        })
+        .collect()
+}
+
+fn route(req: &Req) -> Handled {
+    let core = req.core;
+    if core.settings().maintenance_mode && !req.path.starts_with("/api/v2/login") && !req.user.as_ref().map(|u| u.is_admin).unwrap_or(false) && req.path != "/" {
+        return Err(Reply::error(503, "ComicCollect is in maintenance mode; try again soon"));
+    }
+    let s: Vec<&str> = req.segs.iter().map(|s| s.as_str()).collect();
+    match s.as_slice() {
+        [] | ["index.html"] => Ok(web::index()),
+        ["health"] => Ok(Reply::json(&serde_json::json!({"status": "ok", "version": env!("CARGO_PKG_VERSION")}))),
+        ["api", "v2", "openapi.json"] => Ok(Reply::json(&openapi::spec())),
+        ["api", "docs"] => Ok(openapi::docs_page()),
+        ["api", "v2", rest @ ..] => api::handle(req, rest),
+        ["api", "v1", rest @ ..] => compat::handle(req, rest),
+        ["opds", rest @ ..] => opds::handle(req, rest),
+        ["koreader", key, rest @ ..] => koreader::handle(req, key, rest),
+        ["kobo", key, rest @ ..] => kobo::handle(req, key, rest),
+        ["auth", "oidc", rest @ ..] => oidc::handle(req, rest),
+        _ => Err(Reply::not_found()),
+    }
+}
+
+fn respond(request: tiny_http::Request, reply: Reply) {
+    let mut headers = vec![tiny_http::Header::from_bytes(&b"Content-Type"[..], reply.content_type.as_bytes()).unwrap()];
+    headers.push(tiny_http::Header::from_bytes(&b"X-Content-Type-Options"[..], &b"nosniff"[..]).unwrap());
+    for (k, v) in &reply.headers {
+        if let Ok(h) = tiny_http::Header::from_bytes(k.as_bytes(), v.as_bytes()) {
+            headers.push(h);
+        }
+    }
+    let status = tiny_http::StatusCode(reply.status);
+    let _ = match reply.body {
+        Body::Bytes(b) => {
+            let len = b.len();
+            request.respond(tiny_http::Response::new(status, headers, std::io::Cursor::new(b), Some(len), None))
+        }
+        Body::File(f, len) => request.respond(tiny_http::Response::new(status, headers, f, Some(len as usize), None)),
+    };
+}
+
+fn handle_request(core: &CoreRef, mut request: tiny_http::Request) {
+    let started = Instant::now();
+    let method = request.method().as_str().to_uppercase();
+    let url = request.url().to_string();
+    let (path, qs) = url.split_once('?').unwrap_or((&url, ""));
+    let path = urlencoding::decode(path).map(|c| c.to_string()).unwrap_or_else(|_| path.to_string());
+    let query = parse_query(qs);
+    let headers: HashMap<String, String> = request.headers().iter().map(|h| (h.field.as_str().as_str().to_ascii_lowercase(), h.value.as_str().to_string())).collect();
+    let mut body = Vec::new();
+    let _ = request.as_reader().take(64 * 1024 * 1024).read_to_end(&mut body);
+    let host = headers.get("host").cloned().unwrap_or_else(|| "localhost".into());
+    let st = core.settings();
+    let base_url = if st.public_url.is_empty() { format!("http://{host}") } else { st.public_url.trim_end_matches('/').to_string() };
+    let segs: Vec<String> = path.split('/').filter(|s| !s.is_empty()).map(|s| s.to_string()).collect();
+    // Kobo and KOReader can't send headers we control, so their API key is part of the address.
+    let user = match segs.first().map(|s| s.as_str()) {
+        Some("kobo") | Some("koreader") if segs.len() > 1 => auth::user_for_api_key(&core.db, &segs[1]),
+        _ => authenticate(core, &headers, &query),
+    };
+    let req = Req { method: method.clone(), path: path.clone(), segs, query, headers, body, user, core, base_url };
+    let reply = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| route(&req))) {
+        Ok(Ok(r)) | Ok(Err(r)) => r,
+        Err(_) => Reply::error(500, "Something went wrong; see the log"),
+    };
+    let ms = started.elapsed().as_millis();
+    if reply.status >= 500 {
+        log::warn!(target: "comiccollect::server", "{method} {path} -> {} ({ms} ms)", reply.status);
+    } else {
+        log::debug!(target: "comiccollect::server", "{method} {path} -> {} ({ms} ms)", reply.status);
+    }
+    respond(request, reply);
+}
+
+/// Starts the server on its own threads. Returns a status line for the UI.
+pub fn start(core: CoreRef) -> String {
+    let st = core.settings();
+    if !st.server_enabled {
+        return "Network server is off".into();
+    }
+    let addr = format!("{}:{}", st.server_bind, st.server_port);
+    match start_on(core, &addr) {
+        Ok(_) => {
+            let msg = format!("Serving on http://{}:{}", if st.server_bind == "0.0.0.0" { "localhost" } else { &st.server_bind }, st.server_port);
+            log::info!(target: "comiccollect::server", "{msg}");
+            msg
+        }
+        Err(e) => {
+            let msg = format!("Couldn't start the network server on {addr}: {e}");
+            log::warn!(target: "comiccollect::server", "{msg}");
+            msg
+        }
+    }
+}
+
+/// Binds an address and serves requests on worker threads; returns the bound port.
+pub fn start_on(core: CoreRef, addr: &str) -> Result<u16, String> {
+    let server = tiny_http::Server::http(addr).map_err(|e| e.to_string())?;
+    let port = server.server_addr().to_ip().map(|a| a.port()).unwrap_or(0);
+    let server = Arc::new(server);
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).clamp(2, 8);
+    for i in 0..threads {
+        let s = server.clone();
+        let c = core.clone();
+        let _ = std::thread::Builder::new().name(format!("http-{i}")).spawn(move || {
+            for request in s.incoming_requests() {
+                handle_request(&c, request);
+            }
+        });
+    }
+    Ok(port)
+}
+
+pub fn mime_for_format(fmt: &str) -> &'static str {
+    match fmt {
+        "cbz" => "application/vnd.comicbook+zip",
+        "cbr" => "application/vnd.comicbook-rar",
+        "pdf" => "application/pdf",
+        "epub" => "application/epub+zip",
+        _ => "application/octet-stream",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn query_parsing() {
+        let q = parse_query("a=1&b=hello+world&c=%26x");
+        assert_eq!(q["a"], "1");
+        assert_eq!(q["b"], "hello world");
+        assert_eq!(q["c"], "&x");
+    }
+
+    /// Starts a real server over a scanned sample library and talks to it over HTTP.
+    #[test]
+    fn end_to_end_http() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = crate::ctx::Core::for_test(dir.path());
+        let root = crate::sample::create(dir.path()).unwrap();
+        let lib = crate::repo::create_library(&core.db, "Sample", root.to_str().unwrap(), &Default::default()).unwrap();
+        crate::scanner::scan_library(&core, &crate::jobs::JobCtx::detached(), lib, None).unwrap();
+        let admin = crate::auth::create_user(&core.db, "admin", "secret123", true).unwrap();
+        let reader = crate::auth::create_user(&core.db, "kid", "secret123", false).unwrap();
+        let mut kid = crate::auth::get_user(&core.db, reader).unwrap();
+        kid.age_rating_max = Some(13);
+        crate::auth::update_user(&core.db, &kid).unwrap();
+        let key = crate::auth::create_api_key(&core.db, admin, "test").unwrap();
+        let port = start_on(core.clone(), "127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{port}");
+        let agent = ureq::AgentBuilder::new().build();
+        let get = |path: &str| agent.get(&format!("{base}{path}")).set("X-Api-Key", &key).call();
+        let json = |path: &str| -> serde_json::Value { get(path).unwrap().into_json().unwrap() };
+
+        assert_eq!(json("/health")["status"], "ok");
+        assert!(matches!(agent.get(&format!("{base}/api/v2/series")).call(), Err(ureq::Error::Status(401, _))));
+        assert_eq!(json("/api/v2/me")["username"], "admin");
+
+        // Session login for a restricted user: Mature 17+ "Iron Harbor" is hidden from them.
+        let login: serde_json::Value = agent.post(&format!("{base}/api/v2/login")).send_json(serde_json::json!({"username": "kid", "password": "secret123", "remember": true})).unwrap().into_json().unwrap();
+        let tok = login["token"].as_str().unwrap().to_string();
+        let kid_series: serde_json::Value = agent.get(&format!("{base}/api/v2/series?size=100")).set("Authorization", &format!("Bearer {tok}")).call().unwrap().into_json().unwrap();
+        let names: Vec<String> = kid_series["items"].as_array().unwrap().iter().map(|s| s["series"]["name"].as_str().unwrap().to_string()).collect();
+        assert!(names.contains(&"Starlight Rangers".to_string()));
+        assert!(!names.contains(&"Iron Harbor".to_string()), "age restriction applies");
+        assert!(matches!(agent.get(&format!("{base}/api/v2/settings")).set("Authorization", &format!("Bearer {tok}")).call(), Err(ureq::Error::Status(403, _))));
+
+        // Browsing, search and page streaming.
+        let all = json("/api/v2/series?q=starlight");
+        assert_eq!(all["total"], 1);
+        let sid = all["items"][0]["series"]["id"].as_i64().unwrap();
+        let books = json(&format!("/api/v2/series/{sid}/books"));
+        let bid = books["items"][0]["book"]["id"].as_i64().unwrap();
+        let page = get(&format!("/api/v2/books/{bid}/pages/0")).unwrap();
+        assert_eq!(page.content_type(), "image/jpeg");
+        assert_eq!(get(&format!("/api/v2/books/{bid}/pages/0?convert=png")).unwrap().content_type(), "image/png");
+        agent.put(&format!("{base}/api/v2/books/{bid}/progress")).set("X-Api-Key", &key).send_json(serde_json::json!({"page": 3})).unwrap();
+        assert_eq!(json(&format!("/api/v2/books/{bid}/progress"))["page"], 3);
+        assert_eq!(json("/api/v2/shelves")["keep_reading"].as_array().unwrap().len(), 1);
+        assert!(json("/api/v2/openapi.json")["paths"].as_object().unwrap().len() > 50);
+
+        // OPDS v1 with page streaming, OPDS v2 and Basic auth.
+        let basic = format!("Basic {}", base64::Engine::encode(&base64::engine::general_purpose::STANDARD, "admin:secret123"));
+        let feed = agent.get(&format!("{base}/opds/v1.2/series/{sid}")).set("Authorization", &basic).call().unwrap().into_string().unwrap();
+        assert!(feed.contains("pse:count=\"10\""));
+        assert!(feed.contains("http://opds-spec.org/acquisition"));
+        let v2: serde_json::Value = agent.get(&format!("{base}/opds/v2/catalog")).set("Authorization", &basic).call().unwrap().into_json().unwrap();
+        assert!(v2["navigation"].is_array());
+        assert!(matches!(agent.get(&format!("{base}/opds/v1.2/catalog")).call(), Err(ureq::Error::Status(401, _))));
+
+        // Komga-style API for Mihon: 1-based pages.
+        let compat = json("/api/v1/series?search=starlight");
+        assert_eq!(compat["totalElements"], 1);
+        let pages = json(&format!("/api/v1/books/{bid}/pages"));
+        assert_eq!(pages[0]["number"], 1);
+        assert_eq!(get(&format!("/api/v1/books/{bid}/pages/1")).unwrap().content_type(), "image/jpeg");
+
+        // KOReader sync with the API key in the address.
+        let doc = crate::server::koreader::partial_md5(std::path::Path::new(&crate::repo::book(&core.db, bid).unwrap().path)).unwrap();
+        agent.put(&format!("{base}/koreader/{key}/syncs/progress")).send_json(serde_json::json!({"document": doc, "progress": "5", "percentage": 0.5, "device": "Kobo"})).unwrap();
+        let back: serde_json::Value = agent.get(&format!("{base}/koreader/{key}/syncs/progress/{doc}")).call().unwrap().into_json().unwrap();
+        assert_eq!(back["percentage"], 0.5);
+
+        // Kobo sync offers the EPUB and accepts reading positions.
+        let sync: serde_json::Value = agent.get(&format!("{base}/kobo/{key}/v1/library/sync")).call().unwrap().into_json().unwrap();
+        let ent = &sync[0]["NewEntitlement"]["BookEntitlement"]["Id"];
+        assert!(ent.is_string(), "{sync}");
+        let ent = ent.as_str().unwrap().to_string();
+        agent.put(&format!("{base}/kobo/{key}/v1/library/{ent}/state")).send_json(serde_json::json!({"ReadingStates": [{"CurrentBookmark": {"ProgressPercent": 100.0}, "StatusInfo": {"Status": "Finished"}}]})).unwrap();
+        let epub_id = crate::server::kobo::book_id_from(&ent).unwrap();
+        assert!(crate::repo::progress(&core.db, admin, epub_id).unwrap().completed);
+
+        // The web reader page.
+        assert!(agent.get(&format!("{base}/")).call().unwrap().into_string().unwrap().contains("ComicCollect"));
+    }
+
+    #[test]
+    fn cookies() {
+        let mut h = HashMap::new();
+        h.insert("cookie".to_string(), "x=1; cc_session=abc; y=2".to_string());
+        assert_eq!(cookie(&h, "cc_session").as_deref(), Some("abc"));
+    }
+}

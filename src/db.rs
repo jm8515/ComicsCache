@@ -1,0 +1,471 @@
+//! SQLite storage: schema, migrations and a per-thread connection cache.
+
+use rusqlite::{Connection, OptionalExtension};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+pub type DbResult<T> = Result<T, rusqlite::Error>;
+
+/// Bumped whenever library content changes so screens know to reload their cached queries.
+static DATA_VERSION: AtomicU64 = AtomicU64::new(1);
+
+pub fn bump_version() {
+    DATA_VERSION.fetch_add(1, Ordering::SeqCst);
+}
+
+pub fn data_version() -> u64 {
+    DATA_VERSION.load(Ordering::SeqCst)
+}
+
+thread_local! {
+    static CONNS: RefCell<HashMap<PathBuf, Connection>> = RefCell::new(HashMap::new());
+}
+
+/// Cheap, clonable handle to the database file. Each thread keeps its own connection.
+#[derive(Clone, Debug)]
+pub struct Db {
+    pub path: PathBuf,
+}
+
+impl Db {
+    pub fn open(path: &Path) -> DbResult<Db> {
+        let db = Db { path: path.to_path_buf() };
+        db.with(|c| migrate(c))?;
+        Ok(db)
+    }
+
+    /// Opens an in-memory-like temporary database (used by tests).
+    pub fn open_temp(dir: &Path) -> DbResult<Db> {
+        Db::open(&dir.join("test.db"))
+    }
+
+    fn connect(path: &Path) -> DbResult<Connection> {
+        let c = Connection::open(path)?;
+        c.busy_timeout(std::time::Duration::from_secs(15))?;
+        c.execute_batch(
+            "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-16000;",
+        )?;
+        Ok(c)
+    }
+
+    pub fn with<T>(&self, f: impl FnOnce(&Connection) -> DbResult<T>) -> DbResult<T> {
+        CONNS.with(|cell| {
+            let mut map = cell.borrow_mut();
+            if !map.contains_key(&self.path) {
+                let c = Db::connect(&self.path)?;
+                map.insert(self.path.clone(), c);
+            }
+            let c = map.get(&self.path).expect("connection");
+            f(c)
+        })
+    }
+
+    /// Runs `f` inside a transaction.
+    pub fn tx<T>(&self, f: impl FnOnce(&Connection) -> DbResult<T>) -> DbResult<T> {
+        self.with(|c| {
+            c.execute_batch("BEGIN IMMEDIATE")?;
+            match f(c) {
+                Ok(v) => {
+                    c.execute_batch("COMMIT")?;
+                    Ok(v)
+                }
+                Err(e) => {
+                    let _ = c.execute_batch("ROLLBACK");
+                    Err(e)
+                }
+            }
+        })
+    }
+
+    /// Drops this thread's cached connection (needed before replacing the database file).
+    pub fn close_thread_connection(&self) {
+        CONNS.with(|cell| {
+            cell.borrow_mut().remove(&self.path);
+        });
+    }
+
+    pub fn setting(&self, key: &str) -> Option<String> {
+        self.with(|c| {
+            c.query_row("SELECT value FROM settings WHERE key=?1", [key], |r| r.get(0)).optional()
+        })
+        .ok()
+        .flatten()
+    }
+
+    pub fn set_setting(&self, key: &str, value: &str) -> DbResult<()> {
+        self.with(|c| {
+            c.execute(
+                "INSERT INTO settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                [key, value],
+            )?;
+            Ok(())
+        })
+    }
+}
+
+pub fn now() -> String {
+    chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+}
+
+pub const SCHEMA_VERSION: i64 = 2;
+
+const SCHEMA_V1: &str = r#"
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS users(
+    id INTEGER PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT,
+    email TEXT NOT NULL DEFAULT '',
+    is_admin INTEGER NOT NULL DEFAULT 0,
+    all_libraries INTEGER NOT NULL DEFAULT 1,
+    age_rating_max INTEGER,
+    labels_allow TEXT NOT NULL DEFAULT '',
+    labels_exclude TEXT NOT NULL DEFAULT '',
+    oidc_subject TEXT,
+    locale TEXT NOT NULL DEFAULT 'en',
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS user_library_access(
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    library_id INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
+    PRIMARY KEY(user_id, library_id)
+);
+CREATE TABLE IF NOT EXISTS api_keys(
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    key_hash TEXT NOT NULL UNIQUE,
+    prefix TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    last_used TEXT
+);
+CREATE TABLE IF NOT EXISTS sessions(
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    remember INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS libraries(
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    root_path TEXT NOT NULL,
+    settings_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    last_scan TEXT
+);
+
+CREATE TABLE IF NOT EXISTS series(
+    id INTEGER PRIMARY KEY,
+    library_id INTEGER REFERENCES libraries(id) ON DELETE CASCADE,
+    folder_path TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL,
+    sort_name TEXT NOT NULL DEFAULT '',
+    year INTEGER,
+    volume INTEGER,
+    publisher TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    age_rating INTEGER,
+    language TEXT NOT NULL DEFAULT '',
+    reading_direction TEXT NOT NULL DEFAULT '',
+    genres TEXT NOT NULL DEFAULT '',
+    tags TEXT NOT NULL DEFAULT '',
+    labels TEXT NOT NULL DEFAULT '',
+    total_issues INTEGER,
+    cover_book_id INTEGER,
+    comicvine_id TEXT,
+    gcd_id TEXT,
+    monitored INTEGER NOT NULL DEFAULT 0,
+    paused INTEGER NOT NULL DEFAULT 0,
+    series_type TEXT NOT NULL DEFAULT 'ongoing',
+    locked INTEGER NOT NULL DEFAULT 0,
+    book_count INTEGER NOT NULL DEFAULT 0,
+    missing INTEGER NOT NULL DEFAULT 0,
+    last_refreshed TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_series_folder ON series(library_id, folder_path) WHERE folder_path <> '';
+CREATE INDEX IF NOT EXISTS ix_series_sort ON series(sort_name);
+CREATE INDEX IF NOT EXISTS ix_series_lib ON series(library_id, sort_name);
+CREATE INDEX IF NOT EXISTS ix_series_publisher ON series(publisher);
+CREATE INDEX IF NOT EXISTS ix_series_cv ON series(comicvine_id);
+CREATE INDEX IF NOT EXISTS ix_series_updated ON series(updated_at);
+
+CREATE TABLE IF NOT EXISTS books(
+    id INTEGER PRIMARY KEY,
+    series_id INTEGER NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+    library_id INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
+    path TEXT NOT NULL UNIQUE,
+    file_name TEXT NOT NULL,
+    format TEXT NOT NULL,
+    size INTEGER NOT NULL DEFAULT 0,
+    mtime INTEGER NOT NULL DEFAULT 0,
+    file_hash TEXT NOT NULL DEFAULT '',
+    koreader_hash TEXT NOT NULL DEFAULT '',
+    page_count INTEGER NOT NULL DEFAULT 0,
+    number TEXT NOT NULL DEFAULT '',
+    number_sort REAL NOT NULL DEFAULT 0,
+    title TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    release_date TEXT NOT NULL DEFAULT '',
+    writers TEXT NOT NULL DEFAULT '',
+    artists TEXT NOT NULL DEFAULT '',
+    publisher TEXT NOT NULL DEFAULT '',
+    genres TEXT NOT NULL DEFAULT '',
+    tags TEXT NOT NULL DEFAULT '',
+    age_rating INTEGER,
+    isbn TEXT NOT NULL DEFAULT '',
+    comicvine_id TEXT,
+    story_arc TEXT NOT NULL DEFAULT '',
+    is_annual INTEGER NOT NULL DEFAULT 0,
+    is_text INTEGER NOT NULL DEFAULT 0,
+    locked INTEGER NOT NULL DEFAULT 0,
+    missing INTEGER NOT NULL DEFAULT 0,
+    deleted_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_books_series ON books(series_id, number_sort);
+CREATE INDEX IF NOT EXISTS ix_books_lib ON books(library_id);
+CREATE INDEX IF NOT EXISTS ix_books_hash ON books(file_hash);
+CREATE INDEX IF NOT EXISTS ix_books_created ON books(created_at);
+CREATE INDEX IF NOT EXISTS ix_books_isbn ON books(isbn);
+CREATE INDEX IF NOT EXISTS ix_books_koreader ON books(koreader_hash);
+
+CREATE TABLE IF NOT EXISTS pages(
+    book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    page_index INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    size INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(book_id, page_index)
+);
+CREATE INDEX IF NOT EXISTS ix_pages_hash ON pages(hash);
+
+CREATE TABLE IF NOT EXISTS read_progress(
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    page INTEGER NOT NULL DEFAULT 0,
+    completed INTEGER NOT NULL DEFAULT 0,
+    locator TEXT NOT NULL DEFAULT '',
+    device TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY(user_id, book_id)
+);
+CREATE INDEX IF NOT EXISTS ix_progress_user ON read_progress(user_id, updated_at);
+
+CREATE TABLE IF NOT EXISTS collections(
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    ordered INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS collection_series(
+    collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    series_id INTEGER NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(collection_id, series_id)
+);
+CREATE TABLE IF NOT EXISTS readlists(
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    summary TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS readlist_books(
+    readlist_id INTEGER NOT NULL REFERENCES readlists(id) ON DELETE CASCADE,
+    book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(readlist_id, book_id)
+);
+
+CREATE TABLE IF NOT EXISTS issues(
+    id INTEGER PRIMARY KEY,
+    series_id INTEGER NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+    comicvine_id TEXT,
+    number TEXT NOT NULL DEFAULT '',
+    number_sort REAL NOT NULL DEFAULT 0,
+    title TEXT NOT NULL DEFAULT '',
+    store_date TEXT NOT NULL DEFAULT '',
+    cover_date TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'Skipped',
+    book_id INTEGER REFERENCES books(id) ON DELETE SET NULL,
+    is_annual INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_issues_series ON issues(series_id, number_sort);
+CREATE INDEX IF NOT EXISTS ix_issues_status ON issues(status);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_issues_cv ON issues(comicvine_id) WHERE comicvine_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS story_arcs(
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    comicvine_id TEXT,
+    publisher TEXT NOT NULL DEFAULT '',
+    folder_path TEXT NOT NULL DEFAULT '',
+    use_arc_folder INTEGER NOT NULL DEFAULT 0,
+    want_missing INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS arc_issues(
+    id INTEGER PRIMARY KEY,
+    arc_id INTEGER NOT NULL REFERENCES story_arcs(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    series_name TEXT NOT NULL DEFAULT '',
+    number TEXT NOT NULL DEFAULT '',
+    comicvine_issue_id TEXT,
+    issue_id INTEGER REFERENCES issues(id) ON DELETE SET NULL,
+    book_id INTEGER REFERENCES books(id) ON DELETE SET NULL,
+    status TEXT NOT NULL DEFAULT 'Skipped'
+);
+CREATE INDEX IF NOT EXISTS ix_arc_issues ON arc_issues(arc_id, position);
+
+CREATE TABLE IF NOT EXISTS pull_list(
+    id INTEGER PRIMARY KEY,
+    week TEXT NOT NULL,
+    publisher TEXT NOT NULL DEFAULT '',
+    series_name TEXT NOT NULL,
+    number TEXT NOT NULL DEFAULT '',
+    store_date TEXT NOT NULL DEFAULT '',
+    comicvine_issue_id TEXT,
+    comicvine_volume_id TEXT,
+    UNIQUE(week, comicvine_issue_id)
+);
+CREATE INDEX IF NOT EXISTS ix_pull_week ON pull_list(week);
+
+CREATE TABLE IF NOT EXISTS indexers(
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    url TEXT NOT NULL,
+    api_key TEXT NOT NULL DEFAULT '',
+    categories TEXT NOT NULL DEFAULT '7030',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    priority INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL DEFAULT 'manual'
+);
+CREATE TABLE IF NOT EXISTS download_clients(
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    url TEXT NOT NULL DEFAULT '',
+    username TEXT NOT NULL DEFAULT '',
+    password TEXT NOT NULL DEFAULT '',
+    api_key TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'comics',
+    directory TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    priority INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS downloads(
+    id INTEGER PRIMARY KEY,
+    issue_id INTEGER REFERENCES issues(id) ON DELETE SET NULL,
+    series_id INTEGER REFERENCES series(id) ON DELETE SET NULL,
+    title TEXT NOT NULL,
+    indexer TEXT NOT NULL DEFAULT '',
+    client_id INTEGER,
+    kind TEXT NOT NULL DEFAULT 'nzb',
+    url TEXT NOT NULL DEFAULT '',
+    client_ref TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'Snatched',
+    size INTEGER NOT NULL DEFAULT 0,
+    path TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_downloads_status ON downloads(status);
+CREATE TABLE IF NOT EXISTS blocklist(url TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS history(
+    id INTEGER PRIMARY KEY,
+    at TEXT NOT NULL,
+    event TEXT NOT NULL,
+    series_id INTEGER,
+    issue_id INTEGER,
+    message TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS ix_history_at ON history(at);
+
+CREATE TABLE IF NOT EXISTS notifications(
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL,
+    name TEXT NOT NULL,
+    config TEXT NOT NULL DEFAULT '{}',
+    on_snatch INTEGER NOT NULL DEFAULT 1,
+    on_download INTEGER NOT NULL DEFAULT 1,
+    on_fail INTEGER NOT NULL DEFAULT 1,
+    enabled INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS trash(
+    id INTEGER PRIMARY KEY,
+    original_path TEXT NOT NULL,
+    trash_path TEXT NOT NULL,
+    library_id INTEGER,
+    size INTEGER NOT NULL DEFAULT 0,
+    deleted_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS cv_cache(key TEXT PRIMARY KEY, body TEXT NOT NULL, fetched_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS job_log(
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL,
+    started_at TEXT,
+    finished_at TEXT,
+    message TEXT NOT NULL DEFAULT ''
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(entity UNINDEXED, entity_id UNINDEXED, title, body, tokenize='unicode61 remove_diacritics 2', prefix='2 3');
+"#;
+
+pub fn migrate(c: &Connection) -> DbResult<()> {
+    let v: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if v < 1 {
+        c.execute_batch(SCHEMA_V1)?;
+        c.execute_batch("PRAGMA user_version=1")?;
+    }
+    if v < 2 {
+        // v2: ComicVine volumes of annuals tracked alongside a main series.
+        c.execute_batch("ALTER TABLE series ADD COLUMN annual_comicvine_ids TEXT NOT NULL DEFAULT ''; PRAGMA user_version=2;")?;
+    }
+    Ok(())
+}
+
+/// Turns a user query into a safe FTS5 prefix query ("bat man" -> "bat"* "man"*).
+pub fn fts_query(q: &str) -> String {
+    q.split(|ch: char| !ch.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(|w| format!("\"{}\"*", w.replace('"', "")))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrates_and_reopens() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open_temp(dir.path()).unwrap();
+        let v: i64 = db.with(|c| c.query_row("PRAGMA user_version", [], |r| r.get(0))).unwrap();
+        assert_eq!(v, SCHEMA_VERSION);
+        db.set_setting("a", "1").unwrap();
+        db.set_setting("a", "2").unwrap();
+        assert_eq!(db.setting("a").as_deref(), Some("2"));
+        Db::open(&db.path).unwrap();
+    }
+
+    #[test]
+    fn fts_query_is_sanitised() {
+        assert_eq!(fts_query("bat-man \"x"), "\"bat\"* \"man\"* \"x\"*");
+        assert_eq!(fts_query("   "), "");
+    }
+}
