@@ -277,22 +277,35 @@ fn handle_request(core: &CoreRef, mut request: tiny_http::Request) {
     respond(request, reply);
 }
 
-/// Turns a session token from the desktop window's "Open the web app" link into a cookie, then
-/// opens the requested page, so the browser starts signed in as the desktop user.
+/// One-time sign-in codes for the desktop window's "Open the web app" link: valid for 60 seconds,
+/// usable once, kept only in memory (stored as hashes).
+fn login_codes() -> &'static Mutex<HashMap<String, (i64, Instant)>> {
+    static CODES: OnceLock<Mutex<HashMap<String, (i64, Instant)>>> = OnceLock::new();
+    CODES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Swaps a one-time code for a brand-new session cookie, then opens the requested page.
 fn token_login(req: &Req) -> Handled {
-    let tok = req.q("t").ok_or_else(|| Reply::error(400, "Missing sign-in token"))?;
-    if auth::user_for_session(&req.core.db, tok).is_none() {
-        return Ok(Reply::redirect("/#/login"));
-    }
+    let code = req.q("t").ok_or_else(|| Reply::error(400, "Missing sign-in code"))?;
+    let entry = {
+        let mut codes = login_codes().lock().unwrap();
+        codes.retain(|_, (_, at)| at.elapsed() < Duration::from_secs(60));
+        codes.remove(&auth::sha256_hex(code.as_bytes()))
+    };
+    let Some((user_id, _)) = entry else { return Ok(Reply::redirect("/#/login")) };
+    let st = req.core.settings();
+    let session = auth::create_session(&req.core.db, user_id, false, st.session_days, st.remember_me_days);
     let next = req.q("next").filter(|n| n.starts_with("#/")).unwrap_or("#/");
-    Ok(Reply::redirect(&format!("/{next}")).with_header("Set-Cookie", &format!("cc_session={tok}; Path=/; HttpOnly; SameSite=Lax")))
+    Ok(Reply::redirect(&format!("/{next}")).with_header("Set-Cookie", &format!("cc_session={session}; Path=/; HttpOnly; SameSite=Lax")).with_header("Cache-Control", "no-store"))
 }
 
 /// A link that opens the web app at `page` (e.g. "#/help/qbittorrent"), signed in as `user_id`.
 pub fn signed_in_link(core: &CoreRef, user_id: i64, page: &str) -> Option<String> {
+    use rand::Rng;
     let base = core.server_url.lock().unwrap().clone()?;
-    let tok = auth::create_session(&core.db, user_id, false, 1, 1);
-    Some(format!("{base}auth/token?t={tok}&next={}", urlencoding::encode(page)))
+    let code: String = rand::thread_rng().sample_iter(&rand::distributions::Alphanumeric).take(40).map(char::from).collect();
+    login_codes().lock().unwrap().insert(auth::sha256_hex(code.as_bytes()), (user_id, Instant::now()));
+    Some(format!("{base}auth/token?t={code}&next={}", urlencoding::encode(page)))
 }
 
 /// Starts the server on its own threads. Returns a status line for the UI.
@@ -438,12 +451,15 @@ mod tests {
         assert!(agent.get(&format!("{base}/admin.js")).call().unwrap().into_string().unwrap().contains("settingsPage"));
         let created: serde_json::Value = agent.post(&format!("{base}/api/v2/clients")).set("X-Api-Key", &key).send_json(serde_json::json!({"name": "Q", "kind": "qbittorrent", "url": "http://q", "username": "u", "password": "pw123456"})).unwrap().into_json().unwrap();
         let cid = created["id"].as_i64().unwrap();
-        agent.request("PATCH", &format!("{base}/api/v2/clients/{cid}")).set("X-Api-Key", &key).send_json(serde_json::json!({"url": "http://q2", "password": ""})).unwrap();
+        agent.request("PATCH", &format!("{base}/api/v2/clients/{cid}")).set("X-Api-Key", &key).send_json(serde_json::json!({"name": "Q2", "password": ""})).unwrap();
         let cl = crate::downloader::clients::list(&core.db).into_iter().find(|c| c.id == cid).unwrap();
-        assert_eq!((cl.url.as_str(), cl.password.as_str()), ("http://q2", "pw123456"));
+        assert_eq!((cl.name.as_str(), cl.password.as_str()), ("Q2", "pw123456"), "a saved password is kept");
         let listed = json("/api/v2/clients");
         assert_eq!(listed[0]["has_password"], true);
         assert!(listed[0].get("password").is_none(), "secrets are never sent to the browser");
+        agent.request("PATCH", &format!("{base}/api/v2/clients/{cid}")).set("X-Api-Key", &key).send_json(serde_json::json!({"url": "http://elsewhere"})).unwrap();
+        let cl = crate::downloader::clients::list(&core.db).into_iter().find(|c| c.id == cid).unwrap();
+        assert!(cl.password.is_empty(), "a saved password is never sent to a new address");
         agent.request("PATCH", &format!("{base}/api/v2/settings")).set("X-Api-Key", &key).send_json(serde_json::json!({"rss_interval_minutes": 45})).unwrap();
         assert_eq!(core.settings().rss_interval_minutes, 45);
 
@@ -454,7 +470,14 @@ mod tests {
         let r = no_redirect.get(&link).call().unwrap();
         assert_eq!(r.status(), 302);
         assert_eq!(r.header("Location"), Some("/#/settings/clients"));
-        assert!(r.header("Set-Cookie").unwrap().starts_with("cc_session="));
+        let cookie = r.header("Set-Cookie").unwrap().to_string();
+        assert!(cookie.starts_with("cc_session="));
+        let code = link.split("t=").nth(1).unwrap().split('&').next().unwrap();
+        assert!(!cookie.contains(code), "the session is new, not the code from the address");
+        let again = no_redirect.get(&link).call().unwrap();
+        assert_eq!(again.header("Location"), Some("/#/login"), "codes work only once");
+        let tok = cookie.trim_start_matches("cc_session=").split(';').next().unwrap();
+        assert!(crate::auth::user_for_session(&core.db, tok).is_some(), "the new session works");
 
         // The web reader page.
         assert!(agent.get(&format!("{base}/")).call().unwrap().into_string().unwrap().contains("ComicCollect"));

@@ -599,10 +599,15 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let xid = id(xid)?;
             let mut ix = crate::downloader::indexers::list(db).into_iter().find(|i| i.id == xid).ok_or_else(Reply::not_found)?;
             let b = req.json()?;
+            let (old_url, old_kind) = (ix.url.clone(), ix.kind.clone());
             if let Some(v) = s_str(&b, "name") { ix.name = v; }
             if let Some(v) = s_str(&b, "kind") { ix.kind = v; }
             if let Some(v) = s_str(&b, "url") { ix.url = v; }
             if let Some(v) = s_str(&b, "categories") { ix.categories = v; }
+            // A saved key is never sent to a new address: changing the address or type needs the key again.
+            if ix.url != old_url || ix.kind != old_kind {
+                ix.api_key.clear();
+            }
             if let Some(v) = s_str(&b, "api_key").filter(|v| !v.is_empty()) { ix.api_key = v; }
             if let Some(v) = b["priority"].as_i64() { ix.priority = v; }
             if let Some(v) = b["enabled"].as_bool() { ix.enabled = v; }
@@ -651,10 +656,16 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let cid = id(cid)?;
             let mut cl = crate::downloader::clients::list(db).into_iter().find(|c| c.id == cid).ok_or_else(Reply::not_found)?;
             let b = req.json()?;
+            let (old_url, old_kind) = (cl.url.clone(), cl.kind.clone());
             for (k, slot) in [("name", &mut cl.name), ("kind", &mut cl.kind), ("url", &mut cl.url), ("username", &mut cl.username), ("category", &mut cl.category), ("directory", &mut cl.directory)] {
                 if let Some(v) = s_str(&b, k) {
                     *slot = v;
                 }
+            }
+            // A saved password or key is never sent to a new address: changing the address or type needs them again.
+            if cl.url != old_url || cl.kind != old_kind {
+                cl.password.clear();
+                cl.api_key.clear();
             }
             // Secrets change only when a new value is sent; "clear" removes them.
             for (k, slot) in [("password", &mut cl.password), ("api_key", &mut cl.api_key)] {
@@ -868,9 +879,12 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let rows: Vec<Value> = crate::notify::list(core)
                 .into_iter()
                 .map(|n| {
-                    // Secret config values are only reported as "[set]".
-                    let secret_keys: Vec<&str> = crate::notify::KINDS.iter().find(|k| k.0 == n.kind).map(|k| k.2.iter().filter(|f| f.2).map(|f| f.0).collect()).unwrap_or_default();
-                    let config: serde_json::Map<String, Value> = n.config.iter().map(|(k, v)| (k.clone(), if secret_keys.contains(&k.as_str()) && v.as_str().map(|s| !s.is_empty()).unwrap_or(false) { json!("[set]") } else { v.clone() })).collect();
+                    // Only fields known to be public are shown; everything else is reported as "[set]".
+                    let config: serde_json::Map<String, Value> = n
+                        .config
+                        .iter()
+                        .map(|(k, v)| (k.clone(), if crate::notify::is_public_field(&n.kind, k) || v.as_str().map(|s| s.is_empty()).unwrap_or(true) { v.clone() } else { json!("[set]") }))
+                        .collect();
                     json!({"id": n.id, "kind": n.kind, "name": n.name, "config": config, "on_snatch": n.on_snatch, "on_download": n.on_download, "on_fail": n.on_fail, "enabled": n.enabled})
                 })
                 .collect();
@@ -882,7 +896,16 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let mut n = crate::notify::list(core).into_iter().find(|n| n.id == nid).ok_or_else(Reply::not_found)?;
             let b = req.json()?;
             if let Some(v) = s_str(&b, "name") { n.name = v; }
-            if let Some(v) = s_str(&b, "kind") { n.kind = v; }
+            if let Some(v) = s_str(&b, "kind") {
+                if !crate::notify::KINDS.iter().any(|k| k.0 == v) {
+                    return Err(bad("Unknown notification type"));
+                }
+                if v != n.kind {
+                    // A new type starts clean: no settings (or secrets) carry over.
+                    n.config.clear();
+                }
+                n.kind = v;
+            }
             for k in ["on_snatch", "on_download", "on_fail", "enabled"] {
                 if let Some(v) = b[k].as_bool() {
                     match k {
@@ -894,8 +917,13 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                 }
             }
             if let Some(cfg) = b["config"].as_object() {
+                // If a public destination (server address, host, chat...) changes, saved secrets must be sent again.
+                let destination_changed = cfg.iter().any(|(k, v)| crate::notify::is_public_field(&n.kind, k) && n.config.get(k) != Some(v));
+                if destination_changed {
+                    n.config.retain(|k, _| crate::notify::is_public_field(&n.kind, k));
+                }
                 for (k, v) in cfg {
-                    if v.as_str().map(|s| s.is_empty() || s == "[set]").unwrap_or(false) {
+                    if !crate::notify::is_known_field(&n.kind, k) || v.as_str().map(|s| s.is_empty() || s == "[set]").unwrap_or(false) {
                         continue;
                     }
                     n.config.insert(k.clone(), v.clone());
@@ -906,7 +934,13 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("POST", ["notifications"]) => {
             req.admin()?;
-            let n: crate::notify::Notifier = serde_json::from_value(with_defaults(req.json()?, json!({"id": 0, "on_snatch": true, "on_download": true, "on_fail": true, "enabled": true, "config": {}}))).map_err(bad)?;
+            let mut n: crate::notify::Notifier = serde_json::from_value(with_defaults(req.json()?, json!({"id": 0, "on_snatch": true, "on_download": true, "on_fail": true, "enabled": true, "config": {}}))).map_err(bad)?;
+            if !crate::notify::KINDS.iter().any(|k| k.0 == n.kind) {
+                return Err(bad("Unknown notification type"));
+            }
+            n.id = 0;
+            let kind = n.kind.clone();
+            n.config.retain(|k, _| crate::notify::is_known_field(&kind, k));
             Ok(Reply::json_with(201, &json!({"id": crate::notify::save(core, &n).map_err(bad)?})))
         }
         ("DELETE", ["notifications", nid]) => {

@@ -45,6 +45,15 @@ pub const KINDS: [(&str, &str, &[(&str, &str, bool)]); 8] = [
     ("webhook", "Generic webhook (JSON)", &[("url", "URL", true)]),
 ];
 
+/// A settings field of this notification kind that isn't secret (safe to show in the browser).
+pub fn is_public_field(kind: &str, key: &str) -> bool {
+    KINDS.iter().find(|k| k.0 == kind).map(|k| k.2.iter().any(|f| f.0 == key && !f.2)).unwrap_or(false)
+}
+
+pub fn is_known_field(kind: &str, key: &str) -> bool {
+    KINDS.iter().find(|k| k.0 == kind).map(|k| k.2.iter().any(|f| f.0 == key)).unwrap_or(false)
+}
+
 pub fn list(core: &Core) -> Vec<Notifier> {
     core.db
         .with(|c| {

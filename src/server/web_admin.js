@@ -14,7 +14,7 @@ function field(f, v, prefix = 'f_') {
   if (f.kind == 'bool') input = `<label class=chk><input type=checkbox id=${id} ${v ? 'checked' : ''}> <span class=muted>${esc(f.help || '')}</span></label>`;
   else if (f.kind == 'number') input = `<input type=number id=${id} value="${v ?? ''}" ${f.min != null ? 'min=' + f.min : ''} ${f.max != null ? 'max=' + f.max : ''}> <span class=muted>${esc(f.suffix || '')}</span>`;
   else if (f.kind == 'select') input = `<select id=${id}>${f.options.map(o => `<option value="${esc(o[0])}" ${String(o[0]) == String(v ?? '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
-  else if (f.kind == 'secret') input = `<input type=password id=${id} autocomplete=new-password placeholder="${v ? 'Saved; leave empty to keep it' : ''}">`;
+  else if (f.kind == 'secret') input = `<input type=password id=${id} autocomplete=new-password placeholder="${v ? 'Saved; leave empty to keep it (re-enter it if you change the address)' : ''}">`;
   else if (f.kind == 'list') input = `<input id=${id} value="${esc((v || []).join(', '))}">`;
   else input = `<input id=${id} value="${esc(v ?? '')}">`;
   const help = f.kind != 'bool' && f.help ? `<div class=muted>${esc(f.help)}</div>` : '';
