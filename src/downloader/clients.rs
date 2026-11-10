@@ -143,13 +143,13 @@ pub fn add(cl: &Client, title: &str, link: &str, tag: &str) -> Result<String, St
             }
         }
         "qbittorrent" => {
-            let sid = qbit_login(cl)?;
+            let session = qbit_session(cl)?;
             let mut form = vec![("urls", link.to_string()), ("category", cl.category.clone()), ("tags", tag.to_string())];
             if !cl.directory.is_empty() {
                 form.push(("savepath", cl.directory.clone()));
             }
             let pairs: Vec<(&str, &str)> = form.iter().map(|(k, v)| (*k, v.as_str())).collect();
-            let r = agent.post(&format!("{}/api/v2/torrents/add", base(cl))).set("Cookie", &format!("SID={sid}")).set("Referer", &base(cl)).send_form(&pairs).map_err(|e| err(cl, e))?;
+            let r = with_auth(agent.post(&format!("{}/api/v2/torrents/add", base(cl))), &session).set("Referer", &base(cl)).send_form(&pairs).map_err(|e| err(cl, e))?;
             let text = r.into_string().unwrap_or_default();
             if text.trim().eq_ignore_ascii_case("fails.") {
                 Err(err(cl, "refused the torrent"))
@@ -182,10 +182,7 @@ pub fn add(cl: &Client, title: &str, link: &str, tag: &str) -> Result<String, St
                 crate::metadata::comicinfo::xml_escape(link),
                 crate::metadata::comicinfo::xml_escape(tag)
             );
-            let mut req = agent.post(&base(cl)).set("Content-Type", "text/xml");
-            if !cl.username.is_empty() {
-                req = req.set("Authorization", &basic(cl));
-            }
+            let req = with_auth(agent.post(&base(cl)).set("Content-Type", "text/xml"), &auth_headers(cl));
             let r = req.send_string(&xml).map_err(|e| err(cl, e))?.into_string().unwrap_or_default();
             if r.contains("<fault>") {
                 Err(err(cl, "refused the torrent"))
@@ -212,6 +209,31 @@ pub fn add(cl: &Client, title: &str, link: &str, tag: &str) -> Result<String, St
     }
 }
 
+/// Torrent clients sign in with an API key when one is set (sent as a Bearer token, plus `X-Api-Key`
+/// for setups behind a key-checking proxy); otherwise with the username and password.
+pub fn uses_api_key(cl: &Client) -> bool {
+    !cl.api_key.trim().is_empty() && matches!(cl.kind.as_str(), "qbittorrent" | "transmission" | "deluge" | "rtorrent")
+}
+
+/// Headers that authenticate a request to a torrent client.
+pub fn auth_headers(cl: &Client) -> Vec<(String, String)> {
+    if uses_api_key(cl) {
+        let k = cl.api_key.trim();
+        vec![("Authorization".into(), format!("Bearer {k}")), ("X-Api-Key".into(), k.to_string())]
+    } else if !cl.username.is_empty() {
+        vec![("Authorization".into(), basic(cl))]
+    } else {
+        vec![]
+    }
+}
+
+fn with_auth(mut req: ureq::Request, headers: &[(String, String)]) -> ureq::Request {
+    for (k, v) in headers {
+        req = req.set(k, v);
+    }
+    req
+}
+
 fn basic(cl: &Client) -> String {
     format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", cl.username, cl.password)))
 }
@@ -224,6 +246,14 @@ fn nzbget_call(cl: &Client, body: Value) -> Result<Value, String> {
         .map_err(|e| err(cl, e))?
         .into_json()
         .map_err(|e| err(cl, e))
+}
+
+/// qBittorrent session: the API key header, or the cookie from a username/password login.
+fn qbit_session(cl: &Client) -> Result<Vec<(String, String)>, String> {
+    if uses_api_key(cl) {
+        return Ok(auth_headers(cl));
+    }
+    qbit_login(cl).map(|sid| vec![("Cookie".to_string(), format!("SID={sid}"))])
 }
 
 fn qbit_login(cl: &Client) -> Result<String, String> {
@@ -243,11 +273,7 @@ fn qbit_login(cl: &Client) -> Result<String, String> {
 fn transmission_call(cl: &Client, body: Value) -> Result<Value, String> {
     let url = if cl.url.contains("/transmission/") { base(cl) } else { format!("{}/transmission/rpc", base(cl)) };
     let send = |sid: &str| {
-        let mut req = crate::http::agent().post(&url).set("X-Transmission-Session-Id", sid);
-        if !cl.username.is_empty() {
-            req = req.set("Authorization", &basic(cl));
-        }
-        req.send_json(body.clone())
+        with_auth(crate::http::agent().post(&url).set("X-Transmission-Session-Id", sid), &auth_headers(cl)).send_json(body.clone())
     };
     match send("") {
         Ok(r) => r.into_json().map_err(|e| err(cl, e)),
@@ -260,7 +286,11 @@ fn transmission_call(cl: &Client, body: Value) -> Result<Value, String> {
     }
 }
 
-fn deluge_login(cl: &Client) -> Result<String, String> {
+/// Deluge session headers: the API key, or the cookie from logging in with the password.
+fn deluge_login(cl: &Client) -> Result<Vec<(String, String)>, String> {
+    if uses_api_key(cl) {
+        return Ok(auth_headers(cl));
+    }
     let r = crate::http::agent()
         .post(&format!("{}/json", base(cl)))
         .send_json(json!({"method": "auth.login", "params": [cl.password], "id": 1}))
@@ -270,13 +300,11 @@ fn deluge_login(cl: &Client) -> Result<String, String> {
     if v["result"].as_bool() != Some(true) {
         return Err(err(cl, "wrong password"));
     }
-    Ok(cookie)
+    Ok(vec![("Cookie".to_string(), cookie)])
 }
 
-fn deluge_call(cl: &Client, cookie: &str, method: &str, params_v: Value) -> Result<Value, String> {
-    crate::http::agent()
-        .post(&format!("{}/json", base(cl)))
-        .set("Cookie", cookie)
+fn deluge_call(cl: &Client, session: &[(String, String)], method: &str, params_v: Value) -> Result<Value, String> {
+    with_auth(crate::http::agent().post(&format!("{}/json", base(cl))), session)
         .send_json(json!({"method": method, "params": params_v, "id": 2}))
         .map_err(|e| err(cl, e))?
         .into_json()
@@ -327,10 +355,8 @@ pub fn status(cl: &Client, reference: &str) -> Result<RemoteStatus, String> {
             Ok(RemoteStatus::Unknown)
         }
         "qbittorrent" => {
-            let sid = qbit_login(cl)?;
-            let v: Value = agent
-                .get(&format!("{}/api/v2/torrents/info?tag={}", base(cl), urlencoding::encode(reference)))
-                .set("Cookie", &format!("SID={sid}"))
+            let session = qbit_session(cl)?;
+            let v: Value = with_auth(agent.get(&format!("{}/api/v2/torrents/info?tag={}", base(cl), urlencoding::encode(reference))), &session)
                 .call()
                 .map_err(|e| err(cl, e))?
                 .into_json()
@@ -387,15 +413,20 @@ pub fn test(cl: &Client) -> Result<String, String> {
             let v = nzbget_call(cl, json!({"method": "version", "params": [], "id": 1}))?;
             Ok(format!("Connected to NZBGet {}", v["result"].as_str().unwrap_or("")))
         }
-        "qbittorrent" => qbit_login(cl).map(|_| "Logged in to qBittorrent".into()),
+        "qbittorrent" => {
+            let session = qbit_session(cl)?;
+            let v = with_auth(agent.get(&format!("{}/api/v2/app/version", base(cl))), &session).call().map_err(|e| err(cl, e))?.into_string().unwrap_or_default();
+            Ok(format!("Connected to qBittorrent {}{}", v.trim(), if uses_api_key(cl) { " with the API key" } else { "" }))
+        }
         "transmission" => transmission_call(cl, json!({"method": "session-get"})).map(|v| format!("Connected to Transmission {}", v["arguments"]["version"].as_str().unwrap_or(""))),
-        "deluge" => deluge_login(cl).map(|_| "Logged in to Deluge".into()),
+        "deluge" => {
+            let session = deluge_login(cl)?;
+            let v = deluge_call(cl, &session, "daemon.info", json!([]))?;
+            Ok(format!("Connected to Deluge {}{}", v["result"].as_str().unwrap_or(""), if uses_api_key(cl) { " with the API key" } else { "" }))
+        }
         "rtorrent" => {
             let xml = "<?xml version=\"1.0\"?><methodCall><methodName>system.client_version</methodName></methodCall>";
-            let mut req = agent.post(&base(cl)).set("Content-Type", "text/xml");
-            if !cl.username.is_empty() {
-                req = req.set("Authorization", &basic(cl));
-            }
+            let req = with_auth(agent.post(&base(cl)).set("Content-Type", "text/xml"), &auth_headers(cl));
             req.send_string(xml).map_err(|e| err(cl, e))?;
             Ok("Connected to rTorrent".into())
         }
@@ -421,6 +452,20 @@ mod tests {
         assert!(!handles("sabnzbd", "torrent"));
         assert!(handles("blackhole", "torrent"));
         assert!(handles("deluge", "torrent"));
+    }
+
+    #[test]
+    fn api_key_replaces_username_and_password() {
+        let with_key = Client { kind: "qbittorrent".into(), username: "me".into(), password: "pw".into(), api_key: " k123 ".into(), ..Default::default() };
+        assert!(uses_api_key(&with_key));
+        let h = auth_headers(&with_key);
+        assert_eq!(h[0], ("Authorization".to_string(), "Bearer k123".to_string()));
+        assert_eq!(h[1], ("X-Api-Key".to_string(), "k123".to_string()));
+        let without = Client { kind: "transmission".into(), username: "me".into(), password: "pw".into(), ..Default::default() };
+        assert!(!uses_api_key(&without));
+        assert!(auth_headers(&without)[0].1.starts_with("Basic "));
+        // Usenet clients keep their own key handling.
+        assert!(!uses_api_key(&Client { kind: "sabnzbd".into(), api_key: "x".into(), ..Default::default() }));
     }
 
     #[test]

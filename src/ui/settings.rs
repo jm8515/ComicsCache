@@ -656,7 +656,7 @@ fn clients_tab(app: &mut App, ui: &mut egui::Ui) {
                 if matches!(cl.kind.as_str(), "nzbget" | "qbittorrent" | "transmission" | "deluge" | "rtorrent") {
                     secret(ui, t("user.password"), &mut cl.password);
                 }
-                if cl.kind == "sabnzbd" {
+                if matches!(cl.kind.as_str(), "sabnzbd" | "qbittorrent" | "transmission" | "deluge" | "rtorrent") {
                     secret(ui, "API key", &mut cl.api_key);
                 }
                 if matches!(cl.kind.as_str(), "sabnzbd" | "nzbget" | "qbittorrent") {
@@ -666,6 +666,9 @@ fn clients_tab(app: &mut App, ui: &mut egui::Ui) {
                 num(ui, t("set.priority"), &mut cl.priority, -100..=100, "");
                 check(ui, t("set.enabled"), &mut cl.enabled, "");
             });
+            if matches!(cl.kind.as_str(), "qbittorrent" | "transmission" | "deluge" | "rtorrent") {
+                muted(ui, t("set.client_key_help"));
+            }
             ui.horizontal(|ui| {
                 if primary_button(ui, t("action.save")).clicked() {
                     let r = clients::save(&core.db, &cl).map(|_| "Saved");

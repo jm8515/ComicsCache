@@ -290,6 +290,7 @@
   "set.categories": "Categories",
   "set.category": "Category",
   "set.client_help": "SABnzbd and NZBGet take NZBs; qBittorrent, Transmission, Deluge and rTorrent take torrents; a blackhole folder takes either. rTorrent and blackhole downloads are picked up through the watch folder.",
+  "set.client_key_help": "If you fill in an API key, ComicCollect signs in with it and ignores the username and password. It is sent as a Bearer token (and as X-Api-Key, for clients behind a key-checking proxy). Leave it empty to sign in with the username and password.",
   "set.clients": "Download clients",
   "set.copy": "Copy",
   "set.cv_interval": "Time between ComicVine requests",
