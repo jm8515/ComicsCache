@@ -88,11 +88,9 @@ outside service or device (no account, hardware or network was available) · ☐
 ## 8. Sync, integrations & API
 - ☑ REST API for every feature, OpenAPI 3 document (`/api/v2/openapi.json`, `docs/openapi.json`), API-key auth.
 - ☑ OPDS 1.2 and OPDS 2 catalogs with OPDS-PSE page streaming and a reading-progression endpoint.
-- ◐ Kobo sync (EPUB library, downloads, covers, reading position both ways). Tested with simulated requests,
-  not on a Kobo.
+- ☐ Kobo sync: removed at your request.
 - ☑ KOReader progress sync (kosync protocol, partial-MD5 and file-name matching).
-- ◐ Mihon (Tachiyomi): a Komga-style `/api/v1` subset so the existing Komga extension can browse and read.
-  Tested with simulated requests, not with the app itself.
+- ☐ Mihon (Tachiyomi) compatibility: removed at your request.
 - ◐ Notifications on snatch / download / failure: Discord, Telegram, Pushover, Slack, Gotify, e-mail (SMTP over
   TLS), an Apprise API server, or any JSON webhook. Apprise itself is a Python program, so it's supported
   through its HTTP API instead of being built in.

@@ -5,7 +5,7 @@ comic downloader and library manager**. It has one database, one user system and
 post-processes shows up in the library straight away.
 
 - Read CBZ, CBR (RAR4/RAR5), PDF and EPUB in a fast desktop reader, a phone-friendly web reader, or any
-  OPDS / KOReader / Kobo / Mihon app.
+  OPDS / KOReader app.
 - Organise libraries, series, collections and read lists; edit metadata; import ComicInfo.xml, EPUB details,
   series.json and ComicRack reading lists.
 - Watch series on ComicVine, follow the weekly pull list and story arcs, search Newznab/Torznab indexers and
@@ -64,8 +64,6 @@ Edit the folders in [docker-compose.yml](docker-compose.yml) first. Data lives i
 | A phone or tablet browser | `http://<computer>:8585/` (web reader: browse, search, read, progress). |
 | OPDS apps (Panels, Chunky, KyBook, Moon+…) | `http://<computer>:8585/opds/v1.2/catalog` or `/opds/v2/catalog`, with your username and password. Page streaming (OPDS-PSE) is supported. |
 | KOReader | Progress sync → custom server `http://<computer>:8585/koreader/<API key>` (any username/password). |
-| Kobo eReader | In `.kobo/Kobo/Kobo eReader.conf` set `api_endpoint=http://<computer>:8585/kobo/<API key>`. |
-| Mihon (Tachiyomi) | Install the Komga extension and point it at `http://<computer>:8585` with your username and password. |
 | Scripts | REST API at `/api/v2`, documented at `/api/docs` and in [docs/openapi.json](docs/openapi.json). Send `X-Api-Key: <key>`. |
 
 Create API keys under **Settings › Users › Edit**.
@@ -113,7 +111,7 @@ cargo build --no-default-features   # server-only build
 
 Source layout: `src/formats` (CBZ/CBR/PDF/EPUB), `src/scanner.rs`, `src/metadata` (ComicInfo, series.json, .cbl,
 ComicVine, GCD), `src/downloader` (indexers, clients, post-processing, watchlist, pull list, arcs),
-`src/server` (REST, Komga-compatible API, OPDS, KOReader, Kobo, SSO, web reader), `src/ui` (desktop window),
+`src/server` (REST, OPDS, KOReader, SSO, web reader), `src/ui` (desktop window),
 `src/jobs.rs` + `src/tasks.rs` (background jobs and scheduler).
 
 ## Licence

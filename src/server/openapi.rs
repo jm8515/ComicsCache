@@ -138,7 +138,7 @@ pub fn spec() -> Value {
     }
     json!({
         "openapi": "3.0.3",
-        "info": {"title": "ComicCollect API", "version": env!("CARGO_PKG_VERSION"), "description": "REST API for the ComicCollect library server, reader and downloader. Authenticate with an API key (X-Api-Key header or api_key query), a session (cookie or Bearer token from /api/v2/login), or HTTP Basic auth. Also available: a Komga-compatible subset at /api/v1 (for Mihon), OPDS at /opds/v1.2/catalog and /opds/v2/catalog, and KOReader sync at /koreader/{api_key}."},
+        "info": {"title": "ComicCollect API", "version": env!("CARGO_PKG_VERSION"), "description": "REST API for the ComicCollect library server, reader and downloader. Authenticate with an API key (X-Api-Key header or api_key query), a session (cookie or Bearer token from /api/v2/login), or HTTP Basic auth. Also available: OPDS at /opds/v1.2/catalog and /opds/v2/catalog, and KOReader sync at /koreader/{api_key}."},
         "servers": [{"url": "/"}],
         "components": {"securitySchemes": {
             "apiKey": {"type": "apiKey", "in": "header", "name": "X-Api-Key"},

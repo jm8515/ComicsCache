@@ -1,9 +1,7 @@
-//! Built-in HTTP server: REST API (+ OpenAPI), a Komga-compatible subset for Mihon, OPDS v1/v2 with
+//! Built-in HTTP server: REST API (+ OpenAPI), OPDS v1/v2 with
 //! page streaming, KOReader sync, single sign-on, and a small responsive web reader.
 
 pub mod api;
-pub mod compat;
-pub mod kobo;
 pub mod koreader;
 pub mod oidc;
 pub mod opds;
@@ -216,10 +214,8 @@ fn route(req: &Req) -> Handled {
         ["api", "v2", "openapi.json"] => Ok(Reply::json(&openapi::spec())),
         ["api", "docs"] => Ok(openapi::docs_page()),
         ["api", "v2", rest @ ..] => api::handle(req, rest),
-        ["api", "v1", rest @ ..] => compat::handle(req, rest),
         ["opds", rest @ ..] => opds::handle(req, rest),
         ["koreader", key, rest @ ..] => koreader::handle(req, key, rest),
-        ["kobo", key, rest @ ..] => kobo::handle(req, key, rest),
         ["auth", "oidc", rest @ ..] => oidc::handle(req, rest),
         _ => Err(Reply::not_found()),
     }
@@ -257,9 +253,9 @@ fn handle_request(core: &CoreRef, mut request: tiny_http::Request) {
     let st = core.settings();
     let base_url = if st.public_url.is_empty() { format!("http://{host}") } else { st.public_url.trim_end_matches('/').to_string() };
     let segs: Vec<String> = path.split('/').filter(|s| !s.is_empty()).map(|s| s.to_string()).collect();
-    // Kobo and KOReader can't send headers we control, so their API key is part of the address.
+    // KOReader can't send headers we control, so its API key is part of the address.
     let user = match segs.first().map(|s| s.as_str()) {
-        Some("kobo") | Some("koreader") if segs.len() > 1 => auth::user_for_api_key(&core.db, &segs[1]),
+        Some("koreader") if segs.len() > 1 => auth::user_for_api_key(&core.db, &segs[1]),
         _ => authenticate(core, &headers, &query),
     };
     let req = Req { method: method.clone(), path: path.clone(), segs, query, headers, body, user, core, base_url };
@@ -346,6 +342,7 @@ mod tests {
         let lib = crate::repo::create_library(&core.db, "Sample", root.to_str().unwrap(), &Default::default()).unwrap();
         crate::scanner::scan_library(&core, &crate::jobs::JobCtx::detached(), lib, None).unwrap();
         let admin = crate::auth::create_user(&core.db, "admin", "secret123", true).unwrap();
+        let _ = admin;
         let reader = crate::auth::create_user(&core.db, "kid", "secret123", false).unwrap();
         let mut kid = crate::auth::get_user(&core.db, reader).unwrap();
         kid.age_rating_max = Some(13);
@@ -393,27 +390,15 @@ mod tests {
         assert!(v2["navigation"].is_array());
         assert!(matches!(agent.get(&format!("{base}/opds/v1.2/catalog")).call(), Err(ureq::Error::Status(401, _))));
 
-        // Komga-style API for Mihon: 1-based pages.
-        let compat = json("/api/v1/series?search=starlight");
-        assert_eq!(compat["totalElements"], 1);
-        let pages = json(&format!("/api/v1/books/{bid}/pages"));
-        assert_eq!(pages[0]["number"], 1);
-        assert_eq!(get(&format!("/api/v1/books/{bid}/pages/1")).unwrap().content_type(), "image/jpeg");
-
         // KOReader sync with the API key in the address.
         let doc = crate::server::koreader::partial_md5(std::path::Path::new(&crate::repo::book(&core.db, bid).unwrap().path)).unwrap();
-        agent.put(&format!("{base}/koreader/{key}/syncs/progress")).send_json(serde_json::json!({"document": doc, "progress": "5", "percentage": 0.5, "device": "Kobo"})).unwrap();
+        agent.put(&format!("{base}/koreader/{key}/syncs/progress")).send_json(serde_json::json!({"document": doc, "progress": "5", "percentage": 0.5, "device": "KOReader"})).unwrap();
         let back: serde_json::Value = agent.get(&format!("{base}/koreader/{key}/syncs/progress/{doc}")).call().unwrap().into_json().unwrap();
         assert_eq!(back["percentage"], 0.5);
 
-        // Kobo sync offers the EPUB and accepts reading positions.
-        let sync: serde_json::Value = agent.get(&format!("{base}/kobo/{key}/v1/library/sync")).call().unwrap().into_json().unwrap();
-        let ent = &sync[0]["NewEntitlement"]["BookEntitlement"]["Id"];
-        assert!(ent.is_string(), "{sync}");
-        let ent = ent.as_str().unwrap().to_string();
-        agent.put(&format!("{base}/kobo/{key}/v1/library/{ent}/state")).send_json(serde_json::json!({"ReadingStates": [{"CurrentBookmark": {"ProgressPercent": 100.0}, "StatusInfo": {"Status": "Finished"}}]})).unwrap();
-        let epub_id = crate::server::kobo::book_id_from(&ent).unwrap();
-        assert!(crate::repo::progress(&core.db, admin, epub_id).unwrap().completed);
+        // The removed Kobo and Mihon (Komga-style) endpoints are gone.
+        assert!(matches!(get("/api/v1/series"), Err(ureq::Error::Status(404, _))));
+        assert!(matches!(agent.get(&format!("{base}/kobo/{key}/v1/initialization")).call(), Err(ureq::Error::Status(404, _))));
 
         // The web reader page.
         assert!(agent.get(&format!("{base}/")).call().unwrap().into_string().unwrap().contains("ComicCollect"));

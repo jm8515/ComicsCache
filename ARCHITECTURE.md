@@ -30,7 +30,7 @@ archives and images quickly, and keeps memory use low. That matters on a Pi with
 **User interface: egui (eframe) for the desktop, plus a small embedded web reader.** egui draws the
 entire desktop interface itself, so it looks the same on every OS. It also scales to big lists because
 only visible rows are drawn. The built-in server ships a single responsive HTML page (no build step, no
-Node.js) for phones and tablets, and the full REST API lets other front ends (a Mihon extension, scripts)
+Node.js) for phones and tablets, and the full REST API lets other front ends (reader apps, scripts)
 do everything the desktop can.
 
 **Database: SQLite (bundled, WAL mode).** One file, no separate server, trivial to back up
@@ -161,10 +161,10 @@ flowchart LR
 | 4. Metadata | ComicInfo/OPF/PDF import, editing, roll-up, cover choice, series.json, ComicVine/GCD lookups, meta-tagging, ISBN barcodes | Built; ComicVine/GCD not tried live |
 | 5. Downloader | Watchlist, wanted, pull list, indexers, clients, RSS, post-processing, renaming, failed/duplicate handling, folder monitoring | Built; hand-off tested end to end; live indexers/clients not tried |
 | 6. Arcs, annuals, TPB/GN | Story arcs, annual tracking, TPB/GN post-processing | Built |
-| 7. Integrations | REST API + OpenAPI, OPDS v1/v2 + PSE, KOReader sync, Kobo sync, Mihon (Komga-style API), notifications | Built; HTTP tested with simulated clients |
+| 7. Integrations | REST API + OpenAPI, OPDS v1/v2 + PSE, KOReader sync, notifications (Kobo and Mihon removed at your request) | Built; HTTP tested with simulated clients |
 | 8. Maintenance & polish | Duplicates, CBR→CBZ, extension repair, diagnostics, update check, i18n, 50k-book performance | Built and tested |
 
 Next phases: a full admin web UI for headless installs (today the web page reads; administration is through the
-desktop window or the REST API), a tray icon, and trying the downloader, Kobo and Mihon against real services.
+desktop window or the REST API), a tray icon, and trying the downloader against real services.
 
 FEATURES.md tracks every requirement with ☐ / ☑.
