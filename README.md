@@ -56,12 +56,20 @@ docker buildx build --platform linux/amd64,linux/arm64 -t comiccollect:latest .
 
 Edit the folders in [docker-compose.yml](docker-compose.yml) first. Data lives in `/config`.
 
+## Help & troubleshooting
+
+ComicCollect has a built-in guide: **Help & troubleshooting** in the left-hand menu (and the ❓ button in the top
+bar). It has step-by-step setup instructions with screenshots for SABnzbd, NZBGet, qBittorrent, Transmission,
+Deluge, rTorrent and blackhole folders, plus indexers, Prowlarr, ComicVine and the watch folder. Each section ends
+with common problems and fixes. **Settings › Download clients** shows a guide button for every client type, and the
+client form links to the guide for the type you picked. The same guide is in the web app under **Help**.
+
 ## Using it
 
 | From | How |
 |---|---|
 | The desktop window | Everything: reading, browsing, downloader, settings, maintenance. |
-| A phone or tablet browser | `http://<computer>:8585/` (web reader: browse, search, read, progress). |
+| A phone or tablet browser | `http://<computer>:8585/`: browse, search, read and save progress. Admins also get **Settings** (every setting the desktop window has) and **Help**. In the desktop window, click **Open the web app** (bottom of the left-hand menu) to open it already signed in. |
 | OPDS apps (Panels, Chunky, KyBook, Moon+…) | `http://<computer>:8585/opds/v1.2/catalog` or `/opds/v2/catalog`, with your username and password. Page streaming (OPDS-PSE) is supported. |
 | KOReader | Progress sync → custom server `http://<computer>:8585/koreader/<API key>` (any username/password). |
 | Scripts | REST API at `/api/v2`, documented at `/api/docs` and in [docs/openapi.json](docs/openapi.json). Send `X-Api-Key: <key>`. |

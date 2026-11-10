@@ -123,6 +123,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     }
     ui.horizontal(|ui| {
         section_title(ui, t("nav.downloader"));
+        super::help::help_link(app, ui, "overview", t("help.dl_guide"));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.button(t("dl.search_all")).clicked() {
                 let id = crate::tasks::search_wanted(&app.core);

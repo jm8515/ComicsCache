@@ -3,6 +3,7 @@
 mod admin;
 mod browse;
 mod downloader;
+mod help;
 mod home;
 mod lists;
 mod reader;
@@ -33,6 +34,7 @@ pub enum Page {
     Jobs,
     Settings,
     Maintenance,
+    Help(String),
 }
 
 pub enum ConfirmAction {
@@ -75,6 +77,7 @@ pub struct App {
     pub dl: downloader::State,
     pub settings_ui: settings::State,
     pub admin: admin::State,
+    pub help: help::State,
     pub switch_user: Option<(String, String, String)>,
     screenshot: Option<(PathBuf, u32)>,
     frames: u32,
@@ -108,6 +111,7 @@ impl App {
             lists: Default::default(),
             dl: Default::default(),
             admin: Default::default(),
+            help: Default::default(),
             switch_user: None,
             screenshot: screenshot.map(|p| (p, 0)),
             frames: 0,
@@ -129,6 +133,15 @@ impl App {
             ("jobs", _) => self.page = Page::Jobs,
             ("settings", _) => self.page = Page::Settings,
             ("maintenance", _) => self.page = Page::Maintenance,
+            ("help", _) => self.page = Page::Help(name.split_once(':').map(|x| x.1).unwrap_or("overview").to_string()),
+            ("client-form", _) => {
+                self.settings_ui.open_client_example(name.split_once(':').map(|x| x.1).unwrap_or("sabnzbd"));
+                self.page = Page::Settings;
+            }
+            ("indexer-form", _) => {
+                self.settings_ui.open_indexer_example();
+                self.page = Page::Settings;
+            }
             _ => self.page = Page::Home,
         }
     }
@@ -188,6 +201,18 @@ impl App {
         match id {
             Some(_) => self.toast(format!("{what} started; follow it under Jobs")),
             None => self.toast(format!("{what} is already running")),
+        }
+    }
+
+    /// Opens the web app in the browser at `page`, already signed in as the desktop user.
+    pub fn open_web(&mut self, page: &str) {
+        match crate::server::signed_in_link(&self.core, self.user.id, page) {
+            Some(url) => {
+                if let Err(e) = open_in_browser(&url) {
+                    self.toast_err(e);
+                }
+            }
+            None => self.toast_err("The network server is off (Settings › Server & sign-in)"),
         }
     }
 
@@ -288,6 +313,9 @@ impl App {
                                 ui.close_menu();
                             }
                         });
+                        if ui.add(egui::Button::new(RichText::new(format!("❓ {}", t("nav.help"))).color(ACCENT)).frame(false)).clicked() {
+                            self.open_help("overview");
+                        }
                         let snap = self.core.jobs.snapshot();
                         let busy = snap.running.len() + snap.queued.len();
                         let txt = if busy > 0 { format!("⟳ {busy} {}", t("jobs.active")) } else { format!("✔ {}", t("jobs.idle")) };
@@ -357,8 +385,25 @@ impl App {
                 if item(ui, "⏱", t("nav.jobs"), p == Page::Jobs) {
                     self.go(Page::Jobs);
                 }
+                if item(ui, "❓", t("nav.help"), matches!(p, Page::Help(_))) {
+                    self.open_help("overview");
+                }
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-                    ui.label(RichText::new(&self.server_status).size(11.0).color(MUTED));
+                    let server_url = self.core.server_url.lock().unwrap().clone();
+                    match server_url {
+                        Some(url) => {
+                            let link = ui.add(egui::Link::new(RichText::new(format!("{} ↗", self.server_status)).size(11.5).color(ACCENT))).on_hover_text(format!("{} ({url})", t("nav.open_web")));
+                            if link.clicked() {
+                                self.open_web("#/");
+                            }
+                            if ui.add(egui::Link::new(RichText::new(format!("🌐 {}", t("nav.open_web"))).size(13.0).color(ACCENT))).clicked() {
+                                self.open_web("#/");
+                            }
+                        }
+                        None => {
+                            ui.label(RichText::new(&self.server_status).size(11.0).color(MUTED));
+                        }
+                    }
                     let s = crate::repo::stats(&self.core.db);
                     ui.label(RichText::new(format!("{} {} · {} {}", s.series, t("stats.series"), s.books, t("stats.books"))).size(11.5).color(MUTED));
                 });
@@ -530,6 +575,7 @@ impl eframe::App for App {
             Page::Jobs => admin::show_jobs(self, ui),
             Page::Settings => settings::show(self, ui),
             Page::Maintenance => admin::show_maintenance(self, ui),
+            Page::Help(id) => help::show(self, ui, &id),
             Page::Reader(_) => {}
         });
         self.toasts(ctx);

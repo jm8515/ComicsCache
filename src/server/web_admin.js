@@ -1,0 +1,225 @@
+// ComicCollect web app: Settings (every setting the desktop window has) and Help & troubleshooting.
+// Loaded after the reader script; uses its helpers ($, app, api, esc, header, me, route).
+
+let SCHEMA = null;
+async function schema(force) { if (!SCHEMA || force) SCHEMA = await api('/api/v2/settings/schema'); return SCHEMA; }
+const send = (m, p, b) => api(p, { method: m, body: b === undefined ? undefined : JSON.stringify(b) });
+function flash(text, err) { const m = $('#msg'); if (!m) return alert(text); m.className = 'msg' + (err ? ' err' : ''); m.textContent = text; m.style.display = 'block'; scrollTo(0, 0); }
+async function act(fn, okText) { try { const r = await fn(); flash((r && (r.message || r.note)) || okText || 'Done'); return r; } catch (e) { if (e != 'auth') flash(String(e), true); } }
+const helpBtn = (id, label) => `<a class=helpbtn href="#/help/${id}">❓ ${esc(label)}</a>`;
+
+// ---------------------------------------------------------------- generic form fields
+function field(f, v, prefix = 'f_') {
+  const id = prefix + f.key; let input;
+  if (f.kind == 'bool') input = `<label class=chk><input type=checkbox id=${id} ${v ? 'checked' : ''}> <span class=muted>${esc(f.help || '')}</span></label>`;
+  else if (f.kind == 'number') input = `<input type=number id=${id} value="${v ?? ''}" ${f.min != null ? 'min=' + f.min : ''} ${f.max != null ? 'max=' + f.max : ''}> <span class=muted>${esc(f.suffix || '')}</span>`;
+  else if (f.kind == 'select') input = `<select id=${id}>${f.options.map(o => `<option value="${esc(o[0])}" ${String(o[0]) == String(v ?? '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
+  else if (f.kind == 'secret') input = `<input type=password id=${id} autocomplete=new-password placeholder="${v ? 'Saved; leave empty to keep it' : ''}">`;
+  else if (f.kind == 'list') input = `<input id=${id} value="${esc((v || []).join(', '))}">`;
+  else input = `<input id=${id} value="${esc(v ?? '')}">`;
+  const help = f.kind != 'bool' && f.help ? `<div class=muted>${esc(f.help)}</div>` : '';
+  return `<div class=frow><label for=${id}>${esc(f.label)}</label><div>${input}${help}</div></div>`;
+}
+function readFields(fields, prefix = 'f_') {
+  const o = {};
+  for (const f of fields) {
+    const el = $('#' + prefix + f.key); if (!el) continue;
+    if (f.kind == 'bool') o[f.key] = el.checked;
+    else if (f.kind == 'number') { if (el.value !== '') o[f.key] = Number(el.value); }
+    else if (f.kind == 'secret') { if (el.value) o[f.key] = el.value; }
+    else if (f.kind == 'list') o[f.key] = el.value.split(',').map(s => s.trim()).filter(Boolean);
+    else if (f.kind == 'select') o[f.key] = f.nullable && el.value === '' ? null : (f.numeric ? Number(el.value) : el.value);
+    else o[f.key] = el.value;
+  }
+  return o;
+}
+
+// ---------------------------------------------------------------- settings page
+const SPECIAL_TABS = [['libraries', 'Libraries'], ['users', 'Users'], ['indexers', 'Indexers'], ['clients', 'Download clients'], ['notifications', 'Notifications']];
+async function settingsPage(tab, sub) {
+  if (!me || !me.is_admin) { app.innerHTML = header() + '<main><p>Only admins can change settings.</p></main>'; return; }
+  const sc = await schema();
+  const groups = sc.groups.filter(g => g.id != 'prowlarr');
+  const order = [['server', groups[0].title], ['libraries', 'Libraries'], ['users', 'Users'], ...groups.slice(1).filter(g => g.id != 'maintenance').map(g => [g.id, g.title]), ['indexers', 'Indexers'], ['clients', 'Download clients'], ['notifications', 'Notifications'], ['maintenance', 'Maintenance']];
+  const tabs = `<div class=tabs>${order.map(([id, t]) => `<a class="${id == tab ? 'on' : ''}" href="#/settings/${id}">${esc(t)}</a>`).join('')}</div>`;
+  app.innerHTML = header() + `<main><h2>Settings</h2>${tabs}<div id=msg class=msg style="display:none"></div><div id=tab></div></main>`;
+  const box = $('#tab');
+  const renderers = { libraries: libTab, users: usersTab, indexers: indexersTab, clients: clientsTab, notifications: notifTab, maintenance: maintTab };
+  try { if (renderers[tab]) await renderers[tab](box, sc, sub); else await groupTab(box, sc, sc.groups.find(g => g.id == tab) || sc.groups[0]); }
+  catch (e) { if (e != 'auth') flash(String(e), true); }
+}
+
+async function groupForm(box, g, values, title) {
+  const div = document.createElement('div'); div.className = 'panel';
+  div.innerHTML = `${title ? `<h3>${esc(title)}</h3>` : ''}${g.help ? helpBtn(g.help, 'Step-by-step guide') : ''}${g.fields.map(f => field(f, values[f.key], 'g_' + g.id + '_')).join('')}${g.note ? `<p class=muted>${esc(g.note)}</p>` : ''}<div class=acts><button class=primary>Save</button></div>`;
+  div.querySelector('button.primary').onclick = () => act(() => send('PATCH', '/api/v2/settings', readFields(g.fields, 'g_' + g.id + '_')), 'Settings saved');
+  box.appendChild(div);
+}
+async function groupTab(box, sc, g) { const values = await api('/api/v2/settings'); await groupForm(box, g, values); }
+
+// ---------------------------------------------------------------- libraries
+async function libTab(box, sc) {
+  const libs = await api('/api/v2/libraries');
+  box.innerHTML = `<div class=panel id=liblist>${libs.map(l => `<div class=item><div class=grow><b>${esc(l.name)}</b><div class=muted>${esc(l.root_path)} · last scan ${esc(l.last_scan || 'never')}</div></div>
+    <button onclick="act(()=>send('POST','/api/v2/libraries/${l.id}/scan'),'Scan started')">Scan now</button>
+    <button onclick="act(()=>send('POST','/api/v2/libraries/${l.id}/isbn'),'Reading barcodes')">Read barcodes</button>
+    <button onclick="act(()=>send('POST','/api/v2/libraries/${l.id}/match?want_missing=true'),'Matching to ComicVine')">Match to ComicVine</button>
+    <button onclick="libForm(${l.id})">Edit</button>
+    <button class=danger onclick="if(confirm('Remove this library from ComicCollect? Your files stay where they are.'))act(()=>send('DELETE','/api/v2/libraries/${l.id}'),'Removed').then(()=>route())">Remove</button></div>`).join('') || '<p class=muted>No libraries yet.</p>'}
+    <div class=acts><button class=primary onclick="libForm(0)">Add a library</button></div></div><div id=libform></div>`;
+  window._libs = libs;
+}
+async function libForm(id) {
+  const sc = await schema(); const l = (window._libs || []).find(x => x.id == id) || { name: '', root_path: '', settings: null };
+  const defaults = { scan_on_startup: true, scan_interval_minutes: 60, exclude_patterns: ['#recycle', '@eaDir', '.*'], file_types: ['cbz', 'zip', 'cbr', 'rar', 'pdf', 'epub'], oneshots_folder: '_oneshots', import_comicinfo: true, import_epub_metadata: true, import_local_artwork: true, import_series_json: true, hash_files: true };
+  const s = l.settings || defaults;
+  const f = $('#libform');
+  f.innerHTML = `<div class=panel><h3>${id ? 'Edit ' + esc(l.name) : 'Add a library'}</h3>${field({ key: 'name', label: 'Name', kind: 'text' }, l.name, 'l_')}${field({ key: 'root_path', label: 'Folder', kind: 'text', help: 'A folder path on the computer running ComicCollect' }, l.root_path, 'l_')}
+    ${sc.library_fields.map(x => field(x, s[x.key], 'ls_')).join('')}<div class=acts><button class=primary>Save</button><button onclick="$('#libform').innerHTML=''">Cancel</button></div></div>`;
+  f.querySelector('button.primary').onclick = async () => {
+    const body = { name: $('#l_name').value, root_path: $('#l_root_path').value, settings: Object.assign({}, s, readFields(sc.library_fields, 'ls_')) };
+    if (await act(() => send(id ? 'PATCH' : 'POST', id ? '/api/v2/libraries/' + id : '/api/v2/libraries', body), id ? 'Saved' : 'Library added; scanning now')) setTimeout(route, 600);
+  };
+  f.scrollIntoView();
+}
+
+// ---------------------------------------------------------------- users
+async function usersTab(box) {
+  const [users, libs] = await Promise.all([api('/api/v2/users'), api('/api/v2/libraries')]);
+  window._users = users; window._ulibs = libs;
+  box.innerHTML = `<div class=panel>${users.map(u => `<div class=item><div class=grow><b>${esc(u.username)}</b> <span class=muted>${u.is_admin ? 'Admin' : 'Reader'}${u.all_libraries ? '' : ' · ' + u.library_ids.length + ' libraries'}${u.age_rating_max != null ? ' · up to ' + u.age_rating_max + '+' : ''}</span></div>
+    <button onclick="userForm(${u.id})">Edit</button>${u.id != me.id ? `<button class=danger onclick="if(confirm('Delete this user?'))act(()=>send('DELETE','/api/v2/users/${u.id}'),'Deleted').then(()=>route())">Delete</button>` : ''}</div>`).join('')}</div>
+    <div class=panel><h3>Add a user</h3>${field({ key: 'username', label: 'Username', kind: 'text' }, '', 'nu_')}${field({ key: 'password', label: 'Password', kind: 'secret' }, '', 'nu_')}${field({ key: 'is_admin', label: 'Admin', kind: 'bool', help: 'Admins manage downloads, indexers and settings' }, false, 'nu_')}
+    <div class=acts><button class=primary id=adduser>Create</button></div></div><div id=userform></div>`;
+  $('#adduser').onclick = async () => { if (await act(() => send('POST', '/api/v2/users', { username: $('#nu_username').value, password: $('#nu_password').value, is_admin: $('#nu_is_admin').checked }), 'User created')) setTimeout(route, 500); };
+}
+async function userForm(id) {
+  const u = window._users.find(x => x.id == id), libs = window._ulibs;
+  const ages = [['', 'No limit'], ['0', 'Everyone'], ['10', '10+'], ['13', 'Teen (13+)'], ['15', '15+'], ['17', 'Mature (17+)']];
+  const keys = await api(`/api/v2/users/${id}/api-keys`);
+  const f = $('#userform');
+  f.innerHTML = `<div class=panel><h3>Edit ${esc(u.username)}</h3>
+    ${field({ key: 'is_admin', label: 'Admin', kind: 'bool', help: 'Admins manage downloads, indexers and settings' }, u.is_admin, 'u_')}
+    ${field({ key: 'email', label: 'E-mail', kind: 'text' }, u.email, 'u_')}
+    ${field({ key: 'all_libraries', label: 'All libraries', kind: 'bool' }, u.all_libraries, 'u_')}
+    <div class=frow><label>Libraries allowed</label><div>${libs.map(l => `<label class=chk><input type=checkbox class=ulib value=${l.id} ${u.library_ids.includes(l.id) ? 'checked' : ''}> ${esc(l.name)}</label>`).join('')}</div></div>
+    ${field({ key: 'age_rating_max', label: 'Highest age rating', kind: 'select', options: ages }, u.age_rating_max ?? '', 'u_')}
+    ${field({ key: 'labels_allow', label: 'Only show labels', kind: 'text' }, u.labels_allow, 'u_')}
+    ${field({ key: 'labels_exclude', label: 'Hide labels', kind: 'text' }, u.labels_exclude, 'u_')}
+    ${field({ key: 'password', label: 'New password', kind: 'secret' }, '', 'u_')}
+    <div class=acts><button class=primary id=saveuser>Save</button></div>
+    <h3>API keys</h3>${keys.map(k => `<div class=item><div class=grow>${esc(k.name)} <span class=muted>${esc(k.prefix)}… · ${k.last_used ? 'used ' + esc(k.last_used) : 'never used'}</span></div><button onclick="act(()=>send('DELETE','/api/v2/users/${id}/api-keys/${k.id}'),'Deleted').then(()=>userForm(${id}))">Delete</button></div>`).join('') || '<p class=muted>No API keys.</p>'}
+    <div class=acts><input id=keyname placeholder="Key name (e.g. KOReader)" style="max-width:260px"><button id=newkey>Create API key</button></div><div id=shownkey></div></div>`;
+  $('#saveuser').onclick = () => {
+    const age = $('#u_age_rating_max').value;
+    const body = { is_admin: $('#u_is_admin').checked, email: $('#u_email').value, all_libraries: $('#u_all_libraries').checked, library_ids: [...document.querySelectorAll('.ulib:checked')].map(x => Number(x.value)), age_rating_max: age === '' ? null : Number(age), labels_allow: $('#u_labels_allow').value, labels_exclude: $('#u_labels_exclude').value };
+    if ($('#u_password').value) body.password = $('#u_password').value;
+    act(() => send('PATCH', '/api/v2/users/' + id, body), 'Saved');
+  };
+  $('#newkey').onclick = async () => { const r = await act(() => send('POST', `/api/v2/users/${id}/api-keys`, { name: $('#keyname').value || 'API key' })); if (r) $('#shownkey').innerHTML = `<p><code style="color:var(--accent)">${esc(r.key)}</code><br><span class=muted>Copy this key now: it won't be shown again.</span></p>`; };
+  f.scrollIntoView();
+}
+
+// ---------------------------------------------------------------- indexers (+ Prowlarr)
+async function indexersTab(box, sc) {
+  const [list, values] = await Promise.all([api('/api/v2/indexers'), api('/api/v2/settings')]);
+  window._ix = list;
+  box.innerHTML = `<div class=acts>${helpBtn('indexers', 'How to add an indexer')} ${helpBtn('prowlarr', 'How to sync from Prowlarr')}</div>
+    <div class=panel>${list.map(i => `<div class=item><span class="${i.enabled ? 'ok' : 'muted'}">${i.enabled ? '●' : '○'}</span><div class=grow><b>${esc(i.name)}</b><div class=muted>${esc(i.kind)} · ${esc(i.url)} · priority ${i.priority}${i.source == 'prowlarr' ? ' · from Prowlarr' : ''}</div></div>
+      <button onclick="act(()=>send('POST','/api/v2/indexers/${i.id}/test'))">Test</button><button onclick="ixForm(${i.id})">Edit</button><button class=danger onclick="if(confirm('Delete this indexer?'))act(()=>send('DELETE','/api/v2/indexers/${i.id}'),'Deleted').then(()=>route())">Delete</button></div>`).join('') || '<p class=muted>No indexers yet.</p>'}
+      <div class=acts><button class=primary onclick="ixForm(0)">Add an indexer</button></div></div><div id=ixform></div><div id=prowlarr></div>`;
+  const g = sc.groups.find(x => x.id == 'prowlarr');
+  await groupForm($('#prowlarr'), g, values, 'Prowlarr');
+  const sync = document.createElement('button'); sync.textContent = 'Sync indexers from Prowlarr';
+  sync.onclick = () => act(() => send('POST', '/api/v2/indexers/sync-prowlarr'), 'Sync started');
+  $('#prowlarr .acts').appendChild(sync);
+}
+async function ixForm(id) {
+  const sc = await schema(); const i = window._ix.find(x => x.id == id) || { name: '', kind: 'newznab', url: '', categories: '7030', priority: 0, enabled: true };
+  const fields = [{ key: 'name', label: 'Name', kind: 'text' }, { key: 'kind', label: 'Type', kind: 'select', options: sc.indexer_kinds }, { key: 'url', label: 'Address', kind: 'text' }, { key: 'api_key', label: 'API key', kind: 'secret' }, { key: 'categories', label: 'Categories', kind: 'text' }, { key: 'priority', label: 'Priority', kind: 'number', min: -100, max: 100 }, { key: 'enabled', label: 'Enabled', kind: 'bool' }];
+  const vals = Object.assign({}, i, { api_key: i.has_api_key });
+  $('#ixform').innerHTML = `<div class=panel><h3>${id ? 'Edit ' + esc(i.name) : 'Add an indexer'}</h3>${helpBtn('indexers', 'Step-by-step guide')}${fields.map(f => field(f, vals[f.key], 'ix_')).join('')}<p class=muted>${esc(sc.indexer_help_note)}</p><div class=acts><button class=primary id=saveix>Save</button><button onclick="$('#ixform').innerHTML=''">Cancel</button></div></div>`;
+  $('#saveix').onclick = async () => { if (await act(() => send(id ? 'PATCH' : 'POST', id ? '/api/v2/indexers/' + id : '/api/v2/indexers', readFields(fields, 'ix_')), 'Saved')) setTimeout(route, 500); };
+  $('#ixform').scrollIntoView();
+}
+
+// ---------------------------------------------------------------- download clients
+async function clientsTab(box, sc) {
+  const list = await api('/api/v2/clients');
+  window._cl = list;
+  box.innerHTML = `<div class=panel><b>Setup guides:</b><div class=acts>${sc.client_kinds.map(k => helpBtn(k.kind, k.label)).join(' ')}</div></div>
+    <div class=panel>${list.map(c => `<div class=item><span class="${c.enabled ? 'ok' : 'muted'}">${c.enabled ? '●' : '○'}</span><div class=grow><b>${esc(c.name)}</b><div class=muted>${esc((sc.client_kinds.find(k => k.kind == c.kind) || {}).label || c.kind)} · ${esc(c.kind == 'blackhole' ? c.directory : c.url)}</div></div>
+      <a class=helpbtn href="#/help/${c.kind}">❓ Setup guide</a><button onclick="act(()=>send('POST','/api/v2/clients/${c.id}/test'))">Test</button><button onclick="clForm(${c.id})">Edit</button><button class=danger onclick="if(confirm('Delete this client?'))act(()=>send('DELETE','/api/v2/clients/${c.id}'),'Deleted').then(()=>route())">Delete</button></div>`).join('') || '<p class=muted>No download clients yet.</p>'}
+    <div class=acts><button class=primary onclick="clForm(0)">Add a download client</button></div><p class=muted>${esc(sc.client_help_note)}</p></div><div id=clform></div>`;
+}
+async function clForm(id, kindOverride) {
+  const sc = await schema();
+  const c = window._cl.find(x => x.id == id) || { name: '', kind: 'sabnzbd', url: '', username: '', category: 'comics', directory: '', priority: 0, enabled: true };
+  const kind = kindOverride || c.kind; const k = sc.client_kinds.find(x => x.kind == kind);
+  const fields = [{ key: 'name', label: 'Name', kind: 'text' }, { key: 'kind', label: 'Type', kind: 'select', options: sc.client_kinds.map(x => [x.kind, x.label]) }];
+  if (k.url) fields.push({ key: 'url', label: 'Address', kind: 'text' });
+  if (k.username) fields.push({ key: 'username', label: 'Username', kind: 'text' });
+  if (k.password) fields.push({ key: 'password', label: 'Password', kind: 'secret' });
+  if (k.api_key) fields.push({ key: 'api_key', label: 'API key', kind: 'secret', help: k.key_help });
+  if (k.category) fields.push({ key: 'category', label: 'Category', kind: 'text' });
+  fields.push({ key: 'directory', label: k.directory_label, kind: 'text', help: 'A folder path on the computer running ComicCollect' }, { key: 'priority', label: 'Priority', kind: 'number', min: -100, max: 100 }, { key: 'enabled', label: 'Enabled', kind: 'bool' });
+  const vals = Object.assign({}, c, { kind, password: c.has_password, api_key: c.has_api_key });
+  $('#clform').innerHTML = `<div class=panel><h3>${id ? 'Edit ' + esc(c.name) : 'Add a download client'}</h3><p>${helpBtn(kind, 'Step-by-step: how to set up ' + k.label)}</p>${fields.map(f => field(f, vals[f.key], 'cl_')).join('')}
+    <div class=acts><button class=primary id=savecl>Save</button>${id ? `<button onclick="act(()=>send('POST','/api/v2/clients/${id}/test'))">Test</button>` : ''}<button onclick="$('#clform').innerHTML=''">Cancel</button></div></div>`;
+  $('#cl_kind').onchange = () => { const keep = readFields(fields, 'cl_'); Object.assign(c, keep); clForm(id, $('#cl_kind').value); };
+  $('#savecl').onclick = async () => { if (await act(() => send(id ? 'PATCH' : 'POST', id ? '/api/v2/clients/' + id : '/api/v2/clients', readFields(fields, 'cl_')), 'Saved')) setTimeout(route, 500); };
+  $('#clform').scrollIntoView();
+}
+
+// ---------------------------------------------------------------- notifications
+async function notifTab(box, sc) {
+  const list = await api('/api/v2/notifications'); window._nt = list;
+  box.innerHTML = `<div class=panel>${list.map(n => `<div class=item><span class="${n.enabled ? 'ok' : 'muted'}">${n.enabled ? '●' : '○'}</span><div class=grow><b>${esc(n.name)}</b><div class=muted>${esc(n.kind)} · ${['snatches', 'downloads', 'failures'].filter((x, i) => [n.on_snatch, n.on_download, n.on_fail][i]).join(', ')}</div></div>
+    <button onclick="act(()=>send('POST','/api/v2/notifications/${n.id}/test'),'Test sent')">Test</button><button onclick="ntForm(${n.id})">Edit</button><button class=danger onclick="if(confirm('Delete?'))act(()=>send('DELETE','/api/v2/notifications/${n.id}'),'Deleted').then(()=>route())">Delete</button></div>`).join('') || '<p class=muted>No notifications yet.</p>'}
+    <div class=acts><button class=primary onclick="ntForm(0)">Add a notification</button></div></div><div id=ntform></div>`;
+}
+async function ntForm(id, kindOverride) {
+  const sc = await schema(); const n = window._nt.find(x => x.id == id) || { name: 'Discord', kind: 'discord', config: {}, on_snatch: true, on_download: true, on_fail: true, enabled: true };
+  const kind = kindOverride || n.kind; const k = sc.notification_kinds.find(x => x.kind == kind);
+  const base = [{ key: 'name', label: 'Name', kind: 'text' }, { key: 'kind', label: 'Type', kind: 'select', options: sc.notification_kinds.map(x => [x.kind, x.label]) }];
+  const cfg = k.fields.map(f => ({ key: f.key, label: f.label, kind: f.secret ? 'secret' : 'text' }));
+  const flags = [{ key: 'on_snatch', label: 'On snatches', kind: 'bool' }, { key: 'on_download', label: 'On downloads', kind: 'bool' }, { key: 'on_fail', label: 'On failures', kind: 'bool' }, { key: 'enabled', label: 'Enabled', kind: 'bool' }];
+  const cv = {}; for (const f of k.fields) cv[f.key] = f.secret ? (n.config[f.key] == '[set]') : n.config[f.key];
+  $('#ntform').innerHTML = `<div class=panel><h3>${id ? 'Edit ' + esc(n.name) : 'Add a notification'}</h3>${base.map(f => field(f, f.key == 'kind' ? kind : n[f.key], 'nt_')).join('')}${cfg.map(f => field(f, cv[f.key], 'nc_')).join('')}${flags.map(f => field(f, n[f.key], 'nt_')).join('')}<div class=acts><button class=primary id=savent>Save</button><button onclick="$('#ntform').innerHTML=''">Cancel</button></div></div>`;
+  $('#nt_kind').onchange = () => { n.name = $('#nt_name').value; ntForm(id, $('#nt_kind').value); };
+  $('#savent').onclick = async () => {
+    const body = Object.assign(readFields(base, 'nt_'), readFields(flags, 'nt_'), { config: readFields(cfg, 'nc_') });
+    if (await act(() => send(id ? 'PATCH' : 'POST', id ? '/api/v2/notifications/' + id : '/api/v2/notifications', body), 'Saved')) setTimeout(route, 500);
+  };
+  $('#ntform').scrollIntoView();
+}
+
+// ---------------------------------------------------------------- maintenance
+async function maintTab(box, sc) {
+  const [values, trash] = await Promise.all([api('/api/v2/settings'), api('/api/v2/maintenance/trash')]);
+  await groupForm(box, sc.groups.find(g => g.id == 'maintenance'), values);
+  const tools = document.createElement('div'); tools.className = 'panel';
+  const run = (name, confirmText) => `act(()=>${confirmText ? `confirm('${confirmText}')&&` : ''}send('POST','/api/v2/maintenance/action/${name}${confirmText ? '?confirm=true' : ''}'))`;
+  tools.innerHTML = `<h3>Tools</h3><div class=acts><a class=btn href="/api/v2/maintenance/backup">Download a backup</a><a class=btn href="/api/v2/maintenance/export">Export (JSON)</a><a class=btn href="/api/v2/maintenance/diagnostics">Diagnostic bundle</a>
+    <button onclick="${run('update-check')}">Check for updates</button><button onclick="${run('reindex')}">Rebuild search index</button><button onclick="${run('thumbnails')}">Regenerate thumbnails</button><button onclick="${run('hash-pages')}">Hash pages</button>
+    <button onclick="${run('convert-cbr', 'Rewrite every CBR book as CBZ? Originals go to the trash.')}">Convert all CBR to CBZ</button><button onclick="${run('fix-extensions', 'Rename files whose extension does not match their format?')}">Fix wrong extensions</button></div>
+    <h3>Trash bin</h3>${trash.map(t => `<div class=item><div class=grow>${esc(t.original_path)}<div class=muted>${esc(t.deleted_at)}</div></div><button onclick="act(()=>send('POST','/api/v2/maintenance/trash/${t.id}/restore')).then(()=>route())">Restore</button></div>`).join('') || '<p class=muted>The trash is empty.</p>'}
+    ${trash.length ? `<div class=acts><button class=danger onclick="if(confirm('Delete trashed files for good?'))act(()=>send('POST','/api/v2/maintenance/trash/empty?confirm=true')).then(()=>route())">Empty trash</button></div>` : ''}`;
+  box.appendChild(tools);
+}
+
+// ---------------------------------------------------------------- help
+let HELP = null;
+async function helpPage(id) {
+  if (!HELP) HELP = await api('/api/v2/help');
+  const cur = HELP.find(s => s.id == id) || HELP[0];
+  let toc = '', group = '';
+  for (const s of HELP) { if (s.group != group) { group = s.group; toc += `<h4>${esc(group)}</h4>`; } toc += `<a class="${s.id == cur.id ? 'on' : ''}" href="#/help/${s.id}">${esc(s.title)}</a>`; }
+  const steps = cur.steps.map(st => `<li>${esc(st.text)}${st.image ? `<img src="${st.image}" alt="Screenshot"><span class=muted>Screenshot of ComicCollect with example values; your addresses and keys will differ.</span>` : ''}</li>`).join('');
+  const trouble = cur.trouble.map(t => `<div class=panel><b style="color:var(--accent)">⚠ ${esc(t.problem)}</b><p>${esc(t.fix)}</p></div>`).join('');
+  const goto = me && me.is_admin && ['sabnzbd', 'nzbget', 'qbittorrent', 'transmission', 'deluge', 'rtorrent', 'blackhole'].includes(cur.id) ? `<p><a class=helpbtn href="#/settings/clients">Go to Settings › Download clients ›</a></p>` : '';
+  app.innerHTML = header() + `<main><h2>Help &amp; troubleshooting</h2><div class=help><nav class=toc>${toc}</nav><article><h2 style="margin-top:0">${esc(cur.title)}</h2><p class=muted>${esc(cur.summary)}</p><ol class=steps>${steps}</ol>${goto}${trouble ? '<h3>Troubleshooting</h3>' + trouble : ''}</article></div></main>`;
+  scrollTo(0, 0);
+}
+
+addEventListener('hashchange', route); route();

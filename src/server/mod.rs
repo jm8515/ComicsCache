@@ -6,6 +6,7 @@ pub mod koreader;
 pub mod oidc;
 pub mod opds;
 pub mod openapi;
+pub mod schema;
 pub mod web;
 
 use crate::auth::{self, Access};
@@ -210,13 +211,17 @@ fn route(req: &Req) -> Handled {
     let s: Vec<&str> = req.segs.iter().map(|s| s.as_str()).collect();
     match s.as_slice() {
         [] | ["index.html"] => Ok(web::index()),
+        ["admin.js"] => Ok(web::admin_js()),
         ["health"] => Ok(Reply::json(&serde_json::json!({"status": "ok", "version": env!("CARGO_PKG_VERSION")}))),
         ["api", "v2", "openapi.json"] => Ok(Reply::json(&openapi::spec())),
+        ["api", "v2", "help"] => Ok(Reply::json(&crate::help::to_json())),
+        ["help", "img", name] => crate::help::image(name).map(|b| Reply::bytes(200, "image/png", b.to_vec()).with_header("Cache-Control", "max-age=86400")).ok_or_else(Reply::not_found),
         ["api", "docs"] => Ok(openapi::docs_page()),
         ["api", "v2", rest @ ..] => api::handle(req, rest),
         ["opds", rest @ ..] => opds::handle(req, rest),
         ["koreader", key, rest @ ..] => koreader::handle(req, key, rest),
         ["auth", "oidc", rest @ ..] => oidc::handle(req, rest),
+        ["auth", "token"] => token_login(req),
         _ => Err(Reply::not_found()),
     }
 }
@@ -272,6 +277,24 @@ fn handle_request(core: &CoreRef, mut request: tiny_http::Request) {
     respond(request, reply);
 }
 
+/// Turns a session token from the desktop window's "Open the web app" link into a cookie, then
+/// opens the requested page, so the browser starts signed in as the desktop user.
+fn token_login(req: &Req) -> Handled {
+    let tok = req.q("t").ok_or_else(|| Reply::error(400, "Missing sign-in token"))?;
+    if auth::user_for_session(&req.core.db, tok).is_none() {
+        return Ok(Reply::redirect("/#/login"));
+    }
+    let next = req.q("next").filter(|n| n.starts_with("#/")).unwrap_or("#/");
+    Ok(Reply::redirect(&format!("/{next}")).with_header("Set-Cookie", &format!("cc_session={tok}; Path=/; HttpOnly; SameSite=Lax")))
+}
+
+/// A link that opens the web app at `page` (e.g. "#/help/qbittorrent"), signed in as `user_id`.
+pub fn signed_in_link(core: &CoreRef, user_id: i64, page: &str) -> Option<String> {
+    let base = core.server_url.lock().unwrap().clone()?;
+    let tok = auth::create_session(&core.db, user_id, false, 1, 1);
+    Some(format!("{base}auth/token?t={tok}&next={}", urlencoding::encode(page)))
+}
+
 /// Starts the server on its own threads. Returns a status line for the UI.
 pub fn start(core: CoreRef) -> String {
     let st = core.settings();
@@ -279,9 +302,11 @@ pub fn start(core: CoreRef) -> String {
         return "Network server is off".into();
     }
     let addr = format!("{}:{}", st.server_bind, st.server_port);
-    match start_on(core, &addr) {
+    match start_on(core.clone(), &addr) {
         Ok(_) => {
-            let msg = format!("Serving on http://{}:{}", if st.server_bind == "0.0.0.0" { "localhost" } else { &st.server_bind }, st.server_port);
+            let host = if st.server_bind == "0.0.0.0" || st.server_bind == "::" { "localhost" } else { &st.server_bind };
+            *core_url_slot(&core) = Some(format!("http://{host}:{}/", st.server_port));
+            let msg = format!("Serving on http://{host}:{}", st.server_port);
             log::info!(target: "comiccollect::server", "{msg}");
             msg
         }
@@ -291,6 +316,10 @@ pub fn start(core: CoreRef) -> String {
             msg
         }
     }
+}
+
+fn core_url_slot(core: &CoreRef) -> std::sync::MutexGuard<'_, Option<String>> {
+    core.server_url.lock().unwrap()
 }
 
 /// Binds an address and serves requests on worker threads; returns the bound port.
@@ -342,7 +371,6 @@ mod tests {
         let lib = crate::repo::create_library(&core.db, "Sample", root.to_str().unwrap(), &Default::default()).unwrap();
         crate::scanner::scan_library(&core, &crate::jobs::JobCtx::detached(), lib, None).unwrap();
         let admin = crate::auth::create_user(&core.db, "admin", "secret123", true).unwrap();
-        let _ = admin;
         let reader = crate::auth::create_user(&core.db, "kid", "secret123", false).unwrap();
         let mut kid = crate::auth::get_user(&core.db, reader).unwrap();
         kid.age_rating_max = Some(13);
@@ -399,6 +427,34 @@ mod tests {
         // The removed Kobo and Mihon (Komga-style) endpoints are gone.
         assert!(matches!(get("/api/v1/series"), Err(ureq::Error::Status(404, _))));
         assert!(matches!(agent.get(&format!("{base}/kobo/{key}/v1/initialization")).call(), Err(ureq::Error::Status(404, _))));
+
+        // Web settings: schema, help, pictures, the settings script, and editing a client keeps its password.
+        let sc = json("/api/v2/settings/schema");
+        assert!(sc["groups"].as_array().unwrap().len() >= 8);
+        assert!(sc["client_kinds"].as_array().unwrap().iter().any(|k| k["kind"] == "qbittorrent" && k["api_key"] == true));
+        let help: serde_json::Value = agent.get(&format!("{base}/api/v2/help")).call().unwrap().into_json().unwrap();
+        assert!(help.as_array().unwrap().iter().any(|s| s["id"] == "qbittorrent"));
+        assert_eq!(agent.get(&format!("{base}/help/img/client-qbittorrent.png")).call().unwrap().content_type(), "image/png");
+        assert!(agent.get(&format!("{base}/admin.js")).call().unwrap().into_string().unwrap().contains("settingsPage"));
+        let created: serde_json::Value = agent.post(&format!("{base}/api/v2/clients")).set("X-Api-Key", &key).send_json(serde_json::json!({"name": "Q", "kind": "qbittorrent", "url": "http://q", "username": "u", "password": "pw123456"})).unwrap().into_json().unwrap();
+        let cid = created["id"].as_i64().unwrap();
+        agent.request("PATCH", &format!("{base}/api/v2/clients/{cid}")).set("X-Api-Key", &key).send_json(serde_json::json!({"url": "http://q2", "password": ""})).unwrap();
+        let cl = crate::downloader::clients::list(&core.db).into_iter().find(|c| c.id == cid).unwrap();
+        assert_eq!((cl.url.as_str(), cl.password.as_str()), ("http://q2", "pw123456"));
+        let listed = json("/api/v2/clients");
+        assert_eq!(listed[0]["has_password"], true);
+        assert!(listed[0].get("password").is_none(), "secrets are never sent to the browser");
+        agent.request("PATCH", &format!("{base}/api/v2/settings")).set("X-Api-Key", &key).send_json(serde_json::json!({"rss_interval_minutes": 45})).unwrap();
+        assert_eq!(core.settings().rss_interval_minutes, 45);
+
+        // The desktop's "Open the web app" link signs the browser in.
+        *core.server_url.lock().unwrap() = Some(format!("{base}/"));
+        let link = signed_in_link(&core, admin, "#/settings/clients").unwrap();
+        let no_redirect = ureq::AgentBuilder::new().redirects(0).build();
+        let r = no_redirect.get(&link).call().unwrap();
+        assert_eq!(r.status(), 302);
+        assert_eq!(r.header("Location"), Some("/#/settings/clients"));
+        assert!(r.header("Set-Cookie").unwrap().starts_with("cc_session="));
 
         // The web reader page.
         assert!(agent.get(&format!("{base}/")).call().unwrap().into_string().unwrap().contains("ComicCollect"));

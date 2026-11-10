@@ -10,6 +10,7 @@ mod ctx;
 mod db;
 mod downloader;
 mod formats;
+mod help;
 mod http;
 mod i18n;
 mod imaging;

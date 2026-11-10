@@ -96,6 +96,12 @@ outside service or device (no account, hardware or network was available) · ☐
   through its HTTP API instead of being built in.
 
 ## 9. Platform & administration
+- ☑ Built-in Help & troubleshooting guide with step-by-step setup and screenshots for every download client,
+  indexers, Prowlarr, ComicVine and the watch folder. Guide buttons sit next to each client in Settings, and the
+  same guide is in the web app.
+- ☑ Every setting in the desktop window is also editable in the web app (Settings), including libraries, users and
+  API keys, indexers, download clients, notifications and maintenance. A test checks no setting is missing.
+- ☑ “Open the web app” link in the desktop window, which opens the browser already signed in.
 - ◐ Windows (built and run), Linux, macOS, Raspberry Pi/ARM (portable Rust; not yet built on those systems).
 - ◐ Docker image (amd64 + arm64 via `docker buildx`) and sample `docker-compose.yml` (not built here: no Docker
   on this machine).

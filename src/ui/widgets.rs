@@ -325,6 +325,17 @@ pub fn frame_panel() -> egui::Frame {
     egui::Frame::NONE.fill(PANEL).corner_radius(CornerRadius::same(10)).inner_margin(egui::Margin::same(14)).stroke(Stroke::new(1.0_f32, LINE))
 }
 
+/// Opens an address in the default web browser.
+pub fn open_in_browser(url: &str) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
+    #[cfg(target_os = "macos")]
+    let r = std::process::Command::new("open").arg(url).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let r = std::process::Command::new("xdg-open").arg(url).spawn();
+    r.map(|_| ()).map_err(|e| format!("Couldn't open the browser: {e}"))
+}
+
 // ------------------------------------------------------------------ background tasks
 
 /// The result of slow work running on another thread, polled by the UI each frame.

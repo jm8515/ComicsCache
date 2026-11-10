@@ -12,6 +12,8 @@ pub struct Core {
     pub data_dir: PathBuf,
     settings: RwLock<AppSettings>,
     pub server_status: Mutex<String>,
+    /// Address of the built-in web app (None when the server is off).
+    pub server_url: Mutex<Option<String>>,
     pub update_available: Mutex<Option<String>>,
 }
 
@@ -32,7 +34,7 @@ impl Core {
             });
             crate::db::bump_version();
         });
-        Arc::new(Core { db, jobs, data_dir, settings: RwLock::new(settings), server_status: Mutex::new(String::new()), update_available: Mutex::new(None) })
+        Arc::new(Core { db, jobs, data_dir, settings: RwLock::new(settings), server_status: Mutex::new(String::new()), server_url: Mutex::new(None), update_available: Mutex::new(None) })
     }
 
     pub fn settings(&self) -> AppSettings {

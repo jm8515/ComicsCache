@@ -42,6 +42,38 @@ pub struct State {
 }
 
 impl State {
+    /// Opens the download-client form filled with typical example values (used for the guide's pictures).
+    pub fn open_client_example(&mut self, kind: &str) {
+        let (url, user, cat, dir) = match kind {
+            "sabnzbd" => ("http://localhost:8080", "", "comics", ""),
+            "nzbget" => ("http://localhost:6789", "nzbget", "comics", ""),
+            "qbittorrent" => ("http://localhost:8080", "admin", "comics", ""),
+            "transmission" => ("http://localhost:9091", "transmission", "", ""),
+            "deluge" => ("http://localhost:8112", "", "", ""),
+            "rtorrent" => ("http://localhost/RPC2", "rtorrent", "", ""),
+            _ => ("", "", "", "C:\\Downloads\\watch"),
+        };
+        let name = clients::KINDS.iter().find(|k| k.0 == kind).map(|k| k.1).unwrap_or(kind);
+        self.tab = Tab::Clients;
+        self.cl_edit = Some(clients::Client {
+            name: name.to_string(),
+            kind: kind.to_string(),
+            url: url.into(),
+            username: user.into(),
+            password: if user.is_empty() && kind != "deluge" { String::new() } else { "password".into() },
+            api_key: if kind == "sabnzbd" { "0123456789abcdef0123456789abcdef".into() } else { String::new() },
+            category: cat.into(),
+            directory: dir.into(),
+            enabled: true,
+            ..Default::default()
+        });
+    }
+
+    pub fn open_indexer_example(&mut self) {
+        self.tab = Tab::Indexers;
+        self.ix_edit = Some(indexers::Indexer { name: "My indexer".into(), kind: "newznab".into(), url: "https://indexer.example".into(), api_key: "0123456789abcdef".into(), categories: "7030".into(), enabled: true, ..Default::default() });
+    }
+
     pub fn new(core: &CoreRef) -> State {
         State {
             tab: Tab::Libraries,
@@ -161,6 +193,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             save_button(app, ui);
         }
         Tab::Metadata => {
+            super::help::help_link(app, ui, "comicvine", t("help.cv_guide"));
             let d = &mut app.settings_ui.draft;
             form(ui, "meta", |ui| {
                 secret(ui, t("set.cv_key"), &mut d.comicvine_api_key);
@@ -173,6 +206,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             save_button(app, ui);
         }
         Tab::Downloader => {
+            ui.horizontal(|ui| {
+                super::help::help_link(app, ui, "overview", t("help.dl_guide"));
+                super::help::help_link(app, ui, "watch-folder", t("help.watch_guide"));
+            });
             let libs = crate::repo::libraries(&app.core.db);
             let d = &mut app.settings_ui.draft;
             form(ui, "dl", |ui| {
@@ -544,6 +581,10 @@ fn indexers_tab(app: &mut App, ui: &mut egui::Ui) {
         ui.spinner();
     }
     ui.horizontal(|ui| {
+        super::help::help_link(app, ui, "indexers", t("help.indexer_guide"));
+        super::help::help_link(app, ui, "prowlarr", t("help.prowlarr_guide"));
+    });
+    ui.horizontal(|ui| {
         if primary_button(ui, &format!("➕ {}", t("set.add_indexer"))).clicked() {
             app.settings_ui.ix_edit = Some(indexers::Indexer { kind: "newznab".into(), categories: "7030".into(), enabled: true, ..Default::default() });
         }
@@ -622,6 +663,9 @@ fn clients_tab(app: &mut App, ui: &mut egui::Ui) {
             if ui.small_button(t("action.edit")).clicked() {
                 app.settings_ui.cl_edit = Some(cl.clone());
             }
+            if ui.add(egui::Button::new(RichText::new(format!("❓ {}", t("help.setup_guide"))).color(ACCENT).size(13.0)).frame(false)).clicked() {
+                app.open_help(&cl.kind);
+            }
             if ui.small_button(t("action.delete")).clicked() {
                 clients::delete(&core.db, cl.id);
             }
@@ -630,11 +674,22 @@ fn clients_tab(app: &mut App, ui: &mut egui::Ui) {
     if app.settings_ui.test.is_some() {
         ui.spinner();
     }
-    if primary_button(ui, &format!("➕ {}", t("set.add_client"))).clicked() {
-        app.settings_ui.cl_edit = Some(clients::Client { kind: "sabnzbd".into(), category: "comics".into(), enabled: true, ..Default::default() });
-    }
+    ui.horizontal_wrapped(|ui| {
+        if primary_button(ui, &format!("➕ {}", t("set.add_client"))).clicked() {
+            app.settings_ui.cl_edit = Some(clients::Client { kind: "sabnzbd".into(), category: "comics".into(), enabled: true, ..Default::default() });
+        }
+        ui.label(RichText::new(t("help.guides_for")).color(MUTED));
+        for (kind, label, _) in clients::KINDS {
+            if ui.add(egui::Button::new(RichText::new(format!("❓ {label}")).color(ACCENT).size(13.0)).frame(false)).clicked() {
+                app.open_help(kind);
+            }
+        }
+    });
     if let Some(mut cl) = app.settings_ui.cl_edit.take() {
         let mut keep = true;
+        let label = clients::KINDS.iter().find(|k| k.0 == cl.kind).map(|k| k.1).unwrap_or("");
+        super::help::help_link(app, ui, &cl.kind, &format!("{} {label}", t("help.how_to_setup")));
+        ui.add_space(4.0);
         frame_panel().show(ui, |ui| {
             form(ui, "clform", |ui| {
                 text(ui, t("field.name"), &mut cl.name);

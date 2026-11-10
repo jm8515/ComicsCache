@@ -1,10 +1,17 @@
-//! A small, dependency-free responsive web reader for phones and tablets (served at `/`).
+//! A small, dependency-free responsive web app (served at `/`): reading on phones and tablets, plus
+//! every setting and the Help & troubleshooting guide (in `admin.js`).
 
 use super::Reply;
 
 pub fn index() -> Reply {
     Reply::text(200, "text/html; charset=utf-8", PAGE.to_string()).with_header("Cache-Control", "no-cache")
 }
+
+pub fn admin_js() -> Reply {
+    Reply::text(200, "text/javascript; charset=utf-8", ADMIN_JS.to_string()).with_header("Cache-Control", "no-cache")
+}
+
+const ADMIN_JS: &str = include_str!("web_admin.js");
 
 const PAGE: &str = r##"<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -33,13 +40,26 @@ main{padding:14px;max-width:1400px;margin:auto}h2{font-size:17px;margin:18px 0 8
 #stage.webtoon img{max-height:none;width:min(100%,800px)}#rtools{display:flex;gap:8px;align-items:center;padding:8px;background:#111c;color:#fff;flex-wrap:wrap}
 #rtools input[type=range]{flex:1;min-width:120px}.epub{max-width:720px;margin:auto;padding:20px;font-size:18px;line-height:1.7;color:#ddd;background:#16181d;min-height:100%}
 .epub img{max-width:100%}.pager{display:flex;gap:8px;justify-content:center;margin:16px}
+header nav{display:flex;gap:6px;flex-wrap:wrap}header nav a{padding:7px 10px;border-radius:8px}header nav a.on{background:var(--panel);color:var(--accent)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}.tabs a{padding:6px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--line);font-size:14px}.tabs a.on{border-color:var(--accent);color:var(--accent)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0}
+.frow{display:grid;grid-template-columns:minmax(140px,240px) 1fr;gap:6px 16px;align-items:start;padding:6px 0;border-bottom:1px solid #22252e}
+.frow label{padding-top:7px}.frow input:not([type=checkbox]),.frow select,.panel input:not([type=checkbox]),.panel select{width:100%;max-width:440px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
+.frow input[type=number]{max-width:140px}.chk{display:flex;gap:8px;align-items:center;padding-top:7px}
+.item{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #22252e}.item .grow{flex:1;min-width:200px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.helpbtn{color:var(--accent);border:1px solid var(--accent);background:#3a2a12;border-radius:8px;padding:7px 12px;display:inline-block;font-weight:600}
+.danger{color:#e56b6b}.ok{color:#5cc98a}.msg{margin:8px 0;padding:8px 12px;border-radius:8px;background:#223a2c}.msg.err{background:#4a1f22}
+.help{display:grid;grid-template-columns:240px 1fr;gap:20px}.help .toc a{display:block;padding:6px 10px;border-radius:8px}.help .toc a.on{background:#3a2a12;color:var(--accent)}.help .toc h4{margin:14px 0 4px;color:var(--muted);font-size:12px;text-transform:uppercase}
+.steps{counter-reset:s;list-style:none;padding:0}.steps li{counter-increment:s;position:relative;padding:0 0 16px 40px}.steps li:before{content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:13px;background:var(--accent);color:#000;text-align:center;font-weight:700;line-height:26px}
+.steps img{display:block;max-width:100%;margin-top:8px;border:1px solid var(--line);border-radius:8px}
+@media(max-width:760px){.help{grid-template-columns:1fr}.frow{grid-template-columns:1fr}}
 </style></head><body>
 <div id="app"></div>
 <script>
 const $=s=>document.querySelector(s);const app=$('#app');let me=null;
 async function api(p,o={}){const r=await fetch(p,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},o));if(r.status==401){location.hash='#/login';throw 'auth'}if(!r.ok){let e=await r.json().catch(()=>({error:r.statusText}));throw e.error}return r.status==204?null:r.json()}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function header(q=''){return `<header><a href="#/"><b>ComicCollect</b></a><input id=q placeholder="Search" value="${esc(q)}" onkeydown="if(event.key=='Enter')location.hash='#/browse?q='+encodeURIComponent(this.value)"><a class=btn href="#/browse">Browse</a><button onclick="logout()">Sign out</button></header>`}
+function header(q=''){const h=location.hash;const on=p=>h.startsWith(p)?'class=on':'';return `<header><a href="#/"><b>ComicCollect</b></a><input id=q placeholder="Search" value="${esc(q)}" onkeydown="if(event.key=='Enter')location.hash='#/browse?q='+encodeURIComponent(this.value)"><nav><a ${on('#/browse')} href="#/browse">Browse</a>${me&&me.is_admin?`<a ${on('#/settings')} href="#/settings">Settings</a>`:''}<a ${on('#/help')} href="#/help">Help</a><a href="javascript:logout()">Sign out</a></nav></header>`}
 function bookCard(c){const b=c.book,p=c.progress;const pct=p?(p.completed?100:Math.round(100*(p.page+1)/Math.max(1,b.page_count))):0;
  return `<a class=card href="#/read/${b.id}"><img loading=lazy src="/api/v2/books/${b.id}/thumbnail"><div class=t>${esc(c.series_name)}</div><div class=s>${esc(b.number?'#'+b.number:'')} ${esc(b.title)}</div>${p?`<div class=bar><i style="width:${pct}%"></i></div>`:''}</a>`}
 function seriesCard(c){const s=c.series;return `<a class=card href="#/series/${s.id}"><img loading=lazy src="/api/v2/series/${s.id}/thumbnail"><div class=t>${esc(s.name)}</div><div class=s>${s.book_count} books${c.read_count? ' · '+c.read_count+' read':''}</div></a>`}
@@ -89,7 +109,6 @@ async function epub(c,ch){const b=c.book;const n=(await api(`/api/v2/books/${b.i
 async function route(){const h=location.hash.slice(1)||'/';const [path,query]=h.split('?');const qs=new URLSearchParams(query||'');const parts=path.split('/').filter(Boolean);
  if(parts[0]!='read'){R=null;document.onkeydown=null}
  try{if(parts[0]=='login')return loginView();if(!me)me=await api('/api/v2/me');
-  if(!parts.length)return home();if(parts[0]=='browse')return browse(qs);if(parts[0]=='series')return series(parts[1]);if(parts[0]=='read')return reader(parts[1],qs)}
+  if(!parts.length)return home();if(parts[0]=='browse')return browse(qs);if(parts[0]=='series')return series(parts[1]);if(parts[0]=='read')return reader(parts[1],qs);if(parts[0]=='help')return helpPage(parts[1]);if(parts[0]=='settings')return settingsPage(parts[1]||'server',parts[2])}
  catch(e){if(e!='auth')app.innerHTML=header()+`<main><p>${esc(e)}</p></main>`}}
-addEventListener('hashchange',route);route();
-</script></body></html>"##;
+</script><script src="/admin.js"></script></body></html>"##;

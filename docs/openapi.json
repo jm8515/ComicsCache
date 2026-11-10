@@ -761,6 +761,47 @@
         "tags": [
           "Downloader"
         ]
+      },
+      "patch": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Change a download client (password/API key change only when sent; \"clear\" removes them).",
+        "tags": [
+          "Downloader"
+        ]
       }
     },
     "/api/v2/clients/{id}/test": {
@@ -1070,6 +1111,26 @@
         ]
       }
     },
+    "/api/v2/help": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "The Help & troubleshooting guide.",
+        "tags": [
+          "Help"
+        ]
+      }
+    },
     "/api/v2/history": {
       "get": {
         "description": "Admin only.",
@@ -1212,6 +1273,47 @@
           }
         },
         "summary": "Delete an indexer.",
+        "tags": [
+          "Downloader"
+        ]
+      },
+      "patch": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Change an indexer (the API key changes only when a new one is sent).",
         "tags": [
           "Downloader"
         ]
@@ -1535,6 +1637,49 @@
         ]
       }
     },
+    "/api/v2/libraries/{id}/isbn": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Read ISBN barcodes for books without one.",
+        "tags": [
+          "Libraries"
+        ]
+      }
+    },
     "/api/v2/libraries/{id}/match": {
       "post": {
         "description": "Admin only.",
@@ -1678,6 +1823,49 @@
         "summary": "End the current session.",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/api/v2/maintenance/action/{name}": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Run a tool: update-check, thumbnails, hash-pages, reindex, convert-cbr or fix-extensions (the last two need ?confirm=true).",
+        "tags": [
+          "Maintenance"
         ]
       }
     },
@@ -2125,6 +2313,47 @@
           }
         },
         "summary": "Delete a target.",
+        "tags": [
+          "Notifications"
+        ]
+      },
+      "patch": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Change a notification target.",
         "tags": [
           "Notifications"
         ]
@@ -3176,6 +3405,30 @@
         ]
       }
     },
+    "/api/v2/settings/schema": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Every setting with its label and type (used by the web app's settings pages).",
+        "tags": [
+          "Settings"
+        ]
+      }
+    },
     "/api/v2/shelves": {
       "get": {
         "parameters": [],
@@ -3321,6 +3574,121 @@
           }
         },
         "summary": "Change roles, library access, age rating cap, label rules or password.",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/v2/users/{id}/api-keys": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "A user's API keys.",
+        "tags": [
+          "Users"
+        ]
+      },
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Create an API key for a user; body {name}.",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/v2/users/{id}/api-keys/{key_id}": {
+      "delete": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Delete a user's API key.",
         "tags": [
           "Users"
         ]

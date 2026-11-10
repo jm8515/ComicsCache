@@ -22,6 +22,9 @@ pub fn scan_library(core: &Core, library_id: i64) -> Option<u64> {
     let name = crate::repo::library(&core.db, library_id).map(|l| l.name).unwrap_or_default();
     core.jobs.submit(format!("scan:{library_id}"), "Library scan", format!("Scan {name}"), Priority::Normal, move |job| {
         let r = crate::scanner::scan_library(&c, job, library_id, None)?;
+        if c.settings().page_hash_on_scan {
+            hash_pages(&c);
+        }
         let lib = crate::repo::library(&c.db, library_id);
         if let Some(l) = lib {
             if l.settings.convert_cbr_to_cbz && c.settings().allow_file_changes {

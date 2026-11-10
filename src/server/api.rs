@@ -224,6 +224,10 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let job = crate::tasks::scan_library(core, id(lid)?);
             Ok(Reply::json_with(202, &json!({"job_id": job})))
         }
+        ("POST", ["libraries", lid, "isbn"]) => {
+            req.admin()?;
+            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::isbn_scan(core, id(lid)?)})))
+        }
         ("POST", ["libraries", lid, "match"]) => {
             req.admin()?;
             let want = req.q("want_missing") == Some("true");
@@ -579,7 +583,31 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("GET", ["indexers"]) => {
             req.admin()?;
-            Ok(Reply::json(&serde_json::to_value(crate::downloader::indexers::list(db)).unwrap()))
+            let rows: Vec<Value> = crate::downloader::indexers::list(db)
+                .into_iter()
+                .map(|ix| {
+                    let has = !ix.api_key.is_empty();
+                    let mut v = serde_json::to_value(ix).unwrap();
+                    v["has_api_key"] = json!(has);
+                    v
+                })
+                .collect();
+            Ok(Reply::json(&json!(rows)))
+        }
+        ("PATCH", ["indexers", xid]) => {
+            req.admin()?;
+            let xid = id(xid)?;
+            let mut ix = crate::downloader::indexers::list(db).into_iter().find(|i| i.id == xid).ok_or_else(Reply::not_found)?;
+            let b = req.json()?;
+            if let Some(v) = s_str(&b, "name") { ix.name = v; }
+            if let Some(v) = s_str(&b, "kind") { ix.kind = v; }
+            if let Some(v) = s_str(&b, "url") { ix.url = v; }
+            if let Some(v) = s_str(&b, "categories") { ix.categories = v; }
+            if let Some(v) = s_str(&b, "api_key").filter(|v| !v.is_empty()) { ix.api_key = v; }
+            if let Some(v) = b["priority"].as_i64() { ix.priority = v; }
+            if let Some(v) = b["enabled"].as_bool() { ix.enabled = v; }
+            crate::downloader::indexers::save(db, &ix).map_err(bad)?;
+            Ok(Reply::ok())
         }
         ("POST", ["indexers"]) => {
             req.admin()?;
@@ -606,7 +634,40 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("GET", ["clients"]) => {
             req.admin()?;
-            Ok(Reply::json(&serde_json::to_value(crate::downloader::clients::list(db)).unwrap()))
+            let rows: Vec<Value> = crate::downloader::clients::list(db)
+                .into_iter()
+                .map(|cl| {
+                    let (hp, hk) = (!cl.password.is_empty(), !cl.api_key.is_empty());
+                    let mut v = serde_json::to_value(cl).unwrap();
+                    v["has_password"] = json!(hp);
+                    v["has_api_key"] = json!(hk);
+                    v
+                })
+                .collect();
+            Ok(Reply::json(&json!(rows)))
+        }
+        ("PATCH", ["clients", cid]) => {
+            req.admin()?;
+            let cid = id(cid)?;
+            let mut cl = crate::downloader::clients::list(db).into_iter().find(|c| c.id == cid).ok_or_else(Reply::not_found)?;
+            let b = req.json()?;
+            for (k, slot) in [("name", &mut cl.name), ("kind", &mut cl.kind), ("url", &mut cl.url), ("username", &mut cl.username), ("category", &mut cl.category), ("directory", &mut cl.directory)] {
+                if let Some(v) = s_str(&b, k) {
+                    *slot = v;
+                }
+            }
+            // Secrets change only when a new value is sent; "clear" removes them.
+            for (k, slot) in [("password", &mut cl.password), ("api_key", &mut cl.api_key)] {
+                match s_str(&b, k).as_deref() {
+                    Some("clear") => slot.clear(),
+                    Some(v) if !v.is_empty() => *slot = v.to_string(),
+                    _ => {}
+                }
+            }
+            if let Some(v) = b["priority"].as_i64() { cl.priority = v; }
+            if let Some(v) = b["enabled"].as_bool() { cl.enabled = v; }
+            crate::downloader::clients::save(db, &cl).map_err(bad)?;
+            Ok(Reply::ok())
         }
         ("POST", ["clients"]) => {
             req.admin()?;
@@ -750,6 +811,25 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             }
             Ok(Reply::ok())
         }
+        ("GET", ["users", uid, "api-keys"]) => {
+            req.admin()?;
+            let keys: Vec<Value> = auth::list_api_keys(db, id(uid)?).iter().map(|k| json!({"id": k.id, "name": k.name, "prefix": k.prefix, "created_at": k.created_at, "last_used": k.last_used})).collect();
+            Ok(Reply::json(&json!(keys)))
+        }
+        ("POST", ["users", uid, "api-keys"]) => {
+            req.admin()?;
+            let b = req.json()?;
+            let key = auth::create_api_key(db, id(uid)?, &s_str(&b, "name").unwrap_or_else(|| "API key".into())).map_err(bad)?;
+            Ok(Reply::json(&json!({"key": key, "note": "Copy this key now; it can't be shown again"})))
+        }
+        ("DELETE", ["users", uid, "api-keys", kid]) => {
+            req.admin()?;
+            let (uid, kid) = (id(uid)?, id(kid)?);
+            if auth::list_api_keys(db, uid).iter().any(|k| k.id == kid) {
+                auth::delete_api_key(db, kid);
+            }
+            Ok(Reply::ok())
+        }
         ("DELETE", ["users", uid]) => {
             req.admin()?;
             auth::delete_user(db, id(uid)?).map_err(bad)?;
@@ -757,6 +837,10 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
 
         // ------------------------------------------------ settings
+        ("GET", ["settings", "schema"]) => {
+            req.admin()?;
+            Ok(Reply::json(&super::schema::schema(core)))
+        }
         ("GET", ["settings"]) => {
             req.admin()?;
             Ok(Reply::json(&core.settings().sanitized()))
@@ -781,8 +865,44 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         // ------------------------------------------------ notifications
         ("GET", ["notifications"]) => {
             req.admin()?;
-            let rows: Vec<Value> = crate::notify::list(core).into_iter().map(|n| json!({"id": n.id, "kind": n.kind, "name": n.name, "on_snatch": n.on_snatch, "on_download": n.on_download, "on_fail": n.on_fail, "enabled": n.enabled})).collect();
+            let rows: Vec<Value> = crate::notify::list(core)
+                .into_iter()
+                .map(|n| {
+                    // Secret config values are only reported as "[set]".
+                    let secret_keys: Vec<&str> = crate::notify::KINDS.iter().find(|k| k.0 == n.kind).map(|k| k.2.iter().filter(|f| f.2).map(|f| f.0).collect()).unwrap_or_default();
+                    let config: serde_json::Map<String, Value> = n.config.iter().map(|(k, v)| (k.clone(), if secret_keys.contains(&k.as_str()) && v.as_str().map(|s| !s.is_empty()).unwrap_or(false) { json!("[set]") } else { v.clone() })).collect();
+                    json!({"id": n.id, "kind": n.kind, "name": n.name, "config": config, "on_snatch": n.on_snatch, "on_download": n.on_download, "on_fail": n.on_fail, "enabled": n.enabled})
+                })
+                .collect();
             Ok(Reply::json(&json!(rows)))
+        }
+        ("PATCH", ["notifications", nid]) => {
+            req.admin()?;
+            let nid = id(nid)?;
+            let mut n = crate::notify::list(core).into_iter().find(|n| n.id == nid).ok_or_else(Reply::not_found)?;
+            let b = req.json()?;
+            if let Some(v) = s_str(&b, "name") { n.name = v; }
+            if let Some(v) = s_str(&b, "kind") { n.kind = v; }
+            for k in ["on_snatch", "on_download", "on_fail", "enabled"] {
+                if let Some(v) = b[k].as_bool() {
+                    match k {
+                        "on_snatch" => n.on_snatch = v,
+                        "on_download" => n.on_download = v,
+                        "on_fail" => n.on_fail = v,
+                        _ => n.enabled = v,
+                    }
+                }
+            }
+            if let Some(cfg) = b["config"].as_object() {
+                for (k, v) in cfg {
+                    if v.as_str().map(|s| s.is_empty() || s == "[set]").unwrap_or(false) {
+                        continue;
+                    }
+                    n.config.insert(k.clone(), v.clone());
+                }
+            }
+            crate::notify::save(core, &n).map_err(bad)?;
+            Ok(Reply::ok())
         }
         ("POST", ["notifications"]) => {
             req.admin()?;
@@ -845,6 +965,27 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let on = st.maintenance_mode;
             core.save_settings(st).map_err(db_err)?;
             Ok(Reply::json(&json!({"maintenance_mode": on})))
+        }
+        ("POST", ["maintenance", "action", what]) => {
+            req.admin()?;
+            let job = match *what {
+                "update-check" => crate::tasks::update_check(core),
+                "thumbnails" => crate::tasks::regenerate_thumbnails(core, None),
+                "hash-pages" => crate::tasks::hash_pages(core),
+                "convert-cbr" | "fix-extensions" => {
+                    if req.q("confirm") != Some("true") {
+                        return Err(bad("Add ?confirm=true: this changes files in your libraries"));
+                    }
+                    crate::maintenance::require_file_changes(core).map_err(bad)?;
+                    if *what == "convert-cbr" { crate::tasks::convert_cbr(core, None) } else { crate::tasks::fix_extensions(core, None) }
+                }
+                "reindex" => {
+                    crate::repo::rebuild_index(db).map_err(db_err)?;
+                    return Ok(Reply::json(&json!({"message": "Search index rebuilt"})));
+                }
+                _ => return Err(Reply::not_found()),
+            };
+            Ok(Reply::json_with(202, &json!({"job_id": job, "message": if job.is_some() { "Started; follow it under Jobs" } else { "Already running" }})))
         }
         ("GET", ["maintenance", "trash"]) => {
             req.admin()?;
