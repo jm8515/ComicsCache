@@ -25,9 +25,9 @@ rfd = { version = "0.15", optional = true }
 rusqlite = { version = "0.32", features = ["bundled"] }
 
 # Files, archives, images
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 unrar = "0.5"
-lopdf = { version = "0.34", default-features = false, features = ["nom_parser"] }
+lopdf = { version = "0.35", default-features = false, features = ["nom_parser"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
 walkdir = "2"
 roxmltree = "0.20"
