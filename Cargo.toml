@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT"
 description = "Self-hosted comic, manga and eBook library, reader and automated downloader in one program"
+repository = "https://github.com/jm8515/ComicCollect"
 default-run = "comiccollect"
 
 [[bin]]

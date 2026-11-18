@@ -9,6 +9,10 @@ ComicCollect is one Rust program that combines a comic/manga/eBook library serve
 database, one user system and one API, and two front ends: a native egui desktop window and a
 built-in HTTP server (REST API, OPDS v1/v2 + PSE, KOReader sync, and a small web reader/admin page).
 
+## Repository
+- GitHub: https://github.com/jm8515/ComicCollect (remote `origin`, branch `main`). Push only when the
+  owner asks. The licence stays MIT (the owner chose to replace GitHub's starter GPL-3.0 file).
+
 ## Build, run, test
 - Build: `cargo build` (run in this folder; `Cargo.toml` lives here, not in a subfolder).
 - Headless build for Docker/NAS/Pi: `cargo build --no-default-features` (drops the `desktop` feature).
