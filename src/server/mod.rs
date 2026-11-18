@@ -205,13 +205,14 @@ fn parse_query(q: &str) -> HashMap<String, String> {
 
 fn route(req: &Req) -> Handled {
     let core = req.core;
-    if core.settings().maintenance_mode && !req.path.starts_with("/api/v2/login") && !req.user.as_ref().map(|u| u.is_admin).unwrap_or(false) && req.path != "/" {
+    if core.settings().maintenance_mode && !req.path.starts_with("/api/v2/login") && !req.user.as_ref().map(|u| u.is_admin).unwrap_or(false) && req.path != "/" && !req.path.starts_with("/design-system/") {
         return Err(Reply::error(503, "ComicCollect is in maintenance mode; try again soon"));
     }
     let s: Vec<&str> = req.segs.iter().map(|s| s.as_str()).collect();
     match s.as_slice() {
         [] | ["index.html"] => Ok(web::index()),
         ["admin.js"] => Ok(web::admin_js()),
+        ["design-system", rest @ ..] => web::design_system(&rest.join("/")).ok_or_else(Reply::not_found),
         ["health"] => Ok(Reply::json(&serde_json::json!({"status": "ok", "version": env!("CARGO_PKG_VERSION")}))),
         ["api", "v2", "openapi.json"] => Ok(Reply::json(&openapi::spec())),
         ["api", "v2", "help"] => Ok(Reply::json(&crate::help::to_json())),

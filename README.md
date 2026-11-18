@@ -76,6 +76,14 @@ client form links to the guide for the type you picked. The same guide is in the
 
 Create API keys under **Settings › Users › Edit**.
 
+### Look and themes
+
+Both the desktop window and the web app use the **ComiDex** design system (in `src/design-system/`):
+newsprint paper, thick black ink borders, hard offset shadows and four-colour comic inks. It has 8 themes:
+Light, Noir, Steel, Bolt, Knight, Wildcard, Tycoon and Carnival. Pick the desktop theme under
+**Settings › Interface › Theme**. In the web app, use the **Theme** menu in the top bar (each browser
+remembers its own choice). The reader stays dark in every theme.
+
 ## Configuration
 
 Settings are edited in the window (**Settings**) or through `PATCH /api/v2/settings`. They're stored in the

@@ -58,10 +58,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     egui::ScrollArea::vertical().id_salt("home").auto_shrink([false, false]).show(ui, |ui| {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("{}, {}", t("home.welcome"), app.user.username)).size(24.0).strong().color(TEXT));
+            ui.label(RichText::new(format!("{}, {}", t("home.welcome"), app.user.username)).size(24.0).strong().color(pal().text));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let s = &app.home.stats;
-                ui.label(RichText::new(format!("{} {} · {} {} · {} {} · {}", s.series, t("stats.series"), s.books, t("stats.books"), s.wanted, t("stats.wanted"), crate::repo::human_size(s.bytes))).color(MUTED));
+                ui.label(RichText::new(format!("{} {} · {} {} · {} {} · {}", s.series, t("stats.series"), s.books, t("stats.books"), s.wanted, t("stats.wanted"), crate::repo::human_size(s.bytes))).color(pal().muted));
             });
         });
         ui.add_space(6.0);
@@ -69,7 +69,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             frame_panel().show(ui, |ui| {
                 ui.label(RichText::new(t("home.first_password")).strong());
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(crate::secrets::decrypt(&enc)).monospace().size(18.0).color(ACCENT));
+                    ui.label(RichText::new(crate::secrets::decrypt(&enc)).monospace().size(18.0).color(pal().accent));
                     if ui.button(t("action.ok")).clicked() {
                         let _ = app.core.db.with(|c| c.execute("DELETE FROM settings WHERE key='first_run_password'", []));
                     }

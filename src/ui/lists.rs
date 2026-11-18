@@ -51,7 +51,7 @@ pub fn show_collections(app: &mut App, ui: &mut egui::Ui) {
             ui.set_width(230.0);
             for c in app.lists.collections.clone() {
                 let sel = app.lists.selected_collection == Some(c.id);
-                if ui.add(egui::Button::new(format!("{}  ({})", c.name, c.series_count)).fill(if sel { ACCENT_DIM } else { CARD }).min_size(egui::vec2(220.0, 30.0))).clicked() {
+                if ui.add(egui::Button::new(format!("{}  ({})", c.name, c.series_count)).fill(if sel { pal().accent_dim } else { pal().card }).min_size(egui::vec2(220.0, 30.0))).clicked() {
                     app.lists.selected_collection = Some(c.id);
                 }
             }
@@ -118,7 +118,7 @@ pub fn show_readlists(app: &mut App, ui: &mut egui::Ui) {
             ui.set_width(230.0);
             for l in app.lists.readlists.clone() {
                 let sel = app.lists.selected_readlist == Some(l.id);
-                if ui.add(egui::Button::new(format!("{}  ({})", l.name, l.book_count)).fill(if sel { ACCENT_DIM } else { CARD }).min_size(egui::vec2(220.0, 30.0))).clicked() {
+                if ui.add(egui::Button::new(format!("{}  ({})", l.name, l.book_count)).fill(if sel { pal().accent_dim } else { pal().card }).min_size(egui::vec2(220.0, 30.0))).clicked() {
                     app.lists.selected_readlist = Some(l.id);
                 }
             }
@@ -177,14 +177,14 @@ pub fn show_readlists(app: &mut App, ui: &mut egui::Ui) {
             let mut action: Option<(i64, &str)> = None;
             egui::ScrollArea::vertical().id_salt("rl-books").auto_shrink([false, false]).show(ui, |ui| {
                 for (n, b) in books.iter().enumerate() {
-                    egui::Frame::NONE.fill(CARD).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 6)).show(ui, |ui| {
+                    egui::Frame::NONE.fill(pal().card).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 6)).show(ui, |ui| {
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new(format!("{:>3}", n + 1)).monospace().color(MUTED));
+                            ui.label(RichText::new(format!("{:>3}", n + 1)).monospace().color(pal().muted));
                             let (rect, resp) = ui.allocate_exact_size(egui::vec2(40.0, 60.0), egui::Sense::click());
                             if let Some(tex) = app.thumbs.get(ThumbKey::Book(b.book.id)) {
                                 paint_cover(ui, &tex, rect);
                             } else {
-                                ui.painter().rect_filled(rect, 4, PANEL);
+                                ui.painter().rect_filled(rect, 4, pal().panel);
                             }
                             if resp.clicked() {
                                 action = Some((b.book.id, "read"));
@@ -196,7 +196,7 @@ pub fn show_readlists(app: &mut App, ui: &mut egui::Ui) {
                                     Some(p) if p.page > 0 => format!("{} {}", t("book.on_page"), p.page + 1),
                                     _ => t("filter.unread").to_string(),
                                 };
-                                ui.label(RichText::new(status).color(MUTED));
+                                ui.label(RichText::new(status).color(pal().muted));
                             });
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 if app.user.is_admin {

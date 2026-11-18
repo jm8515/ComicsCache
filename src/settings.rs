@@ -79,6 +79,8 @@ pub struct AppSettings {
 
     // Interface and maintenance
     pub language: String,
+    /// ComiDex theme id for the desktop window (`light`, `dark`, `steel`, ...).
+    pub ui_theme: String,
     pub update_check: bool,
     pub update_url: String,
     pub maintenance_mode: bool,
@@ -136,6 +138,7 @@ impl Default for AppSettings {
             annuals_in_series_folder: true,
             arc_folder_root: String::new(),
             arc_folder_format: "$Arc ($Year)".into(),
+            ui_theme: "light".into(),
             language: "en".into(),
             update_check: true,
             update_url: "https://api.github.com/repos/comiccollect/comiccollect/releases/latest".into(),

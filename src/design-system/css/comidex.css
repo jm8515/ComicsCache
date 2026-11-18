@@ -1,0 +1,69 @@
+/* ComiDex Design System — what tokens.json cannot hold. Colours, shadows, spacing, radii, sizes and type live in tokens.json (tokens.css). */
+@import url("https://fonts.googleapis.com/css2?family=Bangers&family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Comic+Neue:wght@400;700&family=Space+Mono:wght@400;700&display=swap");
+@import url("https://unpkg.com/lucide-static@0.460.0/font/lucide.css");
+:root{
+--gutter:var(--space-4);--panel-gap:var(--space-3);
+--cover-ratio:2/3;
+--halftone-ink:radial-gradient(circle,rgba(18,18,18,.16) 1.2px,transparent 1.6px);
+--halftone-red:radial-gradient(circle,rgba(217,43,36,.28) 1.6px,transparent 2px);
+--halftone-paper:radial-gradient(circle,rgba(255,251,240,.22) 1.4px,transparent 1.8px);
+--halftone-size:8px 8px;
+--speed-lines:repeating-conic-gradient(from 0deg at 50% 50%,rgba(18,18,18,.07) 0deg 3deg,transparent 3deg 9deg);
+--ease-pop:cubic-bezier(.34,1.56,.64,1);--ease-out:cubic-bezier(.2,.8,.2,1);
+--duration-fast:120ms;--duration-base:200ms;--duration-slow:320ms;
+--type-hero:400 var(--text-6xl)/.9 var(--font-display);
+--type-h1:400 var(--text-5xl)/.95 var(--font-display);
+--type-h2:400 var(--text-3xl)/1 var(--font-display);
+--type-h3:400 var(--text-2xl)/1 var(--font-display);
+--type-title:700 var(--text-lg)/1.25 var(--font-body);
+--type-body:400 var(--text-base)/1.5 var(--font-body);
+--type-small:400 var(--text-sm)/1.45 var(--font-body);
+--type-label:700 var(--text-xs)/1 var(--font-body);
+--type-meta:400 var(--text-xs)/1.3 var(--font-mono);
+--type-letter:700 var(--text-base)/1.3 var(--font-letter);
+}
+[data-theme="dark"],[data-theme="knight"],[data-theme="wildcard"],[data-theme="tycoon"]{color-scheme:dark;
+--halftone-ink:radial-gradient(circle,rgba(242,242,242,.08) 1.2px,transparent 1.6px);
+--speed-lines:repeating-conic-gradient(from 0deg at 50% 50%,rgba(242,242,242,.05) 0deg 3deg,transparent 3deg 9deg);
+}
+.cdx-row,.cdx-col{font:var(--type-body);color:var(--text-primary);padding:20px 24px}
+.cdx-row{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.cdx-col{display:flex;flex-direction:column;gap:18px}
+
+/* ── Material 3 bridge ──────────────────────────────────────────────
+   tokens.json carries the --md-sys-color-*, --md-sys-shape-corner-*,
+   --md-sys-elevation-* and --md-sys-state-* roles. What tokens.json
+   cannot hold (typeface refs, typescale shorthands, motion) is here,
+   named exactly as Material Web (@material/web) reads them. */
+:root{
+--md-ref-typeface-brand:"Bangers","Impact",system-ui,sans-serif;
+--md-ref-typeface-plain:"Archivo",system-ui,-apple-system,sans-serif;
+--md-sys-typescale-display-large-font:var(--md-ref-typeface-brand);--md-sys-typescale-display-large-size:88px;--md-sys-typescale-display-large-line-height:79px;--md-sys-typescale-display-large-weight:400;--md-sys-typescale-display-large-tracking:.03em;
+--md-sys-typescale-display-medium-font:var(--md-ref-typeface-brand);--md-sys-typescale-display-medium-size:64px;--md-sys-typescale-display-medium-line-height:61px;--md-sys-typescale-display-medium-weight:400;--md-sys-typescale-display-medium-tracking:.03em;
+--md-sys-typescale-display-small-font:var(--md-ref-typeface-brand);--md-sys-typescale-display-small-size:48px;--md-sys-typescale-display-small-line-height:48px;--md-sys-typescale-display-small-weight:400;--md-sys-typescale-display-small-tracking:.03em;
+--md-sys-typescale-headline-large-font:var(--md-ref-typeface-brand);--md-sys-typescale-headline-large-size:36px;--md-sys-typescale-headline-large-line-height:36px;--md-sys-typescale-headline-large-weight:400;--md-sys-typescale-headline-large-tracking:.03em;
+--md-sys-typescale-headline-medium-font:var(--md-ref-typeface-brand);--md-sys-typescale-headline-medium-size:28px;--md-sys-typescale-headline-medium-line-height:28px;--md-sys-typescale-headline-medium-weight:400;--md-sys-typescale-headline-medium-tracking:.03em;
+--md-sys-typescale-headline-small-font:var(--md-ref-typeface-brand);--md-sys-typescale-headline-small-size:24px;--md-sys-typescale-headline-small-line-height:24px;--md-sys-typescale-headline-small-weight:400;--md-sys-typescale-headline-small-tracking:.03em;
+--md-sys-typescale-title-large-font:var(--md-ref-typeface-plain);--md-sys-typescale-title-large-size:22px;--md-sys-typescale-title-large-line-height:28px;--md-sys-typescale-title-large-weight:700;--md-sys-typescale-title-large-tracking:0;
+--md-sys-typescale-title-medium-font:var(--md-ref-typeface-plain);--md-sys-typescale-title-medium-size:18px;--md-sys-typescale-title-medium-line-height:23px;--md-sys-typescale-title-medium-weight:700;--md-sys-typescale-title-medium-tracking:0;
+--md-sys-typescale-title-small-font:var(--md-ref-typeface-plain);--md-sys-typescale-title-small-size:14px;--md-sys-typescale-title-small-line-height:18px;--md-sys-typescale-title-small-weight:700;--md-sys-typescale-title-small-tracking:0;
+--md-sys-typescale-body-large-font:var(--md-ref-typeface-plain);--md-sys-typescale-body-large-size:16px;--md-sys-typescale-body-large-line-height:24px;--md-sys-typescale-body-large-weight:400;--md-sys-typescale-body-large-tracking:0;
+--md-sys-typescale-body-medium-font:var(--md-ref-typeface-plain);--md-sys-typescale-body-medium-size:14px;--md-sys-typescale-body-medium-line-height:20px;--md-sys-typescale-body-medium-weight:400;--md-sys-typescale-body-medium-tracking:0;
+--md-sys-typescale-body-small-font:var(--md-ref-typeface-plain);--md-sys-typescale-body-small-size:12px;--md-sys-typescale-body-small-line-height:16px;--md-sys-typescale-body-small-weight:400;--md-sys-typescale-body-small-tracking:0;
+--md-sys-typescale-label-large-font:var(--md-ref-typeface-brand);--md-sys-typescale-label-large-size:18px;--md-sys-typescale-label-large-line-height:18px;--md-sys-typescale-label-large-weight:400;--md-sys-typescale-label-large-tracking:.03em;
+--md-sys-typescale-label-medium-font:var(--md-ref-typeface-plain);--md-sys-typescale-label-medium-size:12px;--md-sys-typescale-label-medium-line-height:12px;--md-sys-typescale-label-medium-weight:700;--md-sys-typescale-label-medium-tracking:.08em;
+--md-sys-typescale-label-small-font:var(--md-ref-typeface-plain);--md-sys-typescale-label-small-size:11px;--md-sys-typescale-label-small-line-height:11px;--md-sys-typescale-label-small-weight:700;--md-sys-typescale-label-small-tracking:.08em;
+/* Motion: M3 names, brand values (quick and springy, 320ms max). */
+--md-sys-motion-easing-standard:var(--ease-out);
+--md-sys-motion-easing-emphasized:var(--ease-pop);
+--md-sys-motion-easing-emphasized-decelerate:var(--ease-pop);
+--md-sys-motion-easing-emphasized-accelerate:cubic-bezier(.3,0,.8,.15);
+--md-sys-motion-duration-short1:50ms;--md-sys-motion-duration-short2:100ms;--md-sys-motion-duration-short3:120ms;--md-sys-motion-duration-short4:150ms;
+--md-sys-motion-duration-medium1:200ms;--md-sys-motion-duration-medium2:240ms;--md-sys-motion-duration-medium3:280ms;--md-sys-motion-duration-medium4:320ms;
+--md-sys-motion-duration-long1:320ms;--md-sys-motion-duration-long2:320ms;--md-sys-motion-duration-long3:320ms;--md-sys-motion-duration-long4:320ms;
+/* Brand overrides for Material Web components: square cards and dialogs, 3px ink outlines. */
+--md-outlined-card-container-shape:0;--md-elevated-card-container-shape:0;--md-filled-card-container-shape:0;
+--md-outlined-card-outline-width:3px;--md-outlined-button-outline-width:3px;
+--md-outlined-text-field-outline-width:3px;--md-outlined-text-field-focus-outline-width:3px;
+--md-dialog-container-shape:0;
+}

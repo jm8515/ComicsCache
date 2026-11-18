@@ -8,6 +8,7 @@ mod auth;
 mod barcode;
 mod ctx;
 mod db;
+mod design;
 mod downloader;
 mod formats;
 mod help;

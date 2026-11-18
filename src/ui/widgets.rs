@@ -8,52 +8,178 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-pub const BG: Color32 = Color32::from_rgb(0x14, 0x16, 0x1c);
-pub const PANEL: Color32 = Color32::from_rgb(0x1a, 0x1d, 0x25);
-pub const CARD: Color32 = Color32::from_rgb(0x23, 0x27, 0x31);
-pub const LINE: Color32 = Color32::from_rgb(0x2e, 0x33, 0x40);
-pub const TEXT: Color32 = Color32::from_rgb(0xe9, 0xe9, 0xef);
-pub const MUTED: Color32 = Color32::from_rgb(0x9a, 0xa0, 0xad);
-pub const ACCENT: Color32 = Color32::from_rgb(0xf0, 0xa3, 0x3a);
-pub const ACCENT_DIM: Color32 = Color32::from_rgb(0x5a, 0x40, 0x1c);
-pub const GOOD: Color32 = Color32::from_rgb(0x5c, 0xc9, 0x8a);
-pub const BAD: Color32 = Color32::from_rgb(0xe5, 0x6b, 0x6b);
+/// The current ComiDex theme, turned into egui colours. Every screen reads colours from here
+/// (`pal()`), never from hard-coded values, so switching theme restyles the whole window.
+#[derive(Clone, Copy)]
+pub struct Palette {
+    pub dark: bool,
+    pub bg: Color32,
+    pub panel: Color32,
+    pub card: Color32,
+    pub sunken: Color32,
+    pub line: Color32,
+    pub soft: Color32,
+    pub text: Color32,
+    pub muted: Color32,
+    pub accent: Color32,
+    pub on_accent: Color32,
+    pub accent_dim: Color32,
+    pub highlight: Color32,
+    pub on_highlight: Color32,
+    pub info: Color32,
+    pub good: Color32,
+    pub bad: Color32,
+    pub warn: Color32,
+    pub ok_container: Color32,
+    pub err_container: Color32,
+    pub on_container: Color32,
+    pub chrome: Color32,
+    pub on_chrome: Color32,
+    pub reader_bg: Color32,
+    pub reader_surface: Color32,
+    pub reader_surface2: Color32,
+    pub reader_text: Color32,
+    pub reader_muted: Color32,
+    pub epub_paper: Color32,
+    pub epub_ink: Color32,
+    pub shadow: Color32,
+    pub shadow_offset: f32,
+    pub border: f32,
+    pub border_thin: f32,
+    pub radius_sm: u8,
+    pub radius_md: u8,
+    pub placeholder: [Color32; 4],
+}
 
-pub fn apply_theme(ctx: &egui::Context) {
-    let mut v = egui::Visuals::dark();
-    v.panel_fill = BG;
-    v.window_fill = PANEL;
-    v.extreme_bg_color = Color32::from_rgb(0x10, 0x12, 0x17);
-    v.faint_bg_color = Color32::from_rgb(0x1c, 0x1f, 0x27);
-    v.hyperlink_color = ACCENT;
-    v.selection.bg_fill = ACCENT_DIM;
-    v.selection.stroke = Stroke::new(1.0_f32, ACCENT);
-    v.window_stroke = Stroke::new(1.0_f32, LINE);
-    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, LINE);
-    v.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, TEXT);
-    v.widgets.inactive.weak_bg_fill = CARD;
-    v.widgets.inactive.bg_fill = CARD;
-    v.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, TEXT);
-    v.widgets.hovered.weak_bg_fill = Color32::from_rgb(0x2d, 0x32, 0x3e);
-    v.widgets.hovered.bg_fill = Color32::from_rgb(0x2d, 0x32, 0x3e);
-    v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, ACCENT_DIM);
-    v.widgets.active.weak_bg_fill = ACCENT_DIM;
-    v.widgets.active.bg_fill = ACCENT_DIM;
-    for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open, &mut v.widgets.noninteractive] {
-        w.corner_radius = CornerRadius::same(6);
+impl Palette {
+    pub fn from_theme(id: &str) -> Palette {
+        let t = crate::design::tokens(id);
+        let c = |k: &str| t.get(k).and_then(|v| crate::design::parse_color(v)).map(|[r, g, b, a]| Color32::from_rgba_unmultiplied(r, g, b, a)).unwrap_or(Color32::MAGENTA);
+        let px = |k: &str, d: f32| t.get(k).and_then(|v| crate::design::parse_px(v)).unwrap_or(d);
+        let (sx, _, sc) = t.get("shadow-pop").and_then(|v| crate::design::parse_shadow(v)).unwrap_or((4.0, 4.0, [0, 0, 0, 255]));
+        Palette {
+            dark: crate::design::is_dark(id),
+            bg: c("md-sys-color-surface"),
+            panel: c("surface-card"),
+            card: c("md-sys-color-surface-container"),
+            sunken: c("surface-sunken"),
+            line: c("border-ink"),
+            soft: c("border-soft"),
+            text: c("md-sys-color-on-surface"),
+            muted: c("text-muted"),
+            accent: c("md-sys-color-primary"),
+            on_accent: c("md-sys-color-on-primary"),
+            accent_dim: c("md-sys-color-primary-container"),
+            highlight: c("accent-secondary"),
+            on_highlight: c("text-on-yellow"),
+            info: c("info"),
+            good: c("success"),
+            bad: c("danger"),
+            warn: c("warning"),
+            ok_container: c("md-sys-color-tertiary-container"),
+            err_container: c("md-sys-color-error-container"),
+            on_container: c("md-sys-color-on-surface"),
+            chrome: c("surface-chrome"),
+            on_chrome: c("text-inverse"),
+            reader_bg: c("reader-bg"),
+            reader_surface: c("reader-surface"),
+            reader_surface2: c("reader-surface-2"),
+            reader_text: c("reader-text"),
+            reader_muted: c("reader-text-muted"),
+            epub_paper: c("surface-card"),
+            epub_ink: c("text-primary"),
+            shadow: Color32::from_rgba_unmultiplied(sc[0], sc[1], sc[2], sc[3]),
+            shadow_offset: sx,
+            border: px("border-base", 3.0),
+            border_thin: px("border-thin", 2.0),
+            radius_sm: px("radius-sm", 3.0) as u8,
+            radius_md: px("radius-md", 6.0) as u8,
+            placeholder: [c("md-sys-color-primary"), c("accent-secondary"), c("accent-tertiary"), c("md-sys-color-tertiary-container")],
+        }
     }
-    v.window_corner_radius = CornerRadius::same(10);
+}
+
+static PALETTE: std::sync::RwLock<Option<Palette>> = std::sync::RwLock::new(None);
+
+/// The colours of the active theme.
+pub fn pal() -> Palette {
+    if let Some(p) = *PALETTE.read().unwrap() {
+        return p;
+    }
+    let p = Palette::from_theme("light");
+    *PALETTE.write().unwrap() = Some(p);
+    p
+}
+
+/// Switches the whole window to a ComiDex theme (`light`, `dark`, `steel`, ...).
+pub fn apply_theme(ctx: &egui::Context, theme: &str) {
+    let p = Palette::from_theme(theme);
+    *PALETTE.write().unwrap() = Some(p);
+    let mut v = if p.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
+    v.panel_fill = p.bg;
+    v.window_fill = p.panel;
+    v.extreme_bg_color = p.panel;
+    v.faint_bg_color = p.sunken;
+    v.code_bg_color = p.sunken;
+    v.hyperlink_color = p.accent;
+    v.override_text_color = Some(p.text);
+    v.warn_fg_color = p.warn;
+    v.error_fg_color = p.bad;
+    v.selection.bg_fill = p.highlight;
+    v.selection.stroke = Stroke::new(1.0_f32, p.on_highlight);
+    v.window_stroke = Stroke::new(p.border, p.line);
+    v.window_shadow = egui::epaint::Shadow { offset: [p.shadow_offset as i8 + 2, p.shadow_offset as i8 + 2], blur: 0, spread: 0, color: p.shadow };
+    v.popup_shadow = egui::epaint::Shadow { offset: [p.shadow_offset as i8, p.shadow_offset as i8], blur: 0, spread: 0, color: p.shadow };
+    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, p.soft);
+    v.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, p.text);
+    v.widgets.inactive.weak_bg_fill = p.panel;
+    v.widgets.inactive.bg_fill = p.panel;
+    v.widgets.inactive.bg_stroke = Stroke::new(p.border_thin, p.line);
+    v.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, p.text);
+    v.widgets.hovered.weak_bg_fill = p.accent_dim;
+    v.widgets.hovered.bg_fill = p.accent_dim;
+    v.widgets.hovered.bg_stroke = Stroke::new(p.border_thin, p.line);
+    v.widgets.hovered.fg_stroke = Stroke::new(1.5_f32, p.text);
+    v.widgets.hovered.expansion = 1.0;
+    v.widgets.active.weak_bg_fill = p.highlight;
+    v.widgets.active.bg_fill = p.highlight;
+    v.widgets.active.bg_stroke = Stroke::new(p.border_thin, p.line);
+    v.widgets.active.fg_stroke = Stroke::new(1.5_f32, p.on_highlight);
+    v.widgets.open.weak_bg_fill = p.highlight;
+    v.widgets.open.bg_fill = p.highlight;
+    v.widgets.open.fg_stroke = Stroke::new(1.5_f32, p.on_highlight);
+    for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open, &mut v.widgets.noninteractive] {
+        w.corner_radius = CornerRadius::same(p.radius_sm);
+    }
+    v.window_corner_radius = CornerRadius::same(p.radius_sm);
+    v.menu_corner_radius = CornerRadius::same(p.radius_sm);
     ctx.set_visuals(v);
     ctx.style_mut(|s| {
-        s.spacing.item_spacing = egui::vec2(8.0, 7.0);
-        s.spacing.button_padding = egui::vec2(10.0, 5.0);
-        s.spacing.interact_size.y = 26.0;
+        s.spacing.item_spacing = egui::vec2(8.0, 8.0);
+        s.spacing.button_padding = egui::vec2(12.0, 5.0);
+        s.spacing.interact_size.y = 28.0;
         use egui::TextStyle::*;
-        s.text_styles.insert(Heading, FontId::proportional(22.0));
+        s.text_styles.insert(Heading, FontId::proportional(28.0));
         s.text_styles.insert(Body, FontId::proportional(14.5));
         s.text_styles.insert(Button, FontId::proportional(14.0));
         s.text_styles.insert(Small, FontId::proportional(12.0));
+        s.text_styles.insert(Monospace, FontId::monospace(13.0));
     });
+}
+
+/// The reader is the one dark surface in every theme: switch a panel's text and buttons to it.
+pub fn reader_chrome(ui: &mut Ui) {
+    let p = pal();
+    let v = ui.visuals_mut();
+    v.override_text_color = Some(p.reader_text);
+    for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+        w.weak_bg_fill = p.reader_surface2;
+        w.bg_fill = p.reader_surface2;
+        w.bg_stroke = Stroke::new(1.0_f32, p.reader_surface2);
+        w.fg_stroke = Stroke::new(1.5_f32, p.reader_text);
+    }
+    v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, p.reader_muted);
+    v.selection.bg_fill = p.highlight;
 }
 
 // ------------------------------------------------------------------ thumbnails
@@ -186,11 +312,24 @@ pub fn truncated(ui: &Ui, text: &str, size: f32, color: Color32, width: f32) -> 
 }
 
 fn placeholder(ui: &Ui, rect: Rect, title: &str) {
+    // ComiDex placeholder: a flat process-ink block with a halftone dot pattern and the initials.
+    let p = pal();
     let h = title.bytes().fold(7u32, |a, b| a.wrapping_mul(31).wrapping_add(b as u32));
-    let (r, g, b) = crate::imaging::hsv((h % 360) as f32 / 360.0, 0.35, 0.35);
-    ui.painter().rect_filled(rect, CornerRadius::same(6), Color32::from_rgb(r, g, b));
+    let fill = p.placeholder[(h % 4) as usize];
+    let painter = ui.painter().with_clip_rect(rect);
+    painter.rect_filled(rect, CornerRadius::ZERO, fill);
+    let dot = p.line.gamma_multiply(0.16);
+    let mut y = rect.top() + 4.0;
+    while y < rect.bottom() {
+        let mut x = rect.left() + 4.0;
+        while x < rect.right() {
+            painter.circle_filled(Pos2::new(x, y), 1.3, dot);
+            x += 8.0;
+        }
+        y += 8.0;
+    }
     let initials: String = title.split_whitespace().filter_map(|w| w.chars().next()).take(2).collect();
-    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, initials.to_uppercase(), FontId::proportional(rect.width() / 4.0), Color32::from_white_alpha(140));
+    painter.text(rect.center(), egui::Align2::CENTER_CENTER, initials.to_uppercase(), FontId::proportional(rect.width() / 3.5), p.line);
 }
 
 /// Draws an image so it covers `rect` (cropping the overflow) with rounded corners.
@@ -206,7 +345,7 @@ pub fn paint_cover(ui: &Ui, tex: &TextureHandle, rect: Rect) {
         let f = have / want;
         Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(1.0, f.min(1.0)))
     };
-    egui::Image::new(egui::load::SizedTexture::new(tex.id(), rect.size())).uv(uv).corner_radius(6).paint_at(ui, rect);
+    egui::Image::new(egui::load::SizedTexture::new(tex.id(), rect.size())).uv(uv).paint_at(ui, rect);
 }
 
 pub const CARD_W: f32 = 148.0;
@@ -218,34 +357,42 @@ pub fn card(ui: &mut Ui, thumbs: &mut Thumbs, info: &CardInfo) -> Response {
     if !ui.is_rect_visible(rect) {
         return resp;
     }
-    let cover = Rect::from_min_size(rect.min, Vec2::new(CARD_W, CARD_COVER_H));
+    let p = pal();
+    // Hover lifts the cover up-left and the hard ink shadow grows (ComiDex "pop").
+    let lift = if resp.hovered() { 2.0 } else { 0.0 };
+    let base = Rect::from_min_size(rect.min + Vec2::new(p.border, p.border), Vec2::new(CARD_W - p.border * 2.0 - 6.0, CARD_COVER_H - p.border * 2.0 - 6.0));
+    let cover = base.translate(Vec2::splat(-lift));
+    let sh = p.shadow_offset + lift;
+    ui.painter().rect_filled(cover.expand(p.border).translate(Vec2::splat(sh)), CornerRadius::ZERO, p.shadow);
     match thumbs.get(info.key) {
         Some(t) => paint_cover(ui, &t, cover),
         None => placeholder(ui, cover, info.title),
     }
-    if resp.hovered() {
-        ui.painter().rect_stroke(cover.expand(1.0), CornerRadius::same(7), Stroke::new(2.0_f32, ACCENT), StrokeKind::Outside);
-    }
-    if let Some(p) = info.progress {
-        let bar = Rect::from_min_size(Pos2::new(cover.left() + 6.0, cover.bottom() - 9.0), Vec2::new(cover.width() - 12.0, 4.0));
-        ui.painter().rect_filled(bar, CornerRadius::same(2), Color32::from_black_alpha(160));
-        ui.painter().rect_filled(Rect::from_min_size(bar.min, Vec2::new(bar.width() * p.clamp(0.0, 1.0), 4.0)), CornerRadius::same(2), ACCENT);
+    ui.painter().rect_stroke(cover, CornerRadius::ZERO, Stroke::new(p.border, p.line), StrokeKind::Outside);
+    if let Some(prog) = info.progress {
+        let bar = Rect::from_min_size(Pos2::new(cover.left() + 6.0, cover.bottom() - 12.0), Vec2::new(cover.width() - 12.0, 7.0));
+        ui.painter().rect_filled(bar, CornerRadius::same(4), p.panel);
+        ui.painter().rect_filled(Rect::from_min_size(bar.min, Vec2::new(bar.width() * prog.clamp(0.0, 1.0), bar.height())), CornerRadius::same(4), p.highlight);
+        ui.painter().rect_stroke(bar, CornerRadius::same(4), Stroke::new(1.5_f32, p.line), StrokeKind::Outside);
     }
     if info.done {
         let c = Pos2::new(cover.right() - 14.0, cover.top() + 14.0);
-        ui.painter().circle_filled(c, 10.0, GOOD);
-        ui.painter().text(c, egui::Align2::CENTER_CENTER, "✔", FontId::proportional(12.0), Color32::BLACK);
+        ui.painter().circle_filled(c, 10.0, p.good);
+        ui.painter().circle_stroke(c, 10.0, Stroke::new(p.border_thin, p.line));
+        ui.painter().text(c, egui::Align2::CENTER_CENTER, "✔", FontId::proportional(12.0), p.on_accent);
     }
     if let Some(b) = &info.badge {
-        let g = truncated(ui, b, 11.5, Color32::BLACK, CARD_W - 20.0);
+        let g = truncated(ui, &b.to_uppercase(), 11.0, p.on_accent, CARD_W - 20.0);
         let r = Rect::from_min_size(Pos2::new(cover.left() + 6.0, cover.top() + 6.0), g.size() + Vec2::new(10.0, 4.0));
-        ui.painter().rect_filled(r, CornerRadius::same(4), ACCENT);
-        ui.painter().galley(r.min + Vec2::new(5.0, 2.0), g, Color32::BLACK);
+        ui.painter().rect_filled(r, CornerRadius::same(p.radius_sm), p.accent);
+        ui.painter().rect_stroke(r, CornerRadius::same(p.radius_sm), Stroke::new(p.border_thin, p.line), StrokeKind::Outside);
+        ui.painter().galley(r.min + Vec2::new(5.0, 2.0), g, p.on_accent);
     }
-    let t = truncated(ui, info.title, 13.5, TEXT, CARD_W);
-    ui.painter().galley(Pos2::new(rect.left(), cover.bottom() + 5.0), t, TEXT);
-    let s = truncated(ui, info.subtitle, 12.0, MUTED, CARD_W);
-    ui.painter().galley(Pos2::new(rect.left(), cover.bottom() + 24.0), s, MUTED);
+    let cover = base.expand(p.border);
+    let t = truncated(ui, info.title, 13.5, pal().text, CARD_W);
+    ui.painter().galley(Pos2::new(rect.left(), cover.bottom() + 5.0), t, pal().text);
+    let s = truncated(ui, info.subtitle, 12.0, pal().muted, CARD_W);
+    ui.painter().galley(Pos2::new(rect.left(), cover.bottom() + 24.0), s, pal().muted);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
@@ -277,7 +424,7 @@ pub fn shelf<T>(ui: &mut Ui, id: &str, title: &str, items: &[T], thumbs: &mut Th
         return;
     }
     ui.add_space(6.0);
-    ui.label(egui::RichText::new(title).size(17.0).strong().color(TEXT));
+    ui.label(egui::RichText::new(title).size(17.0).strong().color(pal().text));
     ui.add_space(2.0);
     egui::ScrollArea::horizontal().id_salt(id).auto_shrink([false, true]).show(ui, |ui| {
         ui.horizontal(|ui| {
@@ -292,37 +439,39 @@ pub fn shelf<T>(ui: &mut Ui, id: &str, title: &str, items: &[T], thumbs: &mut Th
 }
 
 pub fn chip(ui: &mut Ui, text: &str, selected: bool) -> Response {
-    let fill = if selected { ACCENT_DIM } else { CARD };
-    let stroke = if selected { Stroke::new(1.0_f32, ACCENT) } else { Stroke::new(1.0_f32, LINE) };
+    let fill = if selected { pal().accent_dim } else { pal().card };
+    let stroke = if selected { Stroke::new(1.0_f32, pal().accent) } else { Stroke::new(1.0_f32, pal().line) };
     ui.add(egui::Button::new(egui::RichText::new(text).size(13.0)).fill(fill).stroke(stroke).corner_radius(CornerRadius::same(12)))
 }
 
 pub fn section_title(ui: &mut Ui, text: &str) {
     ui.add_space(4.0);
-    ui.label(egui::RichText::new(text).size(20.0).strong().color(TEXT));
+    ui.label(egui::RichText::new(text.to_uppercase()).size(22.0).strong().color(pal().text));
     ui.add_space(4.0);
 }
 
 pub fn muted(ui: &mut Ui, text: impl Into<String>) {
-    ui.label(egui::RichText::new(text.into()).color(MUTED));
+    ui.label(egui::RichText::new(text.into()).color(pal().muted));
 }
 
 pub fn primary_button(ui: &mut Ui, text: &str) -> Response {
-    ui.add(egui::Button::new(egui::RichText::new(text).color(Color32::from_rgb(0x1a, 0x12, 0x05)).strong()).fill(ACCENT))
+    let p = pal();
+    ui.add(egui::Button::new(egui::RichText::new(text.to_uppercase()).color(p.on_accent).strong()).fill(p.accent).stroke(Stroke::new(p.border_thin, p.line)))
 }
 
 pub fn status_color(status: &str) -> Color32 {
     match status {
-        "Wanted" => ACCENT,
-        "Downloaded" | "PostProcessed" | "Done" | "Completed" => GOOD,
-        "Snatched" | "Downloading" | "Running" => Color32::from_rgb(0x6b, 0xa7, 0xe5),
-        "Failed" | "Cancelled" => BAD,
-        _ => MUTED,
+        "Wanted" => pal().accent,
+        "Downloaded" | "PostProcessed" | "Done" | "Completed" => pal().good,
+        "Snatched" | "Downloading" | "Running" => pal().info,
+        "Failed" | "Cancelled" => pal().bad,
+        _ => pal().muted,
     }
 }
 
 pub fn frame_panel() -> egui::Frame {
-    egui::Frame::NONE.fill(PANEL).corner_radius(CornerRadius::same(10)).inner_margin(egui::Margin::same(14)).stroke(Stroke::new(1.0_f32, LINE))
+    let p = pal();
+    egui::Frame::NONE.fill(p.panel).corner_radius(CornerRadius::same(p.radius_sm)).inner_margin(egui::Margin::same(14)).stroke(Stroke::new(p.border, p.line)).shadow(egui::epaint::Shadow { offset: [p.shadow_offset as i8, p.shadow_offset as i8], blur: 0, spread: 0, color: p.shadow }).outer_margin(egui::Margin { left: 0, top: 0, right: p.shadow_offset as i8, bottom: p.shadow_offset as i8 })
 }
 
 /// Opens an address in the default web browser.

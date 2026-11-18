@@ -40,8 +40,8 @@ pub fn show_jobs(app: &mut App, ui: &mut egui::Ui) {
                 ui.horizontal(|ui| {
                     ui.spinner();
                     ui.label(RichText::new(&j.title).strong());
-                    ui.label(RichText::new(&j.kind).color(MUTED));
-                    ui.label(RichText::new(format!("{}s", j.elapsed.as_secs())).color(MUTED));
+                    ui.label(RichText::new(&j.kind).color(pal().muted));
+                    ui.label(RichText::new(format!("{}s", j.elapsed.as_secs())).color(pal().muted));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if app.user.is_admin && ui.button(t("action.cancel")).clicked() {
                             app.core.jobs.cancel(j.id);
@@ -60,7 +60,7 @@ pub fn show_jobs(app: &mut App, ui: &mut egui::Ui) {
         for j in &snap.queued {
             ui.horizontal(|ui| {
                 ui.label(&j.title);
-                ui.label(RichText::new(&j.kind).color(MUTED));
+                ui.label(RichText::new(&j.kind).color(pal().muted));
                 if app.user.is_admin && ui.small_button(t("action.cancel")).clicked() {
                     app.core.jobs.cancel(j.id);
                 }
@@ -70,15 +70,15 @@ pub fn show_jobs(app: &mut App, ui: &mut egui::Ui) {
         ui.label(RichText::new(t("jobs.finished")).strong());
         egui::Grid::new("finished").striped(true).num_columns(5).spacing([14.0, 5.0]).show(ui, |ui| {
             for j in snap.finished.iter().take(150) {
-                ui.label(RichText::new(j.queued_at.format("%H:%M:%S").to_string()).monospace().color(MUTED));
+                ui.label(RichText::new(j.queued_at.format("%H:%M:%S").to_string()).monospace().color(pal().muted));
                 let c = match j.status {
-                    JobStatus::Done => GOOD,
-                    JobStatus::Failed => BAD,
-                    _ => MUTED,
+                    JobStatus::Done => pal().good,
+                    JobStatus::Failed => pal().bad,
+                    _ => pal().muted,
                 };
                 ui.label(RichText::new(j.status.label()).color(c));
                 ui.label(&j.title);
-                ui.label(RichText::new(format!("{:.1}s", j.elapsed.as_secs_f32())).color(MUTED));
+                ui.label(RichText::new(format!("{:.1}s", j.elapsed.as_secs_f32())).color(pal().muted));
                 ui.add(egui::Label::new(&j.message).truncate());
                 ui.end_row();
             }
@@ -211,9 +211,9 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
                     });
                 }
                 for (_, p) in missing.iter().take(10) {
-                    ui.label(RichText::new(format!("⚠ {p}")).size(12.0).color(MUTED));
+                    ui.label(RichText::new(format!("⚠ {p}")).size(12.0).color(pal().muted));
                 }
-                if (!items.is_empty() || !missing.is_empty()) && ui.add(egui::Button::new(RichText::new(t("maint.empty_trash")).color(BAD))).clicked() {
+                if (!items.is_empty() || !missing.is_empty()) && ui.add(egui::Button::new(RichText::new(t("maint.empty_trash")).color(pal().bad))).clicked() {
                     app.confirm = Some(Confirm { title: t("maint.empty_trash").into(), body: t("confirm.empty_trash").into(), button: t("maint.empty_trash").into(), action: ConfirmAction::EmptyTrash });
                 }
             });
@@ -235,7 +235,7 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
                     }
                     let mut open = None;
                     for g in groups.iter().take(40) {
-                        ui.label(RichText::new(format!("{} × {}", g.paths.len(), crate::repo::human_size(g.size))).color(ACCENT));
+                        ui.label(RichText::new(format!("{} × {}", g.paths.len(), crate::repo::human_size(g.size))).color(pal().accent));
                         for (p, id) in g.paths.iter().zip(&g.book_ids) {
                             if ui.link(RichText::new(p).size(12.0)).clicked() {
                                 open = Some(*id);
@@ -265,7 +265,7 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
                                 r.jump(d.example_index as usize);
                             }
                         }
-                        if ui.small_button(RichText::new(t("maint.remove_page")).color(BAD)).clicked() {
+                        if ui.small_button(RichText::new(t("maint.remove_page")).color(pal().bad)).clicked() {
                             app.confirm = Some(Confirm { title: t("maint.remove_page").into(), body: format!("{} {}", t("confirm.remove_page"), d.count), button: t("action.remove").into(), action: ConfirmAction::RemoveDuplicatePage(d.hash.clone()) });
                         }
                     });
@@ -277,9 +277,9 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
             frame_panel().show(ui, |ui| {
                 for l in crate::logging::tail().iter().rev().take(200) {
                     let c = match l.level.as_str() {
-                        "ERROR" => BAD,
-                        "WARN" => ACCENT,
-                        _ => MUTED,
+                        "ERROR" => pal().bad,
+                        "WARN" => pal().accent,
+                        _ => pal().muted,
                     };
                     ui.label(RichText::new(format!("{} {:5} {}", l.time.get(11..19).unwrap_or(""), l.level, l.message)).monospace().size(12.0).color(c));
                 }

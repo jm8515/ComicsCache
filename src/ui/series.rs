@@ -43,8 +43,8 @@ fn cover(ui: &mut egui::Ui, app: &mut App, key: ThumbKey, title: &str) {
     match app.thumbs.get(key) {
         Some(tex) => paint_cover(ui, &tex, rect),
         None => {
-            ui.painter().rect_filled(rect, 6, CARD);
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, title.chars().take(1).collect::<String>(), egui::FontId::proportional(60.0), MUTED);
+            ui.painter().rect_filled(rect, 6, pal().card);
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, title.chars().take(1).collect::<String>(), egui::FontId::proportional(60.0), pal().muted);
         }
     }
 }
@@ -53,7 +53,7 @@ fn text_row(ui: &mut egui::Ui, label: &str, value: &str) {
     if value.trim().is_empty() {
         return;
     }
-    ui.label(RichText::new(label).color(MUTED));
+    ui.label(RichText::new(label).color(pal().muted));
     ui.label(value);
     ui.end_row();
 }
@@ -120,14 +120,14 @@ pub fn show_series(app: &mut App, ui: &mut egui::Ui, id: i64) {
             ui.add_space(14.0);
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(&s.name).size(26.0).strong().color(TEXT));
+                    ui.label(RichText::new(&s.name).size(26.0).strong().color(pal().text));
                     if let Some(y) = s.year {
-                        ui.label(RichText::new(format!("({y})")).size(20.0).color(MUTED));
+                        ui.label(RichText::new(format!("({y})")).size(20.0).color(pal().muted));
                     }
                 });
                 ui.horizontal_wrapped(|ui| {
                     if !s.publisher.is_empty() {
-                        ui.label(RichText::new(&s.publisher).color(ACCENT));
+                        ui.label(RichText::new(&s.publisher).color(pal().accent));
                     }
                     let kind = match s.series_type.as_str() {
                         "tpb" => "TPB",
@@ -135,16 +135,16 @@ pub fn show_series(app: &mut App, ui: &mut egui::Ui, id: i64) {
                         "oneshot" => "One-shot",
                         _ => "Issues",
                     };
-                    ui.label(RichText::new(kind).color(MUTED));
-                    ui.label(RichText::new(format!("· {} {} · {} {}", s.book_count, t("stats.books"), app.series.read_count, t("series.read"))).color(MUTED));
+                    ui.label(RichText::new(kind).color(pal().muted));
+                    ui.label(RichText::new(format!("· {} {} · {} {}", s.book_count, t("stats.books"), app.series.read_count, t("series.read"))).color(pal().muted));
                     if s.monitored {
-                        ui.label(RichText::new(if s.paused { t("series.paused") } else { t("series.watched") }).color(if s.paused { MUTED } else { GOOD }));
+                        ui.label(RichText::new(if s.paused { t("series.paused") } else { t("series.watched") }).color(if s.paused { pal().muted } else { pal().good }));
                     }
                     if let Some(a) = s.age_rating {
-                        ui.label(RichText::new(format!("{a}+")).color(MUTED));
+                        ui.label(RichText::new(format!("{a}+")).color(pal().muted));
                     }
                     if s.reading_direction == "rtl" {
-                        ui.label(RichText::new(t("series.rtl")).color(MUTED));
+                        ui.label(RichText::new(t("series.rtl")).color(pal().muted));
                     }
                 });
                 if !s.summary.is_empty() {
@@ -408,11 +408,11 @@ fn issues_table(app: &mut App, ui: &mut egui::Ui) {
         return;
     }
     let have = app.series.issues.iter().filter(|i| i.book_id.is_some()).count();
-    ui.label(RichText::new(format!("{have} / {} {}", app.series.issues.len(), t("series.issues_owned"))).color(MUTED));
+    ui.label(RichText::new(format!("{have} / {} {}", app.series.issues.len(), t("series.issues_owned"))).color(pal().muted));
     let issues = app.series.issues.clone();
     egui::Grid::new("issues").striped(true).num_columns(6).min_col_width(60.0).show(ui, |ui| {
         for h in ["#", t("col.title"), t("col.date"), t("col.status"), "", ""] {
-            ui.label(RichText::new(h).color(MUTED));
+            ui.label(RichText::new(h).color(pal().muted));
         }
         ui.end_row();
         for i in &issues {
@@ -539,13 +539,13 @@ pub fn show_book(app: &mut App, ui: &mut egui::Ui, id: i64) {
             cover(ui, app, ThumbKey::Book(b.id), &c.series_name);
             ui.add_space(14.0);
             ui.vertical(|ui| {
-                if ui.link(RichText::new(&c.series_name).size(16.0).color(ACCENT)).clicked() {
+                if ui.link(RichText::new(&c.series_name).size(16.0).color(pal().accent)).clicked() {
                     app.go(Page::Series(b.series_id));
                 }
-                ui.label(RichText::new(b.display_title()).size(24.0).strong().color(TEXT));
+                ui.label(RichText::new(b.display_title()).size(24.0).strong().color(pal().text));
                 if let Some(p) = &c.progress {
                     let txt = if p.completed { t("book.finished").to_string() } else { format!("{} {} / {}", t("book.on_page"), p.page + 1, b.page_count) };
-                    ui.label(RichText::new(txt).color(if p.completed { GOOD } else { ACCENT }));
+                    ui.label(RichText::new(txt).color(if p.completed { pal().good } else { pal().accent }));
                 }
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
@@ -618,7 +618,7 @@ pub fn show_book(app: &mut App, ui: &mut egui::Ui, id: i64) {
                                 Err(e) => app.toast_err(e),
                             }
                         }
-                        if ui.add(egui::Button::new(RichText::new(t("book.delete")).color(BAD))).clicked() {
+                        if ui.add(egui::Button::new(RichText::new(t("book.delete")).color(pal().bad))).clicked() {
                             app.confirm = Some(Confirm { title: t("book.delete").into(), body: format!("{}\n\n{}", b.file_name, t("confirm.delete_book")), button: t("action.delete").into(), action: ConfirmAction::DeleteBook(b.id) });
                         }
                     });

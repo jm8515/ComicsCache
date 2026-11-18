@@ -142,7 +142,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     if app.core.settings().comicvine_api_key.is_empty() {
         frame_panel().show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(t("dl.need_key")).color(ACCENT));
+                ui.label(RichText::new(t("dl.need_key")).color(pal().accent));
                 if ui.button(t("dl.open_settings")).clicked() {
                     app.settings_ui.tab = super::settings::Tab::Metadata;
                     app.go(Page::Settings);
@@ -187,7 +187,7 @@ fn watchlist(app: &mut App, ui: &mut egui::Ui) {
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         egui::Grid::new("watch").striped(true).num_columns(7).spacing([16.0, 8.0]).show(ui, |ui| {
             for h in [t("col.series"), t("col.year"), t("col.publisher"), t("col.have"), t("col.wanted"), t("col.status"), ""] {
-                ui.label(RichText::new(h).color(MUTED));
+                ui.label(RichText::new(h).color(pal().muted));
             }
             ui.end_row();
             for (s, wanted, have) in rows {
@@ -197,8 +197,8 @@ fn watchlist(app: &mut App, ui: &mut egui::Ui) {
                 ui.label(s.year.map(|y| y.to_string()).unwrap_or_default());
                 ui.label(&s.publisher);
                 ui.label(format!("{have} / {}", s.total_issues.unwrap_or(0)));
-                ui.label(RichText::new(wanted.to_string()).color(if wanted > 0 { ACCENT } else { MUTED }));
-                ui.label(RichText::new(if s.paused { t("series.paused") } else { t("series.active") }).color(if s.paused { MUTED } else { GOOD }));
+                ui.label(RichText::new(wanted.to_string()).color(if wanted > 0 { pal().accent } else { pal().muted }));
+                ui.label(RichText::new(if s.paused { t("series.paused") } else { t("series.active") }).color(if s.paused { pal().muted } else { pal().good }));
                 ui.horizontal(|ui| {
                     if ui.small_button(if s.paused { t("series.resume") } else { t("series.pause") }).clicked() {
                         let _ = core.db.with(|c| c.execute("UPDATE series SET paused=?2 WHERE id=?1", rusqlite::params![s.id, !s.paused]));
@@ -231,7 +231,7 @@ fn wanted(app: &mut App, ui: &mut egui::Ui) {
             ui.horizontal(|ui| {
                 ui.add_sized([280.0, 22.0], egui::Label::new(RichText::new(name).strong()).truncate());
                 ui.add_sized([90.0, 22.0], egui::Label::new(if i.is_annual { format!("Annual {}", i.number) } else { format!("#{}", i.number) }));
-                ui.add_sized([110.0, 22.0], egui::Label::new(RichText::new(if i.store_date.is_empty() { &i.cover_date } else { &i.store_date }).color(MUTED)));
+                ui.add_sized([110.0, 22.0], egui::Label::new(RichText::new(if i.store_date.is_empty() { &i.cover_date } else { &i.store_date }).color(pal().muted)));
                 ui.add_sized([220.0, 22.0], egui::Label::new(&i.title).truncate());
                 if ui.small_button(t("issue.search")).clicked() {
                     let id = crate::tasks::search_issue(&core, i.id);
@@ -285,9 +285,9 @@ fn pull(app: &mut App, ui: &mut egui::Ui) {
         for r in &rows[range] {
             ui.horizontal(|ui| {
                 let watched = r.series_id.is_some();
-                ui.add_sized([320.0, 22.0], egui::Label::new(RichText::new(&r.series_name).color(if watched { ACCENT } else { TEXT })).truncate());
+                ui.add_sized([320.0, 22.0], egui::Label::new(RichText::new(&r.series_name).color(if watched { pal().accent } else { pal().text })).truncate());
                 ui.add_sized([60.0, 22.0], egui::Label::new(format!("#{}", r.number)));
-                ui.add_sized([100.0, 22.0], egui::Label::new(RichText::new(&r.store_date).color(MUTED)));
+                ui.add_sized([100.0, 22.0], egui::Label::new(RichText::new(&r.store_date).color(pal().muted)));
                 let status = r.issue_status.clone().unwrap_or_else(|| if watched { "—".into() } else { t("dl.not_watched").into() });
                 ui.add_sized([110.0, 22.0], egui::Label::new(RichText::new(&status).color(status_color(&status))));
                 if !watched && r.cv_volume.is_some() && ui.small_button(t("dl.watch_series")).clicked() {
@@ -325,7 +325,7 @@ fn arcs(app: &mut App, ui: &mut egui::Ui) {
             ui.set_width(300.0);
             for a in app.dl.arcs.clone() {
                 let sel = app.dl.arc_sel == Some(a.id);
-                if ui.add(egui::Button::new(format!("{}  {}/{}", a.name, a.owned, a.total)).fill(if sel { ACCENT_DIM } else { CARD }).min_size(egui::vec2(290.0, 30.0))).clicked() {
+                if ui.add(egui::Button::new(format!("{}  {}/{}", a.name, a.owned, a.total)).fill(if sel { pal().accent_dim } else { pal().card }).min_size(egui::vec2(290.0, 30.0))).clicked() {
                     app.dl.arc_sel = Some(a.id);
                     app.dl.dirty = true;
                 }
@@ -378,7 +378,7 @@ fn arcs(app: &mut App, ui: &mut egui::Ui) {
             let Some(a) = app.dl.arcs.iter().find(|x| x.id == aid).cloned() else { return };
             ui.horizontal(|ui| {
                 ui.label(RichText::new(&a.name).size(18.0).strong());
-                ui.label(RichText::new(format!("{} · {}/{} {}", a.publisher, a.owned, a.total, t("series.issues_owned"))).color(MUTED));
+                ui.label(RichText::new(format!("{} · {}/{} {}", a.publisher, a.owned, a.total, t("series.issues_owned"))).color(pal().muted));
             });
             ui.horizontal_wrapped(|ui| {
                 let mut want = a.want_missing;
@@ -412,7 +412,7 @@ fn arcs(app: &mut App, ui: &mut egui::Ui) {
             egui::ScrollArea::vertical().id_salt("arc-items").auto_shrink([false, false]).show(ui, |ui| {
                 egui::Grid::new("arcitems").striped(true).num_columns(5).spacing([14.0, 6.0]).show(ui, |ui| {
                     for i in &items {
-                        ui.label(RichText::new(format!("{:>3}", i.position)).monospace().color(MUTED));
+                        ui.label(RichText::new(format!("{:>3}", i.position)).monospace().color(pal().muted));
                         ui.label(&i.series_name);
                         ui.label(format!("#{}", i.number));
                         ui.label(RichText::new(&i.status).color(status_color(&i.status)));
@@ -457,15 +457,15 @@ fn activity(app: &mut App, ui: &mut egui::Ui) {
         egui::ScrollArea::vertical().id_salt("dlq").auto_shrink([false, false]).show(&mut cols[0], |ui| {
             for d in app.dl.downloads.as_array().cloned().unwrap_or_default() {
                 let status = d["status"].as_str().unwrap_or("").to_string();
-                egui::Frame::NONE.fill(CARD).corner_radius(6).inner_margin(8).show(ui, |ui| {
+                egui::Frame::NONE.fill(pal().card).corner_radius(6).inner_margin(8).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(&status).color(status_color(&status)).strong());
                         ui.label(RichText::new(d["title"].as_str().unwrap_or("")).strong());
                     });
-                    ui.label(RichText::new(format!("{} · {} · {} · {}", d["indexer"].as_str().unwrap_or(""), d["kind"].as_str().unwrap_or(""), crate::repo::human_size(d["size"].as_i64().unwrap_or(0)), d["updated_at"].as_str().unwrap_or(""))).color(MUTED).size(12.0));
+                    ui.label(RichText::new(format!("{} · {} · {} · {}", d["indexer"].as_str().unwrap_or(""), d["kind"].as_str().unwrap_or(""), crate::repo::human_size(d["size"].as_i64().unwrap_or(0)), d["updated_at"].as_str().unwrap_or(""))).color(pal().muted).size(12.0));
                     let msg = d["message"].as_str().unwrap_or("");
                     if !msg.is_empty() {
-                        ui.label(RichText::new(msg).size(12.0).color(MUTED));
+                        ui.label(RichText::new(msg).size(12.0).color(pal().muted));
                     }
                     if status == "Snatched" || status == "Downloading" {
                         if ui.small_button(t("dl.mark_failed")).clicked() {
@@ -483,7 +483,7 @@ fn activity(app: &mut App, ui: &mut egui::Ui) {
         egui::ScrollArea::vertical().id_salt("dlh").auto_shrink([false, false]).show(&mut cols[1], |ui| {
             for h in &app.dl.history {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(h.at.get(..16).unwrap_or(&h.at).replace('T', " ")).monospace().size(12.0).color(MUTED));
+                    ui.label(RichText::new(h.at.get(..16).unwrap_or(&h.at).replace('T', " ")).monospace().size(12.0).color(pal().muted));
                     ui.label(RichText::new(&h.event).color(status_color(&h.event)));
                     ui.label(&h.message);
                 });
@@ -526,11 +526,11 @@ fn add(app: &mut App, ui: &mut egui::Ui) {
     let results = app.dl.results.clone();
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         for v in results {
-            egui::Frame::NONE.fill(CARD).corner_radius(8).inner_margin(10).show(ui, |ui| {
+            egui::Frame::NONE.fill(pal().card).corner_radius(8).inner_margin(10).show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         ui.label(RichText::new(format!("{} ({})", v.name, v.start_year.map(|y| y.to_string()).unwrap_or_else(|| "?".into()))).strong().size(16.0));
-                        ui.label(RichText::new(format!("{} · {} issues · ComicVine {}", v.publisher, v.count_of_issues.unwrap_or(0), v.id)).color(MUTED));
+                        ui.label(RichText::new(format!("{} · {} issues · ComicVine {}", v.publisher, v.count_of_issues.unwrap_or(0), v.id)).color(pal().muted));
                         if !v.description.is_empty() {
                             ui.label(RichText::new(v.description.chars().take(260).collect::<String>()).size(12.5));
                         }

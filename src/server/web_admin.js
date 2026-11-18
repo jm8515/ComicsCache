@@ -116,7 +116,7 @@ async function userForm(id) {
     if ($('#u_password').value) body.password = $('#u_password').value;
     act(() => send('PATCH', '/api/v2/users/' + id, body), 'Saved');
   };
-  $('#newkey').onclick = async () => { const r = await act(() => send('POST', `/api/v2/users/${id}/api-keys`, { name: $('#keyname').value || 'API key' })); if (r) $('#shownkey').innerHTML = `<p><code style="color:var(--accent)">${esc(r.key)}</code><br><span class=muted>Copy this key now: it won't be shown again.</span></p>`; };
+  $('#newkey').onclick = async () => { const r = await act(() => send('POST', `/api/v2/users/${id}/api-keys`, { name: $('#keyname').value || 'API key' })); if (r) $('#shownkey').innerHTML = `<p><code class=ok>${esc(r.key)}</code><br><span class=muted>Copy this key now: it won't be shown again.</span></p>`; };
   f.scrollIntoView();
 }
 
@@ -216,7 +216,7 @@ async function helpPage(id) {
   let toc = '', group = '';
   for (const s of HELP) { if (s.group != group) { group = s.group; toc += `<h4>${esc(group)}</h4>`; } toc += `<a class="${s.id == cur.id ? 'on' : ''}" href="#/help/${s.id}">${esc(s.title)}</a>`; }
   const steps = cur.steps.map(st => `<li>${esc(st.text)}${st.image ? `<img src="${st.image}" alt="Screenshot"><span class=muted>Screenshot of ComicCollect with example values; your addresses and keys will differ.</span>` : ''}</li>`).join('');
-  const trouble = cur.trouble.map(t => `<div class=panel><b style="color:var(--accent)">⚠ ${esc(t.problem)}</b><p>${esc(t.fix)}</p></div>`).join('');
+  const trouble = cur.trouble.map(t => `<div class=panel><b class=danger>⚠ ${esc(t.problem)}</b><p>${esc(t.fix)}</p></div>`).join('');
   const goto = me && me.is_admin && ['sabnzbd', 'nzbget', 'qbittorrent', 'transmission', 'deluge', 'rtorrent', 'blackhole'].includes(cur.id) ? `<p><a class=helpbtn href="#/settings/clients">Go to Settings › Download clients ›</a></p>` : '';
   app.innerHTML = header() + `<main><h2>Help &amp; troubleshooting</h2><div class=help><nav class=toc>${toc}</nav><article><h2 style="margin-top:0">${esc(cur.title)}</h2><p class=muted>${esc(cur.summary)}</p><ol class=steps>${steps}</ol>${goto}${trouble ? '<h3>Troubleshooting</h3>' + trouble : ''}</article></div></main>`;
   scrollTo(0, 0);

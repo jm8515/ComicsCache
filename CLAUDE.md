@@ -45,6 +45,15 @@ built-in HTTP server (REST API, OPDS v1/v2 + PSE, KOReader sync, and a small web
 - Kobo Sync and the Mihon (Komga-style) API were removed at the owner's request. Don't add them back
   unless asked.
 - With every change, update `README.md` and `FEATURES.md`, and add tests.
-- Visual design reference (optional, not yet applied): `../reference/comidex-design-system/`
-  (newsprint/comic-ink look). Read it before restyling the UI.
-- The owner doesn't code. Explain results in plain words.
+
+## Design system
+All styling uses ComiDex (src/design-system/README.md; start with USING.md there).
+Use --md-sys-* or semantic tokens only; no hard-coded colors, fonts, radii or shadows.
+Themes switch via data-theme on <html>.
+- Web pages (`src/server/web.rs`, `web_admin.js`): load `/design-system/css/index.css`; `theme.js`
+  gives the header's theme picker. The server serves those files from `src/design-system/`.
+- Desktop window: `src/design.rs` reads `design-system/css/tokens.css` for all 8 themes;
+  `ui/widgets.rs` turns the active theme into `pal()` colours. Use `pal().<role>` everywhere in
+  `src/ui/`, never `Color32::from_rgb`. The theme is the `ui_theme` setting (Settings → Interface).
+- The reader stays dark in every theme (`reader-*` tokens, `reader_chrome()`).
+- Don't edit files inside `src/design-system/`; changes go to the design system itself.

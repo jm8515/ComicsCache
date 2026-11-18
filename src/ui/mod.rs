@@ -86,7 +86,7 @@ pub struct App {
 
 impl App {
     pub fn new(cc: &eframe::CreationContext, core: CoreRef, screenshot: Option<PathBuf>, server_status: String) -> App {
-        apply_theme(&cc.egui_ctx);
+        apply_theme(&cc.egui_ctx, &core.settings().ui_theme);
         let users = crate::auth::list_users(&core.db);
         let wanted: Option<i64> = core.db.setting("desktop_user_id").and_then(|v| v.parse().ok());
         let user = wanted.and_then(|id| users.iter().find(|u| u.id == id).cloned()).or_else(|| users.iter().find(|u| u.is_admin).cloned()).or_else(|| users.first().cloned()).expect("an admin user exists");
@@ -288,15 +288,15 @@ impl App {
     fn top_bar(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::top("top")
             .exact_height(54.0)
-            .frame(egui::Frame::NONE.fill(Color32::from_rgb(0x10, 0x12, 0x17)).inner_margin(egui::Margin::symmetric(14, 8)).stroke(egui::Stroke::new(1.0_f32, LINE)))
+            .frame(egui::Frame::NONE.fill(pal().panel).inner_margin(egui::Margin::symmetric(14, 8)).stroke(egui::Stroke::new(pal().border, pal().line)))
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
                     let back = ui.add_enabled(!self.back.is_empty(), egui::Button::new(RichText::new("⬅").size(16.0)).frame(false));
                     if back.on_hover_text(t("action.back")).clicked() {
                         self.go_back();
                     }
-                    ui.label(RichText::new("📖").color(ACCENT).size(20.0));
-                    ui.label(RichText::new("ComicCollect").strong().size(18.0).color(TEXT));
+                    ui.label(RichText::new("📖").color(pal().accent).size(20.0));
+                    ui.label(RichText::new("COMICCOLLECT").strong().size(20.0).color(pal().accent));
                     ui.add_space(24.0);
                     let resp = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(t("search.hint")).desired_width(360.0).margin(egui::vec2(10.0, 6.0)));
                     if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !self.search.trim().is_empty() {
@@ -307,23 +307,23 @@ impl App {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let label = format!("👤 {}", self.user.username);
                         ui.menu_button(label, |ui| {
-                            ui.label(RichText::new(if self.user.is_admin { t("user.admin") } else { t("user.reader") }).color(MUTED));
+                            ui.label(RichText::new(if self.user.is_admin { t("user.admin") } else { t("user.reader") }).color(pal().muted));
                             if ui.button(t("user.switch")).clicked() {
                                 self.switch_user = Some((String::new(), String::new(), String::new()));
                                 ui.close_menu();
                             }
                         });
-                        if ui.add(egui::Button::new(RichText::new(format!("❓ {}", t("nav.help"))).color(ACCENT)).frame(false)).clicked() {
+                        if ui.add(egui::Button::new(RichText::new(format!("❓ {}", t("nav.help"))).color(pal().accent)).frame(false)).clicked() {
                             self.open_help("overview");
                         }
                         let snap = self.core.jobs.snapshot();
                         let busy = snap.running.len() + snap.queued.len();
                         let txt = if busy > 0 { format!("⟳ {busy} {}", t("jobs.active")) } else { format!("✔ {}", t("jobs.idle")) };
-                        if ui.add(egui::Button::new(RichText::new(txt).color(if busy > 0 { ACCENT } else { MUTED })).frame(false)).clicked() {
+                        if ui.add(egui::Button::new(RichText::new(txt).color(if busy > 0 { pal().accent } else { pal().muted })).frame(false)).clicked() {
                             self.go(Page::Jobs);
                         }
                         if let Some(v) = self.core.update_available.lock().unwrap().clone() {
-                            ui.label(RichText::new(format!("⬆ {} {v}", t("update.available"))).color(GOOD));
+                            ui.label(RichText::new(format!("⬆ {} {v}", t("update.available"))).color(pal().good));
                         }
                     });
                 });
@@ -334,15 +334,18 @@ impl App {
         egui::SidePanel::left("nav")
             .exact_width(212.0)
             .resizable(false)
-            .frame(egui::Frame::NONE.fill(PANEL).inner_margin(egui::Margin::symmetric(10, 12)).stroke(egui::Stroke::new(1.0_f32, LINE)))
+            .frame(egui::Frame::NONE.fill(pal().chrome).inner_margin(egui::Margin::symmetric(10, 12)).stroke(egui::Stroke::new(pal().border, pal().line)))
             .show(ctx, |ui| {
+                // The ComiDex ink sidebar: inverse text, the active item in highlight yellow.
+                ui.visuals_mut().override_text_color = Some(pal().on_chrome);
+                ui.visuals_mut().widgets.hovered.weak_bg_fill = pal().on_chrome.gamma_multiply(0.12);
                 let item = |ui: &mut egui::Ui, icon: &str, label: &str, active: bool| -> bool {
-                    let text = RichText::new(format!("{icon}   {label}")).size(14.5).color(if active { ACCENT } else { TEXT });
-                    let b = egui::Button::new(text).fill(if active { Color32::from_rgb(0x2a, 0x24, 0x1a) } else { Color32::TRANSPARENT }).stroke(egui::Stroke::NONE).min_size(egui::vec2(190.0, 34.0));
+                    let text = RichText::new(format!("{icon}   {label}")).size(14.5).color(if active { pal().on_highlight } else { pal().on_chrome });
+                    let b = egui::Button::new(text).fill(if active { pal().highlight } else { Color32::TRANSPARENT }).stroke(egui::Stroke::NONE).min_size(egui::vec2(190.0, 34.0));
                     ui.add(b).clicked()
                 };
                 let p = self.page.clone();
-                ui.label(RichText::new(t("nav.section.read")).size(11.5).color(MUTED));
+                ui.label(RichText::new(t("nav.section.read")).size(11.5).color(pal().muted));
                 if item(ui, "🏠", t("nav.home"), p == Page::Home) {
                     self.go(Page::Home);
                 }
@@ -369,12 +372,12 @@ impl App {
                 }
                 if self.is_admin() {
                     ui.add_space(10.0);
-                    ui.label(RichText::new(t("nav.section.get")).size(11.5).color(MUTED));
+                    ui.label(RichText::new(t("nav.section.get")).size(11.5).color(pal().muted));
                     if item(ui, "📡", t("nav.downloader"), p == Page::Downloader) {
                         self.go(Page::Downloader);
                     }
                     ui.add_space(10.0);
-                    ui.label(RichText::new(t("nav.section.manage")).size(11.5).color(MUTED));
+                    ui.label(RichText::new(t("nav.section.manage")).size(11.5).color(pal().muted));
                     if item(ui, "⚙", t("nav.settings"), p == Page::Settings) {
                         self.go(Page::Settings);
                     }
@@ -392,20 +395,20 @@ impl App {
                     let server_url = self.core.server_url.lock().unwrap().clone();
                     match server_url {
                         Some(url) => {
-                            let link = ui.add(egui::Link::new(RichText::new(format!("{} ↗", self.server_status)).size(11.5).color(ACCENT))).on_hover_text(format!("{} ({url})", t("nav.open_web")));
+                            let link = ui.add(egui::Link::new(RichText::new(format!("{} ↗", self.server_status)).size(11.5).color(pal().accent))).on_hover_text(format!("{} ({url})", t("nav.open_web")));
                             if link.clicked() {
                                 self.open_web("#/");
                             }
-                            if ui.add(egui::Link::new(RichText::new(format!("🌐 {}", t("nav.open_web"))).size(13.0).color(ACCENT))).clicked() {
+                            if ui.add(egui::Link::new(RichText::new(format!("🌐 {}", t("nav.open_web"))).size(13.0).color(pal().accent))).clicked() {
                                 self.open_web("#/");
                             }
                         }
                         None => {
-                            ui.label(RichText::new(&self.server_status).size(11.0).color(MUTED));
+                            ui.label(RichText::new(&self.server_status).size(11.0).color(pal().muted));
                         }
                     }
                     let s = crate::repo::stats(&self.core.db);
-                    ui.label(RichText::new(format!("{} {} · {} {}", s.series, t("stats.series"), s.books, t("stats.books"))).size(11.5).color(MUTED));
+                    ui.label(RichText::new(format!("{} {} · {} {}", s.series, t("stats.series"), s.books, t("stats.books"))).size(11.5).color(pal().muted));
                 });
             });
     }
@@ -417,9 +420,9 @@ impl App {
         }
         egui::Area::new(egui::Id::new("toasts")).anchor(egui::Align2::RIGHT_BOTTOM, [-16.0, -16.0]).order(egui::Order::Foreground).show(ctx, |ui| {
             for (msg, _, err) in self.toasts.iter().rev().take(4) {
-                egui::Frame::NONE.fill(if *err { Color32::from_rgb(0x4a, 0x1f, 0x22) } else { Color32::from_rgb(0x22, 0x3a, 0x2c) }).corner_radius(8).inner_margin(egui::Margin::symmetric(14, 10)).show(ui, |ui| {
+                egui::Frame::NONE.fill(if *err { pal().err_container } else { pal().ok_container }).stroke(egui::Stroke::new(pal().border_thin, pal().line)).corner_radius(pal().radius_sm).inner_margin(egui::Margin::symmetric(14, 10)).show(ui, |ui| {
                     ui.set_max_width(420.0);
-                    ui.label(RichText::new(msg).color(TEXT));
+                    ui.label(RichText::new(msg).color(pal().text));
                 });
                 ui.add_space(6.0);
             }
@@ -466,7 +469,7 @@ impl App {
                 ui.add(egui::TextEdit::singleline(user).hint_text(t("user.username")));
                 let pw = ui.add(egui::TextEdit::singleline(pass).password(true).hint_text(t("user.password")));
                 if !err.is_empty() {
-                    ui.label(RichText::new(err.as_str()).color(BAD));
+                    ui.label(RichText::new(err.as_str()).color(pal().bad));
                 }
                 ui.horizontal(|ui| {
                     if primary_button(ui, t("user.signin")).clicked() || (pw.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
@@ -560,11 +563,11 @@ impl eframe::App for App {
         self.top_bar(ctx);
         self.nav(ctx);
         if self.core.settings().maintenance_mode {
-            egui::TopBottomPanel::top("maint").frame(egui::Frame::NONE.fill(Color32::from_rgb(0x4a, 0x35, 0x12)).inner_margin(8)).show(ctx, |ui| {
-                ui.label(RichText::new(t("maintenance.banner")).color(TEXT));
+            egui::TopBottomPanel::top("maint").frame(egui::Frame::NONE.fill(pal().highlight).inner_margin(8)).show(ctx, |ui| {
+                ui.label(RichText::new(t("maintenance.banner")).color(pal().text));
             });
         }
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(BG).inner_margin(egui::Margin::symmetric(22, 16))).show(ctx, |ui| match self.page.clone() {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(pal().bg).inner_margin(egui::Margin::symmetric(22, 16))).show(ctx, |ui| match self.page.clone() {
             Page::Home => home::show(self, ui),
             Page::Browse | Page::Search => browse::show(self, ui),
             Page::Series(id) => series::show_series(self, ui, id),

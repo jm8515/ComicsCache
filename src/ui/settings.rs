@@ -131,7 +131,7 @@ fn num<T: egui::emath::Numeric>(ui: &mut egui::Ui, label: &str, v: &mut T, range
 
 fn check(ui: &mut egui::Ui, label: &str, v: &mut bool, help: &str) {
     row(ui, label, |ui| {
-        ui.checkbox(v, RichText::new(help).color(MUTED));
+        ui.checkbox(v, RichText::new(help).color(pal().muted));
     });
 }
 
@@ -267,7 +267,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             });
             let example = crate::naming::apply_template(&d.file_format, &crate::naming::TokenValues { series: "Saga", issue: "7", year: Some(2012), volume: Some(1), publisher: "Image", title: "Chapter Seven", month: "11", kind: "", arc: "", zero_pad: d.issue_zero_pad });
             let fexample = crate::naming::apply_template(&d.folder_format, &crate::naming::TokenValues { series: "Saga", issue: "", year: Some(2012), volume: Some(1), publisher: "Image", title: "", month: "", kind: "", arc: "", zero_pad: 0 });
-            ui.label(RichText::new(format!("{}: {fexample}/{example}.cbz", t("set.example"))).color(ACCENT));
+            ui.label(RichText::new(format!("{}: {fexample}/{example}.cbz", t("set.example"))).color(pal().accent));
             muted(ui, t("set.tokens"));
             save_button(app, ui);
         }
@@ -288,6 +288,16 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     egui::ComboBox::from_id_salt("lang").selected_text(d.language.clone()).show_ui(ui, |ui| {
                         for l in &langs {
                             ui.selectable_value(&mut d.language, l.clone(), l);
+                        }
+                    });
+                });
+                row(ui, "Theme", |ui| {
+                    let name = crate::design::THEMES.iter().find(|x| x.0 == d.ui_theme).map(|x| x.1).unwrap_or("Light");
+                    egui::ComboBox::from_id_salt("theme").selected_text(name).show_ui(ui, |ui| {
+                        for (id, name, _) in crate::design::THEMES {
+                            if ui.selectable_value(&mut d.ui_theme, id.to_string(), name).clicked() {
+                                apply_theme(ui.ctx(), id);
+                            }
                         }
                     });
                 });
@@ -357,7 +367,7 @@ fn libraries(app: &mut App, ui: &mut egui::Ui) {
                     muted(ui, format!("{}: {}", t("set.last_scan"), l.last_scan.clone().unwrap_or_else(|| "—".into())));
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new(RichText::new(t("action.remove")).color(BAD))).clicked() {
+                    if ui.add(egui::Button::new(RichText::new(t("action.remove")).color(pal().bad))).clicked() {
                         app.confirm = Some(Confirm { title: t("set.remove_lib").into(), body: format!("{}\n{}", l.name, t("confirm.remove_lib")), button: t("action.remove").into(), action: ConfirmAction::DeleteLibrary(l.id) });
                     }
                     if ui.button(t("action.edit")).clicked() {
@@ -420,7 +430,7 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
         frame_panel().show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(&u.username).strong().size(16.0));
-                ui.label(RichText::new(if u.is_admin { t("user.admin") } else { t("user.reader") }).color(if u.is_admin { ACCENT } else { MUTED }));
+                ui.label(RichText::new(if u.is_admin { t("user.admin") } else { t("user.reader") }).color(if u.is_admin { pal().accent } else { pal().muted }));
                 let mut limits = Vec::new();
                 if !u.all_libraries {
                     limits.push(format!("{} {}", u.library_ids.len(), t("set.libs_allowed")));
@@ -436,7 +446,7 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
                 }
                 muted(ui, limits.join(" · "));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if u.id != app.user.id && ui.add(egui::Button::new(RichText::new(t("action.delete")).color(BAD))).clicked() {
+                    if u.id != app.user.id && ui.add(egui::Button::new(RichText::new(t("action.delete")).color(pal().bad))).clicked() {
                         app.confirm = Some(Confirm { title: t("set.delete_user").into(), body: u.username.clone(), button: t("action.delete").into(), action: ConfirmAction::DeleteUser(u.id) });
                     }
                     if ui.button(t("action.edit")).clicked() {
@@ -526,7 +536,7 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
             });
             if let Some(k) = app.settings_ui.shown_key.clone() {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(&k).monospace().color(ACCENT));
+                    ui.label(RichText::new(&k).monospace().color(pal().accent));
                     if ui.button(t("set.copy")).clicked() {
                         ui.ctx().copy_text(k.clone());
                     }
@@ -562,7 +572,7 @@ fn indexers_tab(app: &mut App, ui: &mut egui::Ui) {
     let core = app.core.clone();
     for ix in indexers::list(&core.db) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(if ix.enabled { "✔" } else { "○" }).color(if ix.enabled { GOOD } else { MUTED }));
+            ui.label(RichText::new(if ix.enabled { "✔" } else { "○" }).color(if ix.enabled { pal().good } else { pal().muted }));
             ui.label(RichText::new(&ix.name).strong());
             muted(ui, format!("{} · {} · priority {}{}", ix.kind, ix.url, ix.priority, if ix.source == "prowlarr" { " · from Prowlarr" } else { "" }));
             if ui.small_button(t("action.test")).clicked() && app.settings_ui.test.is_none() {
@@ -653,7 +663,7 @@ fn clients_tab(app: &mut App, ui: &mut egui::Ui) {
     let core = app.core.clone();
     for cl in clients::list(&core.db) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(if cl.enabled { "✔" } else { "○" }).color(if cl.enabled { GOOD } else { MUTED }));
+            ui.label(RichText::new(if cl.enabled { "✔" } else { "○" }).color(if cl.enabled { pal().good } else { pal().muted }));
             ui.label(RichText::new(&cl.name).strong());
             muted(ui, format!("{} · {}", clients::KINDS.iter().find(|k| k.0 == cl.kind).map(|k| k.1).unwrap_or(""), if cl.kind == "blackhole" { &cl.directory } else { &cl.url }));
             if ui.small_button(t("action.test")).clicked() && app.settings_ui.test.is_none() {
@@ -663,7 +673,7 @@ fn clients_tab(app: &mut App, ui: &mut egui::Ui) {
             if ui.small_button(t("action.edit")).clicked() {
                 app.settings_ui.cl_edit = Some(cl.clone());
             }
-            if ui.add(egui::Button::new(RichText::new(format!("❓ {}", t("help.setup_guide"))).color(ACCENT).size(13.0)).frame(false)).clicked() {
+            if ui.add(egui::Button::new(RichText::new(format!("❓ {}", t("help.setup_guide"))).color(pal().accent).size(13.0)).frame(false)).clicked() {
                 app.open_help(&cl.kind);
             }
             if ui.small_button(t("action.delete")).clicked() {
@@ -678,9 +688,9 @@ fn clients_tab(app: &mut App, ui: &mut egui::Ui) {
         if primary_button(ui, &format!("➕ {}", t("set.add_client"))).clicked() {
             app.settings_ui.cl_edit = Some(clients::Client { kind: "sabnzbd".into(), category: "comics".into(), enabled: true, ..Default::default() });
         }
-        ui.label(RichText::new(t("help.guides_for")).color(MUTED));
+        ui.label(RichText::new(t("help.guides_for")).color(pal().muted));
         for (kind, label, _) in clients::KINDS {
-            if ui.add(egui::Button::new(RichText::new(format!("❓ {label}")).color(ACCENT).size(13.0)).frame(false)).clicked() {
+            if ui.add(egui::Button::new(RichText::new(format!("❓ {label}")).color(pal().accent).size(13.0)).frame(false)).clicked() {
                 app.open_help(kind);
             }
         }
@@ -746,7 +756,7 @@ fn notifications_tab(app: &mut App, ui: &mut egui::Ui) {
     let core = app.core.clone();
     for n in crate::notify::list(&core) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(if n.enabled { "✔" } else { "○" }).color(if n.enabled { GOOD } else { MUTED }));
+            ui.label(RichText::new(if n.enabled { "✔" } else { "○" }).color(if n.enabled { pal().good } else { pal().muted }));
             ui.label(RichText::new(&n.name).strong());
             let evs: Vec<&str> = [(n.on_snatch, "snatches"), (n.on_download, "downloads"), (n.on_fail, "failures")].iter().filter(|x| x.0).map(|x| x.1).collect();
             muted(ui, format!("{} · {}", n.kind, evs.join(", ")));

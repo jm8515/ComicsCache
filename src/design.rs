@@ -1,0 +1,167 @@
+//! ComiDex design tokens, read from the bundled `design-system/css/tokens.css`, so the desktop window
+//! and the web pages share one source of colours, radii, borders and shadows for all 8 themes.
+
+use std::collections::HashMap;
+
+pub const TOKENS_CSS: &str = include_str!("design-system/css/tokens.css");
+
+/// (id, display name, is dark) — the same list as `design-system/theme.js`.
+pub const THEMES: [(&str, &str, bool); 8] = [
+    ("light", "Light", false),
+    ("dark", "Noir", true),
+    ("steel", "Steel", false),
+    ("bolt", "Bolt", false),
+    ("knight", "Knight", true),
+    ("wildcard", "Wildcard", true),
+    ("tycoon", "Tycoon", true),
+    ("carnival", "Carnival", false),
+];
+
+pub fn theme_id(id: &str) -> &'static str {
+    THEMES.iter().find(|t| t.0 == id).map(|t| t.0).unwrap_or("light")
+}
+
+pub fn is_dark(id: &str) -> bool {
+    THEMES.iter().find(|t| t.0 == id).map(|t| t.2).unwrap_or(false)
+}
+
+/// Every token for one theme, with `var(...)` references resolved.
+pub fn tokens(theme: &str) -> HashMap<String, String> {
+    let theme = theme_id(theme);
+    let mut raw: HashMap<String, String> = HashMap::new();
+    let mut themed: HashMap<String, String> = HashMap::new();
+    for (selector, body) in blocks(TOKENS_CSS) {
+        let is_root = selector.split(',').any(|s| s.trim() == ":root");
+        let is_theme = selector.contains(&format!("[data-theme=\"{theme}\"]"));
+        if !is_root && !is_theme {
+            continue;
+        }
+        for decl in body.split(';') {
+            if let Some((k, v)) = decl.split_once(':') {
+                let k = k.trim();
+                if let Some(name) = k.strip_prefix("--") {
+                    let target = if is_theme { &mut themed } else { &mut raw };
+                    target.insert(name.to_string(), v.trim().to_string());
+                }
+            }
+        }
+    }
+    raw.extend(themed);
+    let keys: Vec<String> = raw.keys().cloned().collect();
+    keys.into_iter().map(|k| {
+        let v = resolve(&raw, &raw[&k], 0);
+        (k, v)
+    }).collect()
+}
+
+fn blocks(css: &str) -> Vec<(&str, &str)> {
+    let mut out = Vec::new();
+    let mut rest = css;
+    while let Some(open) = rest.find('{') {
+        let Some(close) = rest[open..].find('}') else { break };
+        let selector = rest[..open].rsplit("*/").next().unwrap_or("").trim();
+        out.push((selector, &rest[open + 1..open + close]));
+        rest = &rest[open + close + 1..];
+    }
+    out
+}
+
+fn resolve(map: &HashMap<String, String>, value: &str, depth: u8) -> String {
+    if depth > 8 {
+        return value.to_string();
+    }
+    let mut out = String::new();
+    let mut rest = value;
+    while let Some(i) = rest.find("var(--") {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + 6..];
+        let end = after.find(')').unwrap_or(after.len());
+        let inner = &after[..end];
+        let (name, fallback) = inner.split_once(',').map(|(a, b)| (a.trim(), Some(b.trim()))).unwrap_or((inner.trim(), None));
+        match map.get(name) {
+            Some(v) => out.push_str(&resolve(map, v, depth + 1)),
+            None => out.push_str(fallback.unwrap_or("")),
+        }
+        rest = &after[(end + 1).min(after.len())..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Parses `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(...)` and `rgba(...)` into RGBA bytes.
+pub fn parse_color(v: &str) -> Option<[u8; 4]> {
+    let v = v.trim();
+    if let Some(hex) = v.strip_prefix('#') {
+        let h = |s: &str| u8::from_str_radix(s, 16).ok();
+        return match hex.len() {
+            3 => {
+                let c: Vec<u8> = hex.chars().filter_map(|c| u8::from_str_radix(&c.to_string(), 16).ok()).map(|x| x * 17).collect();
+                (c.len() == 3).then(|| [c[0], c[1], c[2], 255])
+            }
+            6 => Some([h(&hex[0..2])?, h(&hex[2..4])?, h(&hex[4..6])?, 255]),
+            8 => Some([h(&hex[0..2])?, h(&hex[2..4])?, h(&hex[4..6])?, h(&hex[6..8])?]),
+            _ => None,
+        };
+    }
+    let inner = v.strip_prefix("rgba(").or_else(|| v.strip_prefix("rgb("))?.trim_end_matches(')');
+    let parts: Vec<f32> = inner.split(',').filter_map(|p| p.trim().parse().ok()).collect();
+    if parts.len() < 3 {
+        return None;
+    }
+    let a = parts.get(3).map(|a| (a * 255.0).round() as u8).unwrap_or(255);
+    Some([parts[0] as u8, parts[1] as u8, parts[2] as u8, a])
+}
+
+/// Parses a size like `3px` or `0`.
+pub fn parse_px(v: &str) -> Option<f32> {
+    v.trim().trim_end_matches("px").parse().ok()
+}
+
+/// Parses a hard shadow such as `4px 4px 0 #121212` into (x, y, colour).
+pub fn parse_shadow(v: &str) -> Option<(f32, f32, [u8; 4])> {
+    let first = v.split("),").next().unwrap_or(v);
+    let mut nums = Vec::new();
+    let mut colour = None;
+    let mut rest = first.trim();
+    while !rest.is_empty() {
+        if rest.starts_with('#') || rest.starts_with("rgb") {
+            let end = if rest.starts_with("rgb") { rest.find(')').map(|i| i + 1).unwrap_or(rest.len()) } else { rest.find(' ').unwrap_or(rest.len()) };
+            colour = parse_color(&rest[..end]);
+            rest = rest[end..].trim_start();
+        } else {
+            let end = rest.find(' ').unwrap_or(rest.len());
+            if let Some(n) = parse_px(&rest[..end]) {
+                nums.push(n);
+            }
+            rest = rest[end..].trim_start();
+        }
+    }
+    Some((*nums.first()?, *nums.get(1)?, colour?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_theme_resolves_core_roles() {
+        for (id, _, _) in THEMES {
+            let t = tokens(id);
+            for role in ["md-sys-color-primary", "md-sys-color-on-primary", "md-sys-color-surface", "md-sys-color-on-surface", "surface-card", "border-ink", "text-muted", "accent-secondary", "reader-bg"] {
+                let v = t.get(role).unwrap_or_else(|| panic!("{id}: missing {role}"));
+                assert!(parse_color(v).is_some(), "{id}: {role} = {v}");
+            }
+            assert!(parse_shadow(&t["shadow-pop"]).is_some(), "{id}: shadow-pop");
+            assert_eq!(parse_px(&t["border-base"]), Some(3.0));
+        }
+    }
+
+    #[test]
+    fn themes_differ_and_parse_colours() {
+        assert_ne!(tokens("light")["md-sys-color-surface"], tokens("dark")["md-sys-color-surface"]);
+        assert_eq!(parse_color("#D92B24"), Some([0xd9, 0x2b, 0x24, 255]));
+        assert_eq!(parse_color("rgba(18,18,18,.72)"), Some([18, 18, 18, 184]));
+        assert_eq!(parse_shadow("4px 4px 0 #121212"), Some((4.0, 4.0, [0x12, 0x12, 0x12, 255])));
+        assert_eq!(theme_id("nope"), "light");
+    }
+}

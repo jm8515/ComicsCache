@@ -84,7 +84,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     };
     ui.horizontal(|ui| {
         section_title(ui, &title);
-        ui.label(RichText::new(format!("{} {}", app.browse.total, t("stats.series"))).color(MUTED));
+        ui.label(RichText::new(format!("{} {}", app.browse.total, t("stats.series"))).color(pal().muted));
         if let Some(lid) = app.browse.filter.library_id {
             if app.is_admin() {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

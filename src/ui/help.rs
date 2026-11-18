@@ -15,7 +15,7 @@ pub struct State {
 
 /// A clearly visible button that opens the guide at a section.
 pub fn help_link(app: &mut App, ui: &mut egui::Ui, section: &str, label: &str) {
-    let b = egui::Button::new(RichText::new(format!("❓ {label}")).color(ACCENT).strong()).fill(ACCENT_DIM.gamma_multiply(0.5)).stroke(egui::Stroke::new(1.0_f32, ACCENT));
+    let b = egui::Button::new(RichText::new(format!("❓ {label}")).color(pal().accent).strong()).fill(pal().accent_dim.gamma_multiply(0.5)).stroke(egui::Stroke::new(1.0_f32, pal().accent));
     if ui.add(b).on_hover_text(t("help.open_guide")).clicked() {
         app.open_help(section);
     }
@@ -47,7 +47,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, id: &str) {
         section_title(ui, t("help.title"));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let has_server = app.core.server_url.lock().unwrap().is_some();
-            if has_server && ui.link(RichText::new(format!("{} ↗", t("help.in_browser"))).color(ACCENT)).clicked() {
+            if has_server && ui.link(RichText::new(format!("{} ↗", t("help.in_browser"))).color(pal().accent)).clicked() {
                 app.open_web(&format!("#/help/{}", current.id));
             }
         });
@@ -61,10 +61,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, id: &str) {
                 if s.group != group {
                     group = s.group;
                     ui.add_space(6.0);
-                    ui.label(RichText::new(group.to_uppercase()).size(11.5).color(MUTED));
+                    ui.label(RichText::new(group.to_uppercase()).size(11.5).color(pal().muted));
                 }
                 let active = s.id == current.id;
-                let b = egui::Button::new(RichText::new(s.title).color(if active { ACCENT } else { TEXT })).fill(if active { ACCENT_DIM } else { egui::Color32::TRANSPARENT }).min_size(egui::vec2(222.0, 28.0));
+                let b = egui::Button::new(RichText::new(s.title).color(if active { pal().on_highlight } else { pal().text })).fill(if active { pal().highlight } else { egui::Color32::TRANSPARENT }).min_size(egui::vec2(222.0, 28.0));
                 if ui.add(b).clicked() && !active {
                     app.help.scroll_reset = true;
                     app.page = Page::Help(s.id.to_string());
@@ -79,14 +79,15 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, id: &str) {
         }
         sa.show(ui, |ui| ui.vertical(|ui| {
             ui.set_max_width(820.0);
-            ui.label(RichText::new(current.title).size(22.0).strong().color(TEXT));
-            ui.label(RichText::new(current.summary).color(MUTED));
+            ui.label(RichText::new(current.title).size(22.0).strong().color(pal().text));
+            ui.label(RichText::new(current.summary).color(pal().muted));
             ui.add_space(10.0);
             for (n, step) in current.steps.iter().enumerate() {
                 ui.horizontal_top(|ui| {
                     let (r, _) = ui.allocate_exact_size(Vec2::splat(26.0), egui::Sense::hover());
-                    ui.painter().circle_filled(r.center(), 12.0, ACCENT);
-                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, (n + 1).to_string(), egui::FontId::proportional(13.0), egui::Color32::BLACK);
+                    ui.painter().circle_filled(r.center(), 12.0, pal().highlight);
+                    ui.painter().circle_stroke(r.center(), 12.0, egui::Stroke::new(pal().border_thin, pal().line));
+                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, (n + 1).to_string(), egui::FontId::proportional(13.0), pal().on_highlight);
                     ui.vertical(|ui| {
                         ui.label(RichText::new(step.text).size(15.0));
                         if let Some(name) = step.image {
@@ -94,10 +95,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, id: &str) {
                                 let s = tex.size_vec2();
                                 let w = s.x.min(ui.available_width()).min(760.0);
                                 ui.add_space(4.0);
-                                egui::Frame::NONE.stroke(egui::Stroke::new(1.0_f32, LINE)).corner_radius(6).show(ui, |ui| {
+                                egui::Frame::NONE.stroke(egui::Stroke::new(1.0_f32, pal().line)).corner_radius(6).show(ui, |ui| {
                                     ui.add(egui::Image::new(egui::load::SizedTexture::new(tex.id(), Vec2::new(w, s.y * w / s.x))).corner_radius(6));
                                 });
-                                ui.label(RichText::new(t("help.screenshot_note")).size(11.5).color(MUTED));
+                                ui.label(RichText::new(t("help.screenshot_note")).size(11.5).color(pal().muted));
                             }
                         }
                     });
@@ -112,12 +113,12 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, id: &str) {
                 ui.add_space(10.0);
             }
             if !current.trouble.is_empty() {
-                ui.label(RichText::new(t("help.trouble")).size(18.0).strong().color(TEXT));
+                ui.label(RichText::new(t("help.trouble")).size(18.0).strong().color(pal().text));
                 ui.add_space(4.0);
                 for (problem, fix) in current.trouble {
                     frame_panel().show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        ui.label(RichText::new(format!("⚠ {problem}")).strong().color(ACCENT));
+                        ui.label(RichText::new(format!("⚠ {problem}")).strong().color(pal().accent));
                         ui.label(*fix);
                     });
                     ui.add_space(6.0);

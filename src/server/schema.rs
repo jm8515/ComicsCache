@@ -63,6 +63,7 @@ pub fn groups(core: &crate::ctx::Core) -> Value {
             b("allow_file_changes", "set.allow_changes", "set.allow_changes_help"), b("use_trash", "set.use_trash", "set.use_trash_help")]},
         {"id": "interface", "title": t("set.interface"), "fields": [
             {"key": "language", "label": t("set.language"), "kind": "select", "options": langs},
+            {"key": "ui_theme", "label": "Desktop theme", "kind": "select", "options": crate::design::THEMES.iter().map(|t| t.0).collect::<Vec<_>>()},
             b("update_check", "set.update_check", ""), txt("update_url", "set.update_url")]},
         {"id": "maintenance", "title": t("nav.maintenance"), "fields": [
             b("maintenance_mode", "maint.mode", "maint.mode_help"), b("page_hash_on_scan", "set.page_hash", "set.page_hash_help")]}

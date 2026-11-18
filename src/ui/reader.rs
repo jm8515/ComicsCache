@@ -10,7 +10,7 @@ use crate::formats::epub::{Block, Epub};
 use crate::i18n::t;
 use crate::models::Book;
 use crossbeam_channel::{unbounded, Receiver, Sender};
-use egui::{Color32, Pos2, Rect, RichText, Vec2};
+use egui::{Pos2, Rect, RichText, Vec2};
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
@@ -300,12 +300,13 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
 
     let mut go_next_book = None;
     if r.show_bar {
-        egui::TopBottomPanel::top("reader-top").frame(egui::Frame::NONE.fill(Color32::from_rgba_unmultiplied(16, 17, 22, 235)).inner_margin(egui::Margin::symmetric(12, 8))).show(ctx, |ui| {
+        egui::TopBottomPanel::top("reader-top").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show(ctx, |ui| {
+        reader_chrome(ui);
             ui.horizontal(|ui| {
                 if ui.button(format!("⬅ {}", t("action.close"))).clicked() {
                     close = true;
                 }
-                ui.label(RichText::new(format!("{}  {}", r.series_name, r.book.display_title())).strong().color(TEXT));
+                ui.label(RichText::new(format!("{}  {}", r.series_name, r.book.display_title())).strong().color(pal().reader_text));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("➕").clicked() {
                         r.zoom = (r.zoom * 1.2).min(5.0);
@@ -341,11 +342,12 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                 });
             });
         });
-        egui::TopBottomPanel::bottom("reader-bottom").frame(egui::Frame::NONE.fill(Color32::from_rgba_unmultiplied(16, 17, 22, 235)).inner_margin(egui::Margin::symmetric(12, 8))).show(ctx, |ui| {
+        egui::TopBottomPanel::bottom("reader-bottom").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show(ctx, |ui| {
+        reader_chrome(ui);
             ui.horizontal(|ui| {
                 let shown = r.spread(r.page);
                 let label = if shown.len() == 2 { format!("{}-{} / {}", r.page + 1, r.page + 2, r.count) } else { format!("{} / {}", r.page + 1, r.count) };
-                ui.label(RichText::new(label).color(TEXT).monospace());
+                ui.label(RichText::new(label).color(pal().reader_text).monospace());
                 let mut p = r.page;
                 let w = ui.available_width() - 20.0;
                 ui.spacing_mut().slider_width = w.max(100.0);
@@ -356,7 +358,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
             });
         });
     }
-    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(Color32::from_rgb(8, 8, 10))).show(ctx, |ui| {
+    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(pal().reader_bg)).show(ctx, |ui| {
         let full = ui.max_rect();
         match r.mode {
             Mode::Webtoon => draw_webtoon(ui, r),
@@ -364,13 +366,13 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         }
         if r.finished {
             let area = Rect::from_center_size(full.center(), Vec2::new(420.0, 170.0));
-            ui.painter().rect_filled(area, 12, Color32::from_rgba_unmultiplied(20, 22, 28, 240));
+            ui.painter().rect_filled(area, 12, pal().reader_surface);
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area.shrink(18.0)));
             child.vertical_centered(|ui| {
-                ui.label(RichText::new(t("reader.finished")).size(20.0).strong().color(TEXT));
+                ui.label(RichText::new(t("reader.finished")).size(20.0).strong().color(pal().reader_text));
                 ui.add_space(8.0);
                 if let Some(nb) = &r.next_book {
-                    ui.label(RichText::new(format!("{} {}", t("reader.up_next"), nb.display_title())).color(MUTED));
+                    ui.label(RichText::new(format!("{} {}", t("reader.up_next"), nb.display_title())).color(pal().reader_muted));
                     ui.add_space(6.0);
                     if primary_button(ui, t("reader.read_next")).clicked() {
                         go_next_book = Some(nb.id);
@@ -405,9 +407,9 @@ fn draw_page(ui: &egui::Ui, r: &ReaderState, i: usize, rect: Rect) {
             egui::Image::new(egui::load::SizedTexture::new(tex.id(), rect.size())).paint_at(ui, rect);
         }
         None => {
-            ui.painter().rect_filled(rect, 4, Color32::from_rgb(24, 26, 32));
+            ui.painter().rect_filled(rect, 4, pal().reader_surface2);
             let msg = r.errors.get(&i).cloned().unwrap_or_else(|| t("reader.loading").to_string());
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, msg, egui::FontId::proportional(15.0), MUTED);
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, msg, egui::FontId::proportional(15.0), pal().reader_muted);
         }
     }
 }
@@ -524,8 +526,9 @@ fn show_epub(app: &mut App, ctx: &egui::Context) {
     let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
     let ev = r.epub.as_mut().unwrap();
     let mut goto: Option<usize> = None;
-    let (bg, fg) = if ev.light { (Color32::from_rgb(0xf6, 0xf1, 0xe7), Color32::from_rgb(0x2a, 0x26, 0x20)) } else { (Color32::from_rgb(0x17, 0x18, 0x1d), Color32::from_rgb(0xdd, 0xdb, 0xd5)) };
-    egui::TopBottomPanel::top("epub-top").frame(egui::Frame::NONE.fill(PANEL).inner_margin(egui::Margin::symmetric(12, 8))).show(ctx, |ui| {
+    let (bg, fg) = if ev.light { (pal().epub_paper, pal().epub_ink) } else { (pal().reader_surface, pal().reader_text) };
+    egui::TopBottomPanel::top("epub-top").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show(ctx, |ui| {
+        reader_chrome(ui);
         ui.horizontal(|ui| {
             if ui.button(format!("⬅ {}", t("action.close"))).clicked() {
                 close = true;

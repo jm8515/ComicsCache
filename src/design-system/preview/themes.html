@@ -1,0 +1,38 @@
+<!doctype html>
+<html data-theme="light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ComiDex themes</title>
+<link rel="stylesheet" href="../css/index.css">
+<style>
+body{margin:0;background:var(--surface-page);font-family:var(--font-body)}
+h1{font-family:var(--font-display);font-weight:400;letter-spacing:var(--tracking-display);color:var(--text-primary);margin:24px 24px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;padding:20px 24px}
+.th{background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface);border:var(--border-base) solid var(--md-sys-color-outline);box-shadow:var(--md-sys-elevation-level2);display:flex;min-height:250px}
+.side{width:58px;background:var(--surface-chrome);display:flex;flex-direction:column;gap:8px;padding:10px 8px;border-right:var(--border-base) solid var(--md-sys-color-outline)}
+.side i{display:block;height:22px;border-radius:var(--md-sys-shape-corner-extra-small)}
+.side i.on{background:var(--md-sys-color-secondary-container);box-shadow:2px 2px 0 var(--md-sys-color-primary)}
+.side i.off{background:rgba(255,255,255,.14)}
+.main{flex:1;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.name{font-family:var(--font-display);font-size:26px;letter-spacing:var(--tracking-display);line-height:1}
+.id{font:400 11px/1 var(--font-mono);color:var(--md-sys-color-on-surface-variant)}
+.card{background:var(--md-sys-color-surface-container-low);border:var(--border-thin) solid var(--md-sys-color-outline);box-shadow:var(--md-sys-elevation-level1);padding:8px 10px;font-size:13px;line-height:1.35}
+.card b{display:block}.card span{color:var(--md-sys-color-on-surface-variant)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{font-family:var(--font-display);font-size:16px;letter-spacing:var(--tracking-display);padding:6px 12px;border:var(--border-thin) solid var(--md-sys-color-outline);box-shadow:var(--md-sys-elevation-level1)}
+.p{background:var(--md-sys-color-primary);color:var(--md-sys-color-on-primary)}
+.s{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}
+.t{background:var(--md-sys-color-tertiary);color:var(--md-sys-color-on-tertiary)}
+</style></head>
+<body>
+<h1>COMIDEX THEMES</h1>
+<div class="grid" id="root"></div>
+<script type="module">
+import { THEMES } from '../theme.js';
+const R = document.getElementById('root');
+for (const t of THEMES) {
+  const d = document.createElement('div'); d.className = 'th'; d.dataset.theme = t.id;
+  d.innerHTML = `<div class="side"><i class="on"></i><i class="off"></i><i class="off"></i></div><div class="main"><div class="name">${t.name.toUpperCase()}</div><div class="id">data-theme="${t.id}"</div><div class="card"><b>Night Courier #4</b><span>Page 14 of 22</span></div><div class="btns"><span class="btn p">READ</span><span class="btn s">SCAN</span><span class="btn t">INFO</span></div></div>`;
+  R.appendChild(d);
+}
+</script>
+</body>
+</html>
