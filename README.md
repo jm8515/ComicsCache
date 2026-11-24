@@ -48,15 +48,21 @@ COMICCOLLECT_LIBRARIES="Comics=/srv/comics;Manga=/srv/manga" \
 The admin password is printed on first start if you don't set one. Run it as a service (systemd, NSSM on
 Windows, launchd on macOS) to keep it running.
 
-### Docker (amd64 and arm64)
+### Docker or Podman (amd64 and arm64)
+
+Step-by-step instructions for Docker, Docker Compose, Podman and Podman as a systemd service are in
+[deploy/README.md](deploy/README.md), and every environment variable is listed in
+[deploy/ENVIRONMENT.md](deploy/ENVIRONMENT.md). The short version:
 
 ```sh
-docker compose up -d                 # uses the sample docker-compose.yml
-# or build a multi-arch image yourself:
-docker buildx build --platform linux/amd64,linux/arm64 -t comiccollect:latest .
+cd deploy
+cp .env.example .env                 # set the admin password, time zone and your folders
+mkdir -p config && sudo chown -R 1000:1000 config
+docker compose up -d --build         # or: podman compose up -d --build
 ```
 
-Edit the folders in [docker-compose.yml](docker-compose.yml) first. Data lives in `/config`.
+Data lives in `/config`. The older [docker-compose.yml](docker-compose.yml) in the repository root still works
+for a quick start.
 
 ## Help & troubleshooting
 
@@ -96,7 +102,8 @@ database, and secrets (API keys, passwords) are encrypted with a key kept in `se
 | Data folder | Windows `%APPDATA%\ComicCollect`, macOS `~/Library/Application Support/ComicCollect`, Linux `~/.local/share/ComicCollect`; override with `--data-dir` or `COMICCOLLECT_DATA`. Holds `comiccollect.db`, `thumbnails/`, `logs/`, `backups/`, `i18n/`. |
 | `COMICCOLLECT_ADMIN_PASSWORD` | Password for the first admin account. |
 | `COMICCOLLECT_LIBRARIES` | First start: `Name=/path;Other=/path2` libraries to create. |
-| `COMICCOLLECT_COMICVINE_KEY` | Your ComicVine API key. |
+| `COMICCOLLECT_COMICVINE_KEY` | Your ComicVine API key (used until a key is saved in Settings). |
+| `TZ` | Time zone in containers. Full details of every variable: [deploy/ENVIRONMENT.md](deploy/ENVIRONMENT.md). |
 | `--port` | Network server port (default 8585). |
 
 **Safety:** ComicCollect never renames, tags, converts or deletes files in your libraries unless **Settings ›

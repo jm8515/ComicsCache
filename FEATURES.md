@@ -104,7 +104,9 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ “Open the web app” link in the desktop window, which opens the browser already signed in.
 - ◐ Windows (built and run), Linux, macOS, Raspberry Pi/ARM (portable Rust; not yet built on those systems).
 - ◐ Docker image (amd64 + arm64 via `docker buildx`) and sample `docker-compose.yml` (not built here: no Docker
-  on this machine).
+  on this machine). The build context now includes the `help/` pictures the program embeds.
+- ☑ `deploy/` folder: step-by-step Docker, Docker Compose, Podman and Podman Quadlet (systemd) instructions, a
+  compose file driven by `.env`, and the full list of environment variables (`deploy/ENVIRONMENT.md`).
 - ☐ (optional) Tray app. The desktop window already runs the server while open; a tray icon isn't built.
 - ☑ Ready for translation: interface text comes from `i18n/en.json`; drop `<code>.json` files into the data
   folder's `i18n` folder. A test checks every key has English text.
