@@ -360,6 +360,7 @@ pub fn mime_for_format(fmt: &str) -> &'static str {
         "cbr" => "application/vnd.comicbook-rar",
         "pdf" => "application/pdf",
         "epub" => "application/epub+zip",
+        "mobi" => "application/x-mobipocket-ebook",
         _ => "application/octet-stream",
     }
 }
@@ -422,6 +423,17 @@ mod tests {
         assert_eq!(json(&format!("/api/v2/books/{bid}/progress"))["page"], 3);
         assert_eq!(json("/api/v2/shelves")["keep_reading"].as_array().unwrap().len(), 1);
         assert!(json("/api/v2/openapi.json")["paths"].as_object().unwrap().len() > 50);
+
+        // MOBI books read through the same chapter API as EPUBs.
+        let mobi = json("/api/v2/books?format=mobi");
+        assert_eq!(mobi["total"], 1);
+        let mid = mobi["items"][0]["book"]["id"].as_i64().unwrap();
+        assert_eq!(mobi["items"][0]["book"]["is_text"], true);
+        assert_eq!(mobi["items"][0]["book"]["writers"], "Mara Kestrel");
+        assert_eq!(json(&format!("/api/v2/books/{mid}/epub/chapters"))["chapters"], 2);
+        assert_eq!(json(&format!("/api/v2/books/{mid}/epub/chapters/1"))[0]["text"], "Letter Two");
+        assert_eq!(get(&format!("/api/v2/books/{mid}/file")).unwrap().content_type(), "application/x-mobipocket-ebook");
+        assert_eq!(get(&format!("/api/v2/books/{mid}/thumbnail")).unwrap().content_type(), "image/jpeg");
 
         // OPDS v1 with page streaming, OPDS v2 and Basic auth.
         let basic = format!("Basic {}", base64::Engine::encode(&base64::engine::general_purpose::STANDARD, "admin:secret123"));

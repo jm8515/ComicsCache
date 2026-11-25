@@ -6,7 +6,7 @@ One self-hosted program that is both a **comic / manga / eBook library server an
 comic downloader and library manager**. It has one database, one user system and one API. Anything the downloader
 post-processes shows up in the library straight away.
 
-- Read CBZ, CBR (RAR4/RAR5), PDF and EPUB in a fast desktop reader, a phone-friendly web reader, or any
+- Read CBZ, CBR (RAR4/RAR5), PDF, EPUB and MOBI in a fast desktop reader, a phone-friendly web reader, or any
   OPDS / KOReader app.
 - Organise libraries, series, collections and read lists; edit metadata; import ComicInfo.xml, EPUB details,
   series.json and ComicRack reading lists.

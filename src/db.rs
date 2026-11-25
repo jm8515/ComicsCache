@@ -109,7 +109,7 @@ pub fn now() -> String {
     chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
 }
 
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 
 const SCHEMA_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -434,6 +434,28 @@ pub fn migrate(c: &Connection) -> DbResult<()> {
     if v < 2 {
         // v2: ComicVine volumes of annuals tracked alongside a main series.
         c.execute_batch("ALTER TABLE series ADD COLUMN annual_comicvine_ids TEXT NOT NULL DEFAULT ''; PRAGMA user_version=2;")?;
+    }
+    if v < 3 {
+        // v3: MOBI support. Libraries that still use the old default file list start picking up
+        // .mobi files; a library with its own hand-picked list is left alone.
+        let old_default: std::collections::BTreeSet<&str> = ["cbz", "zip", "cbr", "rar", "pdf", "epub"].into_iter().collect();
+        let rows: Vec<(i64, String)> = {
+            let mut st = c.prepare("SELECT id, settings_json FROM libraries")?;
+            let r = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<Vec<_>, _>>()?;
+            r
+        };
+        for (id, json) in rows {
+            let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&json) else { continue };
+            let Some(list) = v.get("file_types").and_then(|x| x.as_array()) else { continue };
+            let have: std::collections::BTreeSet<&str> = list.iter().filter_map(|x| x.as_str()).collect();
+            if have == old_default {
+                let mut list = list.clone();
+                list.push(serde_json::Value::from("mobi"));
+                v["file_types"] = serde_json::Value::Array(list);
+                c.execute("UPDATE libraries SET settings_json=?2 WHERE id=?1", rusqlite::params![id, v.to_string()])?;
+            }
+        }
+        c.execute_batch("PRAGMA user_version=3")?;
     }
     Ok(())
 }

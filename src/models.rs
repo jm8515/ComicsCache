@@ -35,7 +35,7 @@ impl Default for LibrarySettings {
             scan_on_startup: true,
             scan_interval_minutes: 60,
             exclude_patterns: vec!["#recycle".into(), "@eaDir".into(), ".*".into()],
-            file_types: ["cbz", "zip", "cbr", "rar", "pdf", "epub"].iter().map(|s| s.to_string()).collect(),
+            file_types: ["cbz", "zip", "cbr", "rar", "pdf", "epub", "mobi"].iter().map(|s| s.to_string()).collect(),
             oneshots_folder: "_oneshots".into(),
             force_directory_mtime: false,
             empty_trash_after_scan: false,

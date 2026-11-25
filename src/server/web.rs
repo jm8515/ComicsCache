@@ -114,7 +114,7 @@ async function series(id){const s=await api('/api/v2/series/'+id);const b=await 
  <h2>Books</h2><div class=grid>${b.items.map(bookCard).join('')}</div></main>`}
 let R=null;
 async function reader(id,qs){const c=await api('/api/v2/books/'+id);const b=c.book;
- if(b.format=='epub'&&b.is_text){return epub(c,+(qs.get('ch')||(c.progress?c.progress.page:0)))}
+ if((b.format=='epub'||b.format=='mobi')&&b.is_text){return epub(c,+(qs.get('ch')||(c.progress?c.progress.page:0)))}
  const dirKey='dir-'+b.series_id;R={b,page:Math.min(c.progress&&!c.progress.completed?c.progress.page:0,b.page_count-1),mode:localStorage.mode||'single',rtl:localStorage[dirKey]=='rtl'};
  app.innerHTML=`<div id=reader><div id=rtools><a class=btn href="#/series/${b.series_id}">✕</a><span>${esc(c.series_name)} ${esc(b.number?'#'+b.number:'')}</span>
  <input type=range id=slider min=0 max=${b.page_count-1} oninput="go(+this.value)"><span id=pn></span>

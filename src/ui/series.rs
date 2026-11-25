@@ -344,7 +344,7 @@ fn admin_series_menu(app: &mut App, ui: &mut egui::Ui, s: &Series) {
             ui.close_menu();
         }
         if ui.button(t("series.import_files")).clicked() {
-            if let Some(files) = rfd::FileDialog::new().add_filter("Comics", &["cbz", "cbr", "zip", "rar", "pdf", "epub"]).pick_files() {
+            if let Some(files) = rfd::FileDialog::new().add_filter("Comics", &["cbz", "cbr", "zip", "rar", "pdf", "epub", "mobi"]).pick_files() {
                 let r = crate::downloader::postprocess::import_into_series(&core, &files, s.id, true, false);
                 app.report(r);
             }

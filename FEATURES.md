@@ -4,15 +4,21 @@
 outside service or device (no account, hardware or network was available) · ☐ = not built yet
 
 ## 1. Supported formats & reading
-- ☑ CBZ/ZIP, CBR/RAR (RAR4 and RAR5 via UnRAR), PDF, EPUB. PDF pages are the page's embedded picture (scanned
+- ☑ CBZ/ZIP, CBR/RAR (RAR4 and RAR5 via UnRAR), PDF, EPUB, MOBI. PDF pages are the page's embedded picture (scanned
   comics); pure-text PDF pages show a clear "can't draw this page yet" message.
+- ☑ MOBI (Mobipocket / older Kindle books, `.mobi`, `.prc`, `.azw`): title, author, publisher, ISBN, language and cover
+  from the EXTH header; uncompressed or PalmDOC-compressed text in UTF-8 or Windows-1252, including the MOBI part of
+  dual MOBI/KF8 files; chapters split at page breaks. Picture-only MOBIs (e.g. from Kindle Comic Converter) open in
+  the comic reader. DRM-protected books, Huffman-compressed books and KF8-only `.azw3` files show a clear error.
+  Libraries that still use the default file-type list pick up `.mobi` automatically (tested on generated files; no
+  retail MOBI was available to try).
 - ☑ Responsive browsing on desktop, tablet and phone. The desktop window has everything; the built-in web reader
   (`http://<host>:8585/`) covers browse, search, series, reading and progress on phones and tablets.
 - ☑ Reader modes: single page, double page (wide spreads shown alone), continuous webtoon scroll; fit screen /
   width / height / original size, zoom.
 - ☑ Left-to-right and right-to-left (automatic for manga tagged in ComicInfo.xml; switchable per series).
-- ☑ Dedicated EPUB reader for text books (chapters, font size, light/dark page); image-only EPUBs open in the
-  comic reader.
+- ☑ Dedicated EPUB/MOBI reader for text books (chapters, font size, light/dark page); image-only EPUBs and MOBIs open
+  in the comic reader. Old or sloppy HTML that isn't valid XML is still read as paragraphs, headings and pictures.
 - ☑ On-the-fly conversion of WebP/BMP/other images to JPEG/PNG for clients that can't show them (`Accept`
   header aware; `?convert=png|jpeg`).
 - ☑ Per-user read progress; Keep Reading and On Deck shelves on the home page (desktop, web, OPDS, API).

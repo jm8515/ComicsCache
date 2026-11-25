@@ -1,6 +1,7 @@
 //! One interface over every supported book format: list pages, read a page, read embedded files.
 
 pub mod epub;
+pub mod mobi;
 pub mod pdf;
 
 use std::cmp::Ordering;
@@ -14,6 +15,7 @@ pub enum Format {
     Cbr,
     Pdf,
     Epub,
+    Mobi,
 }
 
 impl Format {
@@ -23,6 +25,7 @@ impl Format {
             Format::Cbr => "cbr",
             Format::Pdf => "pdf",
             Format::Epub => "epub",
+            Format::Mobi => "mobi",
         }
     }
 
@@ -32,6 +35,7 @@ impl Format {
             "cbr" | "rar" => Format::Cbr,
             "pdf" => Format::Pdf,
             "epub" => Format::Epub,
+            "mobi" | "prc" | "azw" => Format::Mobi,
             _ => return None,
         })
     }
@@ -49,8 +53,15 @@ impl Format {
 /// Detects the real format from the first bytes of a file, ignoring its extension.
 pub fn sniff(path: &Path) -> Option<Format> {
     let mut f = File::open(path).ok()?;
-    let mut head = [0u8; 8];
-    let n = f.read(&mut head).ok()?;
+    let mut head = [0u8; 68];
+    let mut n = 0;
+    while n < head.len() {
+        match f.read(&mut head[n..]) {
+            Ok(0) => break,
+            Ok(k) => n += k,
+            Err(_) => return None,
+        }
+    }
     let head = &head[..n];
     if head.starts_with(b"PK\x03\x04") || head.starts_with(b"PK\x05\x06") {
         // EPUBs are zips with an epub mimetype entry.
@@ -74,6 +85,9 @@ pub fn sniff(path: &Path) -> Option<Format> {
     if head.starts_with(b"%PDF") {
         return Some(Format::Pdf);
     }
+    if mobi::is_mobi(head) {
+        return Some(Format::Mobi);
+    }
     None
 }
 
@@ -94,7 +108,7 @@ pub trait BookSource: Send {
     fn info(&self, _key: &str) -> Option<String> {
         None
     }
-    /// Text EPUBs return chapters instead of image pages.
+    /// Text EPUBs and MOBIs return chapters instead of image pages.
     fn as_epub(&mut self) -> Option<&mut epub::Epub> {
         None
     }
@@ -111,6 +125,7 @@ pub fn open_as(path: &Path, fmt: Format) -> Result<Box<dyn BookSource>, String> 
         Format::Cbr => Box::new(RarBook::open(path)?),
         Format::Pdf => Box::new(pdf::PdfBook::open(path)?),
         Format::Epub => Box::new(epub::Epub::open(path)?),
+        Format::Mobi => Box::new(mobi::open(path)?),
     })
 }
 

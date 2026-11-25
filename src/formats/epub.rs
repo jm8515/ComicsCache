@@ -1,5 +1,9 @@
 //! EPUB reading: OPF metadata, spine, chapters as simple text blocks, and image-only detection
 //! (picture-book EPUBs are shown in the page-based comic reader instead).
+//!
+//! The same `Epub` type also carries MOBI books: `formats::mobi` unpacks a MOBI file into memory
+//! (chapters as HTML, images, metadata) and hands it over with `Epub::from_memory`, so chapters,
+//! covers, thumbnails and the text readers work the same way for both formats.
 
 use super::{natural_cmp, BookSource, Format, PageInfo};
 use std::collections::HashMap;
@@ -35,8 +39,24 @@ pub struct SpineItem {
     pub media_type: String,
 }
 
+/// Where the book's files live: a real EPUB zip, or files unpacked into memory (MOBI).
+enum Store {
+    Zip(zip::ZipArchive<File>),
+    Memory(HashMap<String, Vec<u8>>),
+}
+
+impl Store {
+    fn read(&mut self, name: &str) -> Option<Vec<u8>> {
+        match self {
+            Store::Zip(z) => read_entry(z, name),
+            Store::Memory(m) => m.get(name).cloned(),
+        }
+    }
+}
+
 pub struct Epub {
-    zip: zip::ZipArchive<File>,
+    store: Store,
+    format: Format,
     pub meta: EpubMeta,
     pub spine: Vec<SpineItem>,
     pub cover_href: Option<String>,
@@ -165,9 +185,18 @@ impl Epub {
             .map(|(href, mt, _)| SpineItem { href: href.clone(), media_type: mt.clone() })
             .collect();
 
-        let mut ep = Epub { zip, meta, spine, cover_href, image_only: false, pages: vec![], page_paths: vec![], names_lower };
+        let mut ep = Epub { store: Store::Zip(zip), format: Format::Epub, meta, spine, cover_href, image_only: false, pages: vec![], page_paths: vec![], names_lower };
         ep.detect_image_only();
         Ok(ep)
+    }
+
+    /// A book whose files are already in memory (used for MOBI). `spine` lists the chapter files in
+    /// reading order; every name in `spine` and `cover_href` must be a key of `files`.
+    pub fn from_memory(format: Format, meta: EpubMeta, files: HashMap<String, Vec<u8>>, spine: Vec<SpineItem>, cover_href: Option<String>) -> Epub {
+        let names_lower = files.keys().map(|n| (n.to_ascii_lowercase(), n.clone())).collect();
+        let mut ep = Epub { store: Store::Memory(files), format, meta, spine, cover_href, image_only: false, pages: vec![], page_paths: vec![], names_lower };
+        ep.detect_image_only();
+        ep
     }
 
     fn real_name(&self, path: &str) -> Option<String> {
@@ -176,7 +205,7 @@ impl Epub {
 
     pub fn read(&mut self, path: &str) -> Option<Vec<u8>> {
         let real = self.real_name(path)?;
-        read_entry(&mut self.zip, &real)
+        self.store.read(&real)
     }
 
     /// A book is image-only when every spine document carries pictures and almost no text.
@@ -232,21 +261,119 @@ impl Epub {
                 let body = doc.descendants().find(|n| n.has_tag_name("body")).unwrap_or(doc.root_element());
                 collect_blocks(body, &item.href, &mut blocks);
             }
-            Err(_) => {
-                for p in html.split("</p>") {
-                    let t = strip_tags(p);
-                    if !t.is_empty() {
-                        blocks.push(Block::Para(decode_entities(&t)));
-                    }
-                }
-            }
+            // Not well-formed XML (old EPUBs, every MOBI): read it as loose HTML instead.
+            Err(_) => blocks = loose_html_blocks(&html, &item.href),
         }
         blocks
     }
 }
 
+/// Turns tag soup into blocks without needing well-formed XML: paragraphs, headings, line breaks,
+/// images and rules survive; everything else becomes plain text.
+pub fn loose_html_blocks(html: &str, base: &str) -> Vec<Block> {
+    let body = match html.to_ascii_lowercase().find("<body") {
+        Some(i) => html[i..].split_once('>').map(|x| x.1).unwrap_or(""),
+        None => html,
+    };
+    let tag_re = regex::Regex::new(r"(?s)<!--.*?-->|<(/?)([A-Za-z][A-Za-z0-9:]*)([^>]*)>").unwrap();
+    let src_re = regex::Regex::new(r#"(?i)\b(?:src|href)\s*=\s*["']([^"']+)["']"#).unwrap();
+    let mut out = Vec::new();
+    let mut text = String::new();
+    let mut heading: Option<u8> = None;
+    let mut skip = 0usize;
+    let flush = |text: &mut String, heading: Option<u8>, out: &mut Vec<Block>| {
+        let t = decode_entities(text).split('\n').map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n").trim().to_string();
+        if !t.is_empty() {
+            out.push(match heading {
+                Some(l) => Block::Heading(l, t.replace('\n', " ")),
+                None => Block::Para(t),
+            });
+        }
+        text.clear();
+    };
+    let mut last = 0;
+    for cap in tag_re.captures_iter(body) {
+        let m = cap.get(0).unwrap();
+        if skip == 0 {
+            // Raw newlines in HTML are just spaces; only <br> makes a real line break.
+            text.push_str(&body[last..m.start()].replace(['\r', '\n'], " "));
+        }
+        last = m.end();
+        let Some(name) = cap.get(2) else { continue };
+        let name = name.as_str().to_ascii_lowercase();
+        let closing = !cap[1].is_empty();
+        match name.as_str() {
+            "script" | "style" | "head" => {
+                if closing {
+                    skip = skip.saturating_sub(1);
+                } else if !cap[3].trim_end().ends_with('/') {
+                    skip += 1;
+                }
+            }
+            _ if skip > 0 => {}
+            "br" => text.push('\n'),
+            "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
+                flush(&mut text, heading, &mut out);
+                heading = if closing { None } else { name[1..].parse().ok() };
+            }
+            "p" | "div" | "li" | "blockquote" | "pre" | "dt" | "dd" | "tr" | "section" | "figcaption" | "mbp:pagebreak" | "table" | "ul" | "ol" => {
+                flush(&mut text, heading, &mut out);
+            }
+            "hr" => {
+                flush(&mut text, heading, &mut out);
+                out.push(Block::Rule);
+            }
+            "img" | "image" if !closing => {
+                if let Some(src) = src_re.captures(&cap[3]) {
+                    flush(&mut text, heading, &mut out);
+                    out.push(Block::Image(resolve(base, &src[1])));
+                }
+            }
+            _ => {}
+        }
+    }
+    if skip == 0 {
+        text.push_str(&body[last..].replace(['\r', '\n'], " "));
+    }
+    flush(&mut text, heading, &mut out);
+    out
+}
+
+/// Decodes the common named entities and every numeric one (`&#8217;`, `&#x2019;`).
 fn decode_entities(s: &str) -> String {
-    s.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&nbsp;", " ")
+    if !s.contains('&') {
+        return s.to_string();
+    }
+    let re = regex::Regex::new(r"&(#[xX][0-9A-Fa-f]+|#[0-9]+|[A-Za-z]+);").unwrap();
+    re.replace_all(s, |c: &regex::Captures| {
+        let e = &c[1];
+        let ch = if let Some(h) = e.strip_prefix("#x").or_else(|| e.strip_prefix("#X")) {
+            u32::from_str_radix(h, 16).ok().and_then(char::from_u32)
+        } else if let Some(d) = e.strip_prefix('#') {
+            d.parse::<u32>().ok().and_then(char::from_u32)
+        } else {
+            match e {
+                "amp" => Some('&'),
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                "quot" => Some('"'),
+                "apos" => Some('\''),
+                "nbsp" => Some(' '),
+                "mdash" => Some('\u{2014}'),
+                "ndash" => Some('\u{2013}'),
+                "hellip" => Some('\u{2026}'),
+                "rsquo" => Some('\u{2019}'),
+                "lsquo" => Some('\u{2018}'),
+                "rdquo" => Some('\u{201D}'),
+                "ldquo" => Some('\u{201C}'),
+                "copy" => Some('\u{a9}'),
+                "eacute" => Some('\u{e9}'),
+                _ => None,
+            }
+        };
+        ch.map(|c| c.to_string()).unwrap_or_else(|| c[0].to_string())
+    })
+    .to_string()
 }
 
 fn inline_text(n: roxmltree::Node) -> String {
@@ -312,7 +439,7 @@ fn collect_blocks(node: roxmltree::Node, base: &str, out: &mut Vec<Block>) {
 
 impl BookSource for Epub {
     fn format(&self) -> Format {
-        Format::Epub
+        self.format
     }
     fn pages(&self) -> &[PageInfo] {
         &self.pages
@@ -324,7 +451,7 @@ impl BookSource for Epub {
     fn entry(&mut self, name: &str) -> Option<Vec<u8>> {
         let lower = name.to_ascii_lowercase();
         let real = self.names_lower.iter().find(|(k, _)| **k == lower || k.ends_with(&format!("/{lower}"))).map(|x| x.1.clone())?;
-        read_entry(&mut self.zip, &real)
+        self.store.read(&real)
     }
     fn entry_names(&self) -> Vec<String> {
         self.names_lower.values().cloned().collect()
@@ -397,5 +524,17 @@ mod tests {
         let blocks = e.chapter(0);
         assert!(matches!(&blocks[0], Block::Heading(1, t) if t == "One"));
         assert_eq!(e.pages().len(), 1, "cover is exposed for thumbnails");
+    }
+
+    #[test]
+    fn loose_html_keeps_paragraphs_images_and_headings() {
+        let html = "<html><head><style>p{x:y}</style></head><body><h2>Chapter <b>One</b></h2><p>It was a <i>dark</i>\nnight &amp; cold.<br>Next line &#8217;s</p><p><img recindex=\"1\" src=\"img/0001.jpg\"></p><mbp:pagebreak/>After<hr>end</body></html>";
+        let b = loose_html_blocks(html, "text/part0001.html");
+        assert!(matches!(&b[0], Block::Heading(2, t) if t == "Chapter One"));
+        assert!(matches!(&b[1], Block::Para(t) if t == "It was a dark night & cold.\nNext line \u{2019}s"), "{:?}", b[1]);
+        assert!(matches!(&b[2], Block::Image(p) if p == "text/img/0001.jpg"));
+        assert!(matches!(&b[3], Block::Para(t) if t == "After"));
+        assert!(matches!(b[4], Block::Rule));
+        assert!(matches!(&b[5], Block::Para(t) if t == "end"));
     }
 }
