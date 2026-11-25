@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launcher icon and the first frame can't read tokens.json at run time, so these two
+         mirror ComiDex light: md-sys-color-primary and surface-page. -->
+    <color name="ic_launcher_background">#D92B24</color>
+    <color name="launch_background">#F7EFDC</color>
+</resources>
