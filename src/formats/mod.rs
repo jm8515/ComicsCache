@@ -178,8 +178,10 @@ impl ZipBook {
         let mut items = Vec::new();
         for i in 0..zip.len() {
             if let Ok(e) = zip.by_index_raw(i) {
-                if e.is_file() && is_image_name(e.name()) {
-                    items.push((e.name().to_string(), e.size(), i));
+                // zip 9 returns an error for a name it can't decode; such an entry is skipped.
+                let Ok(name) = e.name() else { continue };
+                if e.is_file() && is_image_name(&name) {
+                    items.push((name.to_string(), e.size(), i));
                 }
             }
         }
@@ -212,14 +214,15 @@ impl BookSource for ZipBook {
         let lower = name.to_ascii_lowercase();
         let idx = (0..self.zip.len()).find(|&i| {
             self.zip.by_index_raw(i).map(|e| {
-                let n = e.name().to_ascii_lowercase();
+                let Ok(n) = e.name() else { return false };
+                let n = n.to_ascii_lowercase();
                 n == lower || n.ends_with(&format!("/{lower}"))
             }).unwrap_or(false)
         })?;
         read_zip_entry(&mut self.zip, idx).ok()
     }
     fn entry_names(&self) -> Vec<String> {
-        self.zip.file_names().map(|s| s.to_string()).collect()
+        self.zip.file_names().filter_map(Result::ok).map(|s| s.to_string()).collect()
     }
 }
 
