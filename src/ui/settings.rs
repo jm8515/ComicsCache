@@ -51,6 +51,8 @@ impl State {
             "transmission" => ("http://localhost:9091", "transmission", "", ""),
             "deluge" => ("http://localhost:8112", "", "", ""),
             "rtorrent" => ("http://localhost/RPC2", "rtorrent", "", ""),
+            "jdownloader" => ("http://localhost:3128", "", "", ""),
+            "jdownloader_folder" => ("", "", "", "C:\\Users\\you\\AppData\\Local\\JDownloader 2\\folderwatch"),
             _ => ("", "", "", "C:\\Downloads\\watch"),
         };
         let name = clients::KINDS.iter().find(|k| k.0 == kind).map(|k| k.1).unwrap_or(kind);
@@ -233,6 +235,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 num(ui, t("set.min_size"), &mut d.min_release_size_mb, 0..=10000, " MB");
                 num(ui, t("set.max_size"), &mut d.max_release_size_mb, 0..=100000, " MB");
                 check(ui, t("set.prefer_torrent"), &mut d.prefer_torrent, t("set.prefer_torrent_help"));
+                text(ui, t("set.ddl_hosts"), &mut d.ddl_host_order);
+                row(ui, "", |ui| {
+                    ui.label(RichText::new(t("set.ddl_hosts_help")).color(pal().muted));
+                });
                 check(ui, t("set.watch_folder_on"), &mut d.watch_folder_enabled, t("set.watch_folder_help"));
                 folder(ui, t("set.watch_folder"), &mut d.watch_folder);
                 num(ui, t("set.watch_every"), &mut d.watch_folder_interval_seconds, 30..=86400, " s");
@@ -665,7 +671,7 @@ fn clients_tab(app: &mut App, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.label(RichText::new(if cl.enabled { "✔" } else { "○" }).color(if cl.enabled { pal().good } else { pal().muted }));
             ui.label(RichText::new(&cl.name).strong());
-            muted(ui, format!("{} · {}", clients::KINDS.iter().find(|k| k.0 == cl.kind).map(|k| k.1).unwrap_or(""), if cl.kind == "blackhole" { &cl.directory } else { &cl.url }));
+            muted(ui, format!("{} · {}", clients::KINDS.iter().find(|k| k.0 == cl.kind).map(|k| k.1).unwrap_or(""), if clients::is_folder_kind(&cl.kind) { &cl.directory } else { &cl.url }));
             if ui.small_button(t("action.test")).clicked() && app.settings_ui.test.is_none() {
                 let c2 = cl.clone();
                 app.settings_ui.test = Some(Pending::spawn(ui.ctx(), move || clients::test(&c2)));
@@ -712,7 +718,7 @@ fn clients_tab(app: &mut App, ui: &mut egui::Ui) {
                         }
                     });
                 });
-                if cl.kind != "blackhole" {
+                if !clients::is_folder_kind(&cl.kind) {
                     text(ui, t("set.url"), &mut cl.url);
                 }
                 if matches!(cl.kind.as_str(), "nzbget" | "qbittorrent" | "transmission" | "rtorrent") {
@@ -727,12 +733,20 @@ fn clients_tab(app: &mut App, ui: &mut egui::Ui) {
                 if matches!(cl.kind.as_str(), "sabnzbd" | "nzbget" | "qbittorrent") {
                     text(ui, t("set.category"), &mut cl.category);
                 }
-                folder(ui, if cl.kind == "blackhole" { t("set.blackhole") } else { t("set.save_path") }, &mut cl.directory);
+                let dir_label = match cl.kind.as_str() {
+                    "blackhole" => t("set.blackhole"),
+                    "jdownloader_folder" => t("set.jd_folderwatch"),
+                    _ => t("set.save_path"),
+                };
+                folder(ui, dir_label, &mut cl.directory);
                 num(ui, t("set.priority"), &mut cl.priority, -100..=100, "");
                 check(ui, t("set.enabled"), &mut cl.enabled, "");
             });
             if matches!(cl.kind.as_str(), "qbittorrent" | "transmission" | "deluge" | "rtorrent") {
                 muted(ui, t("set.client_key_help"));
+            }
+            if matches!(cl.kind.as_str(), "jdownloader" | "jdownloader_folder") {
+                muted(ui, t("set.jd_help"));
             }
             ui.horizontal(|ui| {
                 if primary_button(ui, t("action.save")).clicked() {

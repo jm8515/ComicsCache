@@ -1,4 +1,5 @@
-//! Download clients: SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent and Blackhole folders.
+//! Download clients: SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent, Blackhole folders and
+//! JDownloader 2 (for direct downloads).
 //! Each client can add a release and report its status so completed downloads get post-processed.
 
 use crate::db::Db;
@@ -28,7 +29,7 @@ pub struct Client {
     pub priority: i64,
 }
 
-pub const KINDS: [(&str, &str, &str); 7] = [
+pub const KINDS: [(&str, &str, &str); 9] = [
     ("sabnzbd", "SABnzbd", "nzb"),
     ("nzbget", "NZBGet", "nzb"),
     ("qbittorrent", "qBittorrent", "torrent"),
@@ -36,10 +37,19 @@ pub const KINDS: [(&str, &str, &str); 7] = [
     ("deluge", "Deluge", "torrent"),
     ("rtorrent", "rTorrent", "torrent"),
     ("blackhole", "Blackhole folder", "any"),
+    ("jdownloader", "JDownloader 2", "ddl"),
+    ("jdownloader_folder", "JDownloader 2 (folder watch)", "ddl"),
 ];
 
+/// Whether a client can take a release of this kind. Direct downloads only go to download managers
+/// built for them (a blackhole folder can't hold a DDL link); without one, ComicCollect fetches them itself.
 pub fn handles(kind: &str, release_kind: &str) -> bool {
-    KINDS.iter().find(|k| k.0 == kind).map(|k| k.2 == "any" || k.2 == release_kind).unwrap_or(false)
+    KINDS.iter().find(|k| k.0 == kind).map(|k| if release_kind == "ddl" { k.2 == "ddl" } else { k.2 == "any" || k.2 == release_kind }).unwrap_or(false)
+}
+
+/// Kinds whose settings are a folder rather than a network address.
+pub fn is_folder_kind(kind: &str) -> bool {
+    matches!(kind, "blackhole" | "jdownloader_folder")
 }
 
 pub fn list(db: &Db) -> Vec<Client> {
@@ -73,6 +83,12 @@ pub fn save(db: &Db, cl: &Client) -> Result<i64, String> {
     }
     if cl.kind == "blackhole" && cl.directory.trim().is_empty() {
         return Err("Choose the blackhole folder".into());
+    }
+    if cl.kind == "jdownloader_folder" && cl.directory.trim().is_empty() {
+        return Err("Choose JDownloader's folder watch folder".into());
+    }
+    if cl.kind == "jdownloader" && cl.url.trim().is_empty() {
+        return Err("Enter JDownloader's address, for example http://localhost:3128".into());
     }
     let (pw, key) = (secrets::encrypt(&cl.password), secrets::encrypt(&cl.api_key));
     db.with(|c| {
@@ -205,6 +221,30 @@ pub fn add(cl: &Client, title: &str, link: &str, tag: &str) -> Result<String, St
             std::fs::write(&p, bytes).map_err(|e| err(cl, e))?;
             Ok(p.to_string_lossy().to_string())
         }
+        "jdownloader" => {
+            let package = jd_package_name(title);
+            let mut q = json!({"links": link, "packageName": package, "autostart": true, "overwritePackagizerRules": true});
+            if !cl.directory.trim().is_empty() {
+                q["destinationFolder"] = json!(cl.directory.trim());
+            }
+            let v = jd_call(cl, "linkgrabberv2/addLinks", &q)?;
+            if v.get("data").is_some() {
+                Ok(package)
+            } else {
+                Err(err(cl, "didn't accept the link"))
+            }
+        }
+        "jdownloader_folder" => {
+            let dir = PathBuf::from(&cl.directory);
+            std::fs::create_dir_all(&dir).map_err(|e| err(cl, e))?;
+            let package = jd_package_name(title);
+            let p = dir.join(format!("{}.crawljob", crate::naming::sanitize_path_component(&package)));
+            // Written under another name first, so JDownloader never reads half a file.
+            let tmp = dir.join(format!(".{}.tmp", crate::naming::sanitize_path_component(&package)));
+            std::fs::write(&tmp, crawljob(link, &package)).map_err(|e| err(cl, e))?;
+            std::fs::rename(&tmp, &p).map_err(|e| err(cl, e))?;
+            Ok(p.to_string_lossy().to_string())
+        }
         other => Err(format!("Unknown client type {other}")),
     }
 }
@@ -236,6 +276,51 @@ fn with_auth(mut req: ureq::Request, headers: &[(String, String)]) -> ureq::Requ
 
 fn basic(cl: &Client) -> String {
     format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", cl.username, cl.password)))
+}
+
+/// JDownloader package names: the release title on one line, without characters JDownloader
+/// turns into folder separators.
+pub fn jd_package_name(title: &str) -> String {
+    let t: String = title.chars().map(|c| if c.is_control() || matches!(c, '/' | '\\') { ' ' } else { c }).collect();
+    let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
+    if t.is_empty() { "ComicCollect download".into() } else { t }
+}
+
+/// A JDownloader folder-watch file: one link, started straight away without confirmation.
+pub fn crawljob(link: &str, package: &str) -> String {
+    let one_line = |s: &str| s.replace(['\r', '\n'], " ");
+    format!(
+        "text={}\npackageName={}\nenabled=TRUE\nautoStart=TRUE\nautoConfirm=TRUE\nforcedStart=FALSE\nextractAfterDownload=TRUE\noverwritePackagizerEnabled=TRUE\n",
+        one_line(link),
+        one_line(package)
+    )
+}
+
+/// Calls JDownloader's local API ("Deprecated API", port 3128 by default). Each parameter is sent as
+/// URL-encoded JSON in the query string, and the answer is `{"data": ...}`.
+fn jd_call(cl: &Client, path: &str, param: &Value) -> Result<Value, String> {
+    let url = format!("{}/{path}?{}", base(cl), urlencoding::encode(&param.to_string()));
+    let r = crate::http::agent().get(&url).call().map_err(|e| err(cl, e))?;
+    let text = r.into_string().map_err(|e| err(cl, e))?;
+    serde_json::from_str(&text).map_err(|_| err(cl, "answered, but not like JDownloader's API (is the Deprecated API turned on?)"))
+}
+
+/// Reads JDownloader's download list for the package ComicCollect added.
+pub fn jd_package_status(packages: &Value, package: &str) -> RemoteStatus {
+    let Some(p) = packages["data"].as_array().and_then(|a| a.iter().rev().find(|p| p["name"].as_str() == Some(package))) else {
+        return RemoteStatus::Unknown;
+    };
+    let status = p["status"].as_str().unwrap_or("").to_ascii_lowercase();
+    if p["finished"].as_bool() == Some(true) {
+        let to = p["saveTo"].as_str().unwrap_or("");
+        return RemoteStatus::Completed(PathBuf::from(to));
+    }
+    if status.contains("offline") || status.contains("file not found") {
+        return RemoteStatus::Failed(format!("JDownloader: {}", p["status"].as_str().unwrap_or("link offline")));
+    }
+    let total = p["bytesTotal"].as_f64().unwrap_or(0.0);
+    let done = p["bytesLoaded"].as_f64().unwrap_or(0.0);
+    if total > 0.0 { RemoteStatus::Downloading((done / total).clamp(0.0, 1.0) as f32) } else { RemoteStatus::Queued }
 }
 
 fn nzbget_call(cl: &Client, body: Value) -> Result<Value, String> {
@@ -396,7 +481,13 @@ pub fn status(cl: &Client, reference: &str) -> Result<RemoteStatus, String> {
                 _ => RemoteStatus::Downloading((t["progress"].as_f64().unwrap_or(0.0) / 100.0) as f32),
             })
         }
-        // rTorrent and blackholes don't report back; finished files are picked up by folder monitoring.
+        "jdownloader" => {
+            let q = json!({"name": true, "finished": true, "saveTo": true, "bytesLoaded": true, "bytesTotal": true, "status": true});
+            let v = jd_call(cl, "downloadsV2/queryPackages", &q)?;
+            Ok(jd_package_status(&v, reference))
+        }
+        // rTorrent, blackholes and JDownloader's folder watch don't report back; finished files are
+        // picked up by folder monitoring.
         _ => Ok(RemoteStatus::Unknown),
     }
 }
@@ -430,13 +521,17 @@ pub fn test(cl: &Client) -> Result<String, String> {
             req.send_string(xml).map_err(|e| err(cl, e))?;
             Ok("Connected to rTorrent".into())
         }
-        "blackhole" => {
+        "blackhole" | "jdownloader_folder" => {
             let p = PathBuf::from(&cl.directory);
             if p.is_dir() {
-                Ok("The blackhole folder exists".into())
+                Ok(if cl.kind == "blackhole" { "The blackhole folder exists".into() } else { "JDownloader's folder watch folder exists".into() })
             } else {
                 Err(format!("The folder {} doesn't exist", p.display()))
             }
+        }
+        "jdownloader" => {
+            let v = jd_call(cl, "jd/version", &json!({}))?;
+            Ok(format!("Connected to JDownloader {}", v["data"].to_string().trim_matches('"')))
         }
         _ => Err("Unknown client type".into()),
     }
@@ -452,6 +547,41 @@ mod tests {
         assert!(!handles("sabnzbd", "torrent"));
         assert!(handles("blackhole", "torrent"));
         assert!(handles("deluge", "torrent"));
+        // Direct downloads go only to JDownloader, never to a blackhole or torrent client.
+        assert!(handles("jdownloader", "ddl"));
+        assert!(handles("jdownloader_folder", "ddl"));
+        assert!(!handles("blackhole", "ddl"));
+        assert!(!handles("qbittorrent", "ddl"));
+        assert!(!handles("jdownloader", "torrent"));
+    }
+
+    #[test]
+    fn jdownloader_folder_watch_writes_a_crawljob() {
+        let dir = tempfile::tempdir().unwrap();
+        let cl = Client { name: "JD".into(), kind: "jdownloader_folder".into(), directory: dir.path().to_string_lossy().to_string(), enabled: true, ..Default::default() };
+        let r = add(&cl, "Saga 001 (2012)\nautoStart=FALSE", "https://pixeldrain.com/u/abc123", "cc-1").unwrap();
+        assert!(r.ends_with(".crawljob"));
+        let job = std::fs::read_to_string(&r).unwrap();
+        assert!(job.starts_with("text=https://pixeldrain.com/u/abc123\n"));
+        assert!(job.contains("autoStart=TRUE"));
+        // A title can't add its own lines to the file.
+        assert!(!job.lines().any(|l| l == "autoStart=FALSE"));
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1, "no temporary file is left behind");
+        assert!(test(&cl).is_ok());
+    }
+
+    #[test]
+    fn jdownloader_package_status() {
+        let v = json!({"data": [
+            {"name": "Saga 001", "finished": false, "bytesLoaded": 50, "bytesTotal": 100, "status": "Downloading"},
+            {"name": "Saga 002", "finished": true, "saveTo": "/downloads/Saga 002", "bytesLoaded": 10, "bytesTotal": 10},
+            {"name": "Saga 003", "finished": false, "status": "File not found", "bytesTotal": 0}
+        ]});
+        assert_eq!(jd_package_status(&v, "Saga 001"), RemoteStatus::Downloading(0.5));
+        assert_eq!(jd_package_status(&v, "Saga 002"), RemoteStatus::Completed(PathBuf::from("/downloads/Saga 002")));
+        assert!(matches!(jd_package_status(&v, "Saga 003"), RemoteStatus::Failed(_)));
+        assert_eq!(jd_package_status(&v, "Saga 004"), RemoteStatus::Unknown);
+        assert_eq!(jd_package_name(" Saga/001 \t (2012) "), "Saga 001 (2012)");
     }
 
     #[test]

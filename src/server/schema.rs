@@ -48,6 +48,7 @@ pub fn groups(core: &crate::ctx::Core) -> Value {
             num("watchlist_refresh_hours", "set.watch_refresh", 1, 168, "h"), b("auto_want_new_issues", "set.auto_want", "set.auto_want_help"),
             b("retry_failed_downloads", "set.retry", "set.retry_help"), num("min_release_size_mb", "set.min_size", 0, 10000, "MB"),
             num("max_release_size_mb", "set.max_size", 0, 100000, "MB"), b("prefer_torrent", "set.prefer_torrent", "set.prefer_torrent_help"),
+            json!({"key": "ddl_host_order", "label": t("set.ddl_hosts"), "kind": "text", "help": t("set.ddl_hosts_help")}),
             b("watch_folder_enabled", "set.watch_folder_on", "set.watch_folder_help"), folder("watch_folder", "set.watch_folder"),
             num("watch_folder_interval_seconds", "set.watch_every", 30, 86400, "s")]},
         {"id": "prowlarr", "title": "Prowlarr", "help": "prowlarr", "fields": [txt("prowlarr_url", "set.url"), secret("prowlarr_api_key", "set.api_key")]},
@@ -92,13 +93,14 @@ pub fn client_kinds() -> Value {
                 let has = |list: &[&str]| list.contains(k);
                 json!({
                     "kind": k, "label": label, "protocol": proto,
-                    "url": *k != "blackhole",
+                    "url": !crate::downloader::clients::is_folder_kind(k),
                     "username": has(&["nzbget", "qbittorrent", "transmission", "rtorrent"]),
                     "password": has(&["nzbget", "qbittorrent", "transmission", "deluge", "rtorrent"]),
                     "api_key": has(&["sabnzbd", "qbittorrent", "transmission", "deluge", "rtorrent"]),
                     "category": has(&["sabnzbd", "nzbget", "qbittorrent"]),
-                    "directory_label": if *k == "blackhole" { t("set.blackhole") } else { t("set.save_path") },
+                    "directory_label": match *k { "blackhole" => t("set.blackhole"), "jdownloader_folder" => t("set.jd_folderwatch"), _ => t("set.save_path") },
                     "key_help": if has(&["qbittorrent", "transmission", "deluge", "rtorrent"]) { t("set.client_key_help") } else { "" },
+                    "note": if has(&["jdownloader", "jdownloader_folder"]) { t("set.jd_help") } else { "" },
                 })
             })
             .collect(),

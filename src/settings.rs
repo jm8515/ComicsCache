@@ -57,6 +57,8 @@ pub struct AppSettings {
     pub min_release_size_mb: u32,
     pub max_release_size_mb: u32,
     pub prefer_torrent: bool,
+    /// Direct-download file hosts, most preferred first ("pixeldrain, mediafire, direct").
+    pub ddl_host_order: String,
     pub prowlarr_url: String,
     pub prowlarr_api_key: String,
 
@@ -123,6 +125,7 @@ impl Default for AppSettings {
             min_release_size_mb: 0,
             max_release_size_mb: 0,
             prefer_torrent: false,
+            ddl_host_order: crate::downloader::ddl::DEFAULT_ORDER.into(),
             prowlarr_url: String::new(),
             prowlarr_api_key: String::new(),
             pp_rename_files: true,
