@@ -26,7 +26,7 @@ const fn si(text: &'static str, image: &'static str) -> Step {
 }
 
 /// Download-client kinds that have their own guide section (same ids as the client kinds).
-pub const CLIENT_SECTIONS: [&str; 7] = ["sabnzbd", "nzbget", "qbittorrent", "transmission", "deluge", "rtorrent", "blackhole"];
+pub const CLIENT_SECTIONS: [&str; 9] = ["sabnzbd", "nzbget", "qbittorrent", "transmission", "deluge", "rtorrent", "blackhole", "jdownloader", "jdownloader_folder"];
 
 pub const SECTIONS: &[Section] = &[
     Section {
@@ -199,6 +199,43 @@ pub const SECTIONS: &[Section] = &[
             s("Press Test: it checks that the folder exists."),
         ],
         trouble: &[("Files appear in the folder but nothing downloads", "The download program isn't watching that folder. Check the path in its settings matches exactly.")],
+    },
+    Section {
+        id: "jdownloader",
+        title: "JDownloader 2",
+        group: "Download clients",
+        summary: "Send direct downloads (MediaFire, Pixeldrain and other file hosts) to JDownloader 2 instead of letting ComicCollect fetch them itself.",
+        steps: &[
+            s("In JDownloader open Settings › Advanced Settings and type RemoteAPI in the search box."),
+            s("Tick “RemoteAPI: Deprecated Api Enabled”. If ComicCollect runs on another computer or in a Docker container, also untick “RemoteAPI: Deprecated Api Localhost Only”. The port is “Deprecated Api Port” (3128 unless you changed it). Restart JDownloader."),
+            s("If JDownloader runs in Docker, publish port 3128 from its container."),
+            s("In ComicCollect open Settings › Download clients › “Add a download client”, choose “JDownloader 2” and enter its address, for example http://localhost:3128. Leave “Save path” empty to use JDownloader's own download folder."),
+            s("Press Test: it shows JDownloader's version when it can connect."),
+            s("Set JDownloader to save into ComicCollect's watch folder (or the same folder as “Save path”), and turn on folder monitoring under Settings › Downloader, so finished comics are filed into your library."),
+            s("Choose which file hosts to try first under Settings › Downloader › Direct-download host order."),
+        ],
+        trouble: &[
+            ("Test says “answered, but not like JDownloader's API”", "The Deprecated API is off, or the address points at something else. Check the two RemoteAPI settings and restart JDownloader."),
+            ("Test can't connect from Docker", "Untick “Deprecated Api Localhost Only”, publish port 3128, and use the JDownloader container's name or the host's address instead of localhost."),
+            ("Downloads stay in the LinkGrabber", "Releases are added with auto-start on. If they still wait, check JDownloader's LinkGrabber settings and Packagizer rules for anything that holds links back."),
+        ],
+    },
+    Section {
+        id: "jdownloader_folder",
+        title: "JDownloader 2 (folder watch)",
+        group: "Download clients",
+        summary: "No network settings needed: ComicCollect drops a small .crawljob file into JDownloader's watched folder and JDownloader starts the download.",
+        steps: &[
+            s("In JDownloader open Settings › Extension Modules (Plugins), find Folder Watch and turn it on."),
+            s("Note the folder it watches. By default that's the folderwatch folder inside JDownloader's install folder."),
+            s("In ComicCollect open Settings › Download clients › “Add a download client”, choose “JDownloader 2 (folder watch)” and pick that folder."),
+            s("Set JDownloader to save into ComicCollect's watch folder, and turn on folder monitoring (Settings › Downloader). Finished comics are then post-processed automatically."),
+            s("Press Test: it checks that the folder exists."),
+        ],
+        trouble: &[
+            ("The .crawljob file stays in the folder", "Folder Watch is off, or JDownloader watches a different folder. Check the path in its Folder Watch settings."),
+            ("ComicCollect shows the download as snatched but never finished", "Folder watch can't report progress. ComicCollect sees the comic only when it lands in the watch folder, so check where JDownloader saves finished files."),
+        ],
     },
     Section {
         id: "watch-folder",

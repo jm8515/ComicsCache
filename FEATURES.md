@@ -62,12 +62,16 @@ outside service or device (no account, hardware or network was available) · ☐
   Match to ComicVine).
 
 ## 5. Searching & downloading
-- ◐ Download clients: SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent, Blackhole folder
-  (blackhole is tested; the others follow each client's public API but weren't run against real clients).
+- ◐ Download clients: SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent, Blackhole folder,
+  JDownloader 2 (local API) and JDownloader 2 folder watch (blackhole and the folder-watch .crawljob file are
+  tested; the others follow each client's public API but weren't run against real clients).
 - ◐ Indexers: several Newznab and Torznab indexers, raw/custom RSS feeds, and syncing indexers from Prowlarr
   (feed parsing is tested).
-- ◐ Direct-download (DDL) providers: a search URL template returning direct file links; ComicCollect downloads
-  and post-processes the file itself.
+- ◐ Direct-download (DDL) providers: a search URL template returning direct file links. A host order setting
+  (Pixeldrain, MediaFire, other links) picks which link wins; MediaFire and Pixeldrain share pages are resolved
+  to the file, and web pages are refused instead of filed (link parsing is tested; not run against the live
+  hosts). DDL releases go to JDownloader 2 when one is set up, otherwise ComicCollect downloads and
+  post-processes the file itself.
 - ☑ RSS checks, scheduled searches and manual "search now".
 - ☑ Failed downloads: the release is blocklisted and a replacement search starts automatically.
 - ☑ Duplicate rules: prefer CBZ, prefer the larger file, keep existing or take the new copy.
@@ -145,4 +149,4 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## Deliverables
 - ☑ Source in a Git repository · ☑ README with install steps and screenshots · ☑ this checklist ·
-  ☑ automated tests (73 server, 31 Android) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).
+  ☑ automated tests (80 server, 31 Android) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).

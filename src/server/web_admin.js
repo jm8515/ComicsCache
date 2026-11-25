@@ -148,7 +148,7 @@ async function clientsTab(box, sc) {
   const list = await api('/api/v2/clients');
   window._cl = list;
   box.innerHTML = `<div class=panel><b>Setup guides:</b><div class=acts>${sc.client_kinds.map(k => helpBtn(k.kind, k.label)).join(' ')}</div></div>
-    <div class=panel>${list.map(c => `<div class=item><span class="${c.enabled ? 'ok' : 'muted'}">${c.enabled ? '●' : '○'}</span><div class=grow><b>${esc(c.name)}</b><div class=muted>${esc((sc.client_kinds.find(k => k.kind == c.kind) || {}).label || c.kind)} · ${esc(c.kind == 'blackhole' ? c.directory : c.url)}</div></div>
+    <div class=panel>${list.map(c => `<div class=item><span class="${c.enabled ? 'ok' : 'muted'}">${c.enabled ? '●' : '○'}</span><div class=grow><b>${esc(c.name)}</b><div class=muted>${esc((sc.client_kinds.find(k => k.kind == c.kind) || {}).label || c.kind)} · ${esc(((sc.client_kinds.find(k => k.kind == c.kind) || {}).url === false) ? c.directory : c.url)}</div></div>
       <a class=helpbtn href="#/help/${c.kind}">❓ Setup guide</a><button onclick="act(()=>send('POST','/api/v2/clients/${c.id}/test'))">Test</button><button onclick="clForm(${c.id})">Edit</button><button class=danger onclick="if(confirm('Delete this client?'))act(()=>send('DELETE','/api/v2/clients/${c.id}'),'Deleted').then(()=>route())">Delete</button></div>`).join('') || '<p class=muted>No download clients yet.</p>'}
     <div class=acts><button class=primary onclick="clForm(0)">Add a download client</button></div><p class=muted>${esc(sc.client_help_note)}</p></div><div id=clform></div>`;
 }
@@ -164,7 +164,7 @@ async function clForm(id, kindOverride) {
   if (k.category) fields.push({ key: 'category', label: 'Category', kind: 'text' });
   fields.push({ key: 'directory', label: k.directory_label, kind: 'text', help: 'A folder path on the computer running ComicCollect' }, { key: 'priority', label: 'Priority', kind: 'number', min: -100, max: 100 }, { key: 'enabled', label: 'Enabled', kind: 'bool' });
   const vals = Object.assign({}, c, { kind, password: c.has_password, api_key: c.has_api_key });
-  $('#clform').innerHTML = `<div class=panel><h3>${id ? 'Edit ' + esc(c.name) : 'Add a download client'}</h3><p>${helpBtn(kind, 'Step-by-step: how to set up ' + k.label)}</p>${fields.map(f => field(f, vals[f.key], 'cl_')).join('')}
+  $('#clform').innerHTML = `<div class=panel><h3>${id ? 'Edit ' + esc(c.name) : 'Add a download client'}</h3><p>${helpBtn(kind, 'Step-by-step: how to set up ' + k.label)}</p>${fields.map(f => field(f, vals[f.key], 'cl_')).join('')}${k.note ? `<p class=muted>${esc(k.note)}</p>` : ''}
     <div class=acts><button class=primary id=savecl>Save</button>${id ? `<button onclick="act(()=>send('POST','/api/v2/clients/${id}/test'))">Test</button>` : ''}<button onclick="$('#clform').innerHTML=''">Cancel</button></div></div>`;
   $('#cl_kind').onchange = () => { const keep = readFields(fields, 'cl_'); Object.assign(c, keep); clForm(id, $('#cl_kind').value); };
   $('#savecl').onclick = async () => { if (await act(() => send(id ? 'PATCH' : 'POST', id ? '/api/v2/clients/' + id : '/api/v2/clients', readFields(fields, 'cl_')), 'Saved')) setTimeout(route, 500); };
@@ -217,7 +217,7 @@ async function helpPage(id) {
   for (const s of HELP) { if (s.group != group) { group = s.group; toc += `<h4>${esc(group)}</h4>`; } toc += `<a class="${s.id == cur.id ? 'on' : ''}" href="#/help/${s.id}">${esc(s.title)}</a>`; }
   const steps = cur.steps.map(st => `<li>${esc(st.text)}${st.image ? `<img src="${st.image}" alt="Screenshot"><span class=muted>Screenshot of ComicCollect with example values; your addresses and keys will differ.</span>` : ''}</li>`).join('');
   const trouble = cur.trouble.map(t => `<div class=panel><b class=danger>⚠ ${esc(t.problem)}</b><p>${esc(t.fix)}</p></div>`).join('');
-  const goto = me && me.is_admin && ['sabnzbd', 'nzbget', 'qbittorrent', 'transmission', 'deluge', 'rtorrent', 'blackhole'].includes(cur.id) ? `<p><a class=helpbtn href="#/settings/clients">Go to Settings › Download clients ›</a></p>` : '';
+  const goto = me && me.is_admin && ['sabnzbd', 'nzbget', 'qbittorrent', 'transmission', 'deluge', 'rtorrent', 'blackhole', 'jdownloader', 'jdownloader_folder'].includes(cur.id) ? `<p><a class=helpbtn href="#/settings/clients">Go to Settings › Download clients ›</a></p>` : '';
   app.innerHTML = header() + `<main><h2>Help &amp; troubleshooting</h2><div class=help><nav class=toc>${toc}</nav><article><h2 style="margin-top:0">${esc(cur.title)}</h2><p class=muted>${esc(cur.summary)}</p><ol class=steps>${steps}</ol>${goto}${trouble ? '<h3>Troubleshooting</h3>' + trouble : ''}</article></div></main>`;
   scrollTo(0, 0);
 }
