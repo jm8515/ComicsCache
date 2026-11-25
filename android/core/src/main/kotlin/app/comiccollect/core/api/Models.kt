@@ -352,6 +352,8 @@ data class ClientKind(
     val category: Boolean = false,
     @SerialName("directory_label") val directoryLabel: String? = null,
     @SerialName("key_help") val keyHelp: String? = null,
+    /** Extra setup advice for this kind, such as JDownloader's. Empty when there is none. */
+    val note: String? = null,
 )
 
 @Serializable

@@ -324,7 +324,7 @@ private fun clientFields(k: ClientKind, current: JsonObject?): List<Field> {
         if (editing && saved) "Saved. Leave empty to keep it, or type clear to remove it." else null,
     ).joinToString(" ").ifBlank { null }
     return buildList {
-        add(Field("name", "Name", value = current?.str("name") ?: k.label))
+        add(Field("name", "Name", value = current?.str("name") ?: k.label, help = k.note?.takeIf { it.isNotBlank() }))
         if (k.url) add(Field("url", "Address", value = current?.str("url").orEmpty(), help = "For example: http://192.168.1.20:8080"))
         if (k.username) add(Field("username", "User name", value = current?.str("username").orEmpty()))
         if (k.password) add(Field("password", "Password", kind = "secret", help = secretHelp(current?.bool("has_password") == true, null)))

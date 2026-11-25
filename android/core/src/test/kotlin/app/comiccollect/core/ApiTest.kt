@@ -134,7 +134,8 @@ class ApiTest {
               {"key":"language","label":"Language","kind":"select","options":[["en","English"]]},
               {"key":"ui_theme","label":"Desktop theme","kind":"select","options":["comic","noir"]},
               {"key":"server_port","label":"Port","kind":"number","min":1,"max":65535}]}],
-              "client_kinds":[{"kind":"blackhole","label":"Blackhole","url":false,"directory_label":"Folder"}],
+              "client_kinds":[{"kind":"blackhole","label":"Blackhole","url":false,"directory_label":"Folder"},
+                {"kind":"jdownloader","label":"JDownloader 2","url":true,"note":"Turn on the remote API."}],
               "indexer_kinds":[["newznab","Newznab (Usenet)"]]}""",
         )
         val schema = api.settingsSchema()
@@ -142,6 +143,8 @@ class ApiTest {
         assertEquals(listOf("en" to "English"), fields[0].choices)
         assertEquals(listOf("comic" to "comic", "noir" to "noir"), fields[1].choices)
         assertEquals(65535.0, fields[2].max)
-        assertEquals(false, schema.clientKinds.single().url)
+        assertEquals(false, schema.clientKinds[0].url)
+        assertEquals(null, schema.clientKinds[0].note)
+        assertEquals("Turn on the remote API.", schema.clientKinds[1].note)
     }
 }
