@@ -112,12 +112,14 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## 9. Platform & administration
 - ◐ Android app (`android/`, Android 8.0+): reader for CBZ, CBR (RAR4 for files on the phone), PDF, EPUB and MOBI
-  with paged, right-to-left and long-strip modes, zoom, fit options and a text reader; reading progress synced
+  with paged, right-to-left and long-strip modes, zoom, fit options and a text reader; a tablet mode (automatic on
+  tablets, switchable anywhere) with two-page spreads for comics and two pages of text side by side when the
+  screen is sideways, and text turned page by page when upright; reading progress synced
   with the server; offline copies of books, series and read lists with progress sent later; files opened from
   the phone with no server; browsing, search and filters, collections, read lists and story arcs; and every
   admin screen the web app has (libraries, series and book editing, wanted, downloads, pull list, history,
   clients, indexers, notifications, users, API keys, jobs, settings, maintenance, trash, logs). The shared code
-  (server client, formats, offline store, settings forms, themes) has 31 tests; the app itself is built on
+  (server client, formats, offline store, settings forms, themes) has 39 tests; the app itself is built on
   GitHub Actions and hasn't been tried on a phone yet.
 - ☑ Built-in Help & troubleshooting guide with step-by-step setup and screenshots for every download client,
   indexers, Prowlarr, ComicVine and the watch folder. Guide buttons sit next to each client in Settings, and the
@@ -149,4 +151,4 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## Deliverables
 - ☑ Source in a Git repository · ☑ README with install steps and screenshots · ☑ this checklist ·
-  ☑ automated tests (80 server, 31 Android) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).
+  ☑ automated tests (80 server, 39 Android) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).

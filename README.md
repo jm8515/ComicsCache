@@ -96,7 +96,12 @@ remembers its own choice). The reader stays dark in every theme.
 - **Reader:** CBZ, CBR, PDF, EPUB and MOBI. Comics turn by page (left to right or right to left, following the
   series) or scroll as a long strip for webtoons, with pinch and double-tap zoom and fit-to-screen or fit-to-width.
   EPUB and MOBI open in a text reader with a text size slider. Your place is saved to the server as you read, and
-  the next book in the series is offered at the end.
+  the next book in the series is offered at the end. Reading is full screen: tap the middle of the page to hide
+  the menus and the phone's bars.
+- **Tablet mode:** on by itself on tablets, and a switch in the reader's settings (and under Your account) turns it
+  on or off on any device. Turned sideways, comics show a left and a right page like an open book (the cover and
+  double-page scans stay alone), and books show two pages of text side by side. Upright, books turn one page at a
+  time instead of scrolling.
 - **Offline:** save a book, a series or a whole read list to the phone. Reading offline keeps your place and sends
   it to the server the next time the app can reach it.
 - **Files on the phone:** open a CBZ, CBR, PDF, EPUB or MOBI from the phone itself (or with "Open with" from another
