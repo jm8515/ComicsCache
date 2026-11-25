@@ -3,3 +3,10 @@
 *.db
 *.db-wal
 *.db-shm
+
+# Local container settings and data (see deploy/README.md)
+/deploy/.env
+/deploy/config/
+/deploy/comics/
+/deploy/manga/
+/deploy/downloads/
