@@ -12,6 +12,8 @@ post-processes shows up in the library straight away.
   series.json and ComicRack reading lists.
 - Watch series on ComicVine, follow the weekly pull list and story arcs, search Newznab/Torznab indexers and
   send releases to SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent or a blackhole folder.
+- Direct downloads (DDL) from MediaFire, Pixeldrain and other file hosts, in the host order you choose, fetched
+  by ComicCollect itself or handed to JDownloader 2.
 - Finished downloads are renamed, tagged, converted to CBZ and filed into the right series folder automatically.
 
 | Home | Reader | Series |
@@ -62,7 +64,7 @@ Edit the folders in [docker-compose.yml](docker-compose.yml) first. Data lives i
 
 ComicCollect has a built-in guide: **Help & troubleshooting** in the left-hand menu (and the ❓ button in the top
 bar). It has step-by-step setup instructions with screenshots for SABnzbd, NZBGet, qBittorrent, Transmission,
-Deluge, rTorrent and blackhole folders, plus indexers, Prowlarr, ComicVine and the watch folder. Each section ends
+Deluge, rTorrent, blackhole folders and JDownloader 2, plus indexers, Prowlarr, ComicVine and the watch folder. Each section ends
 with common problems and fixes. **Settings › Download clients** shows a guide button for every client type, and the
 client form links to the guide for the type you picked. The same guide is in the web app under **Help**.
 
@@ -106,6 +108,13 @@ you can restore from.
 **Renaming tokens:** `$Series $Issue $Year $Volume $VolumeN $Publisher $Title $Month $Type $Arc`. For example
 folder `$Series ($Year)` and file `$Series $Issue ($Year)` give `Saga (2012)/Saga 007 (2012).cbz`.
 
+**Direct downloads:** a DDL provider (Settings › Indexers, type “ddl”) returns direct file links. When several
+links match, **Settings › Downloader › Direct-download host order** decides which host is tried first (default
+`pixeldrain, mediafire, direct`; hosts you leave out are used last). ComicCollect turns MediaFire and Pixeldrain
+share pages into the file itself and refuses links that return a web page. To use a download manager instead,
+add **JDownloader 2** (its local API, port 3128) or **JDownloader 2 (folder watch)** under Settings › Download
+clients; the built-in guide shows the JDownloader settings to turn on.
+
 **Translations:** copy `i18n/en.json` to `<data folder>/i18n/<code>.json`, translate the values, and pick the
 language under **Settings › Interface**.
 
@@ -122,7 +131,7 @@ start (`browse`, `series:<id>`, `read:<id>`, `downloader`, `settings`, …).
 ## Development
 
 ```sh
-cargo test        # 60 tests: formats, scanner, downloader hand-off, HTTP server end to end, 50k-book performance…
+cargo test        # 72 tests: formats, scanner, downloader hand-off, HTTP server end to end, 50k-book performance…
 cargo build       # desktop build
 cargo build --no-default-features   # server-only build
 ```

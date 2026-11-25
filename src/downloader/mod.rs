@@ -2,6 +2,7 @@
 //! watching downloads finish, and handling failures with automatic replacements.
 
 pub mod clients;
+pub mod ddl;
 pub mod indexers;
 pub mod postprocess;
 pub mod watch;
@@ -86,6 +87,7 @@ pub fn search_issue(core: &Core, job: &JobCtx, issue_id: i64) -> Result<String, 
     }
     let mut candidates: Vec<(i64, Release)> = Vec::new();
     let mut errors = Vec::new();
+    let host_order = ddl::parse_order(&st.ddl_host_order);
     for ix in &ixs {
         for q in &queries {
             job.check()?;
@@ -96,7 +98,11 @@ pub fn search_issue(core: &Core, job: &JobCtx, issue_id: i64) -> Result<String, 
                         if blocklisted(core, &r.link) {
                             continue;
                         }
-                        if let Some(s) = score_release(&r, &series, &issue, st.min_release_size_mb, st.max_release_size_mb, st.prefer_torrent) {
+                        if let Some(mut s) = score_release(&r, &series, &issue, st.min_release_size_mb, st.max_release_size_mb, st.prefer_torrent) {
+                            if r.kind == "ddl" {
+                                // Settings › Downloader › Direct-download host order.
+                                s += ddl::host_bonus(&r.link, &host_order);
+                            }
                             if !candidates.iter().any(|(_, c)| c.link == r.link) {
                                 candidates.push((s, r));
                             }
@@ -134,21 +140,13 @@ pub fn snatch(core: &Core, issue: &Issue, series: &Series, r: &Release) -> Resul
         })
         .map_err(|e| e.to_string())?;
     let tag = format!("comiccollect-{did}");
-    let result: Result<(Option<i64>, String), String> = if r.kind == "ddl" {
-        // Direct downloads are fetched by ComicCollect itself, then post-processed straight away.
-        let dir = core.data_dir.join("downloads");
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let bytes = crate::http::get_bytes(&r.link)?;
-        let ext = match crate::imaging::mime_of(&bytes) {
-            _ if bytes.starts_with(b"Rar!") => "cbr",
-            _ if bytes.starts_with(b"%PDF") => "pdf",
-            _ => "cbz",
-        };
-        let p = dir.join(format!("{}.{ext}", naming::sanitize_path_component(&r.title)));
-        std::fs::write(&p, bytes).map_err(|e| e.to_string())?;
-        Ok((None, p.to_string_lossy().to_string()))
+    let clients: Vec<_> = clients::list(db).into_iter().filter(|c| c.enabled && clients::handles(&c.kind, &r.kind)).collect();
+    // Direct downloads go to a download manager (JDownloader) when one is set up; otherwise ComicCollect
+    // fetches the file itself and post-processes it straight away.
+    let fetch_here = r.kind == "ddl" && clients.is_empty();
+    let result: Result<(Option<i64>, String), String> = if fetch_here {
+        fetch_direct(core, r).map(|p| (None, p))
     } else {
-        let clients: Vec<_> = clients::list(db).into_iter().filter(|c| c.enabled && clients::handles(&c.kind, &r.kind)).collect();
         match clients.first() {
             None => Err(format!("No enabled download client can take {} releases", r.kind)),
             Some(cl) => clients::add(cl, &r.title, &r.link, &tag).map(|reference| (Some(cl.id), reference)),
@@ -161,7 +159,7 @@ pub fn snatch(core: &Core, issue: &Issue, series: &Series, r: &Release) -> Resul
             let msg = format!("Snatched {} from {}", r.title, r.indexer);
             crate::repo::add_history(db, "Snatched", Some(series.id), Some(issue.id), &msg);
             crate::notify::send(core, crate::notify::Event::Snatch, &msg);
-            if r.kind == "ddl" {
+            if fetch_here {
                 let _ = postprocess::process_path(core, &JobCtx::detached(), std::path::Path::new(&reference), Some(issue.id), Some(did));
             }
             bump_version();
@@ -172,6 +170,28 @@ pub fn snatch(core: &Core, issue: &Issue, series: &Series, r: &Release) -> Resul
             Err(e)
         }
     }
+}
+
+/// Downloads a direct link into the data folder's `downloads` folder. MediaFire and Pixeldrain share pages
+/// are turned into the file's own address first, and a web page (a removed file, a login wall) is refused.
+fn fetch_direct(core: &Core, r: &Release) -> Result<String, String> {
+    let dir = core.data_dir.join("downloads");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let url = ddl::resolve(&r.link)?;
+    let bytes = crate::http::get_bytes(&url)?;
+    if ddl::looks_like_web_page(&bytes) {
+        return Err(format!("{} sent a web page instead of a comic (the file may have been removed)", ddl::host_of(&r.link)));
+    }
+    let ext = if bytes.starts_with(b"Rar!") {
+        "cbr"
+    } else if bytes.starts_with(b"%PDF") {
+        "pdf"
+    } else {
+        "cbz"
+    };
+    let p = dir.join(format!("{}.{ext}", naming::sanitize_path_component(&r.title)));
+    std::fs::write(&p, bytes).map_err(|e| e.to_string())?;
+    Ok(p.to_string_lossy().to_string())
 }
 
 /// Searches for every wanted issue (of watched series that aren't paused).
