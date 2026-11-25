@@ -10,6 +10,10 @@ outside service or device (no account, hardware or network was available) · ☐
   (`http://<host>:8585/`) covers browse, search, series, reading and progress on phones and tablets.
 - ☑ Reader modes: single page, double page (wide spreads shown alone), continuous webtoon scroll; fit screen /
   width / height / original size, zoom.
+- ☑ The desktop reader opens in its own window, so the library window stays usable while you read. Opening
+  another book switches the reader window to it and brings it to the front; the top bar's 📖 button does the
+  same. The window remembers its size (and whether it was maximized). `--screenshot` keeps drawing the reader
+  inside the main window so screenshots still show it.
 - ☑ Left-to-right and right-to-left (automatic for manga tagged in ComicInfo.xml; switchable per series).
 - ☑ Dedicated EPUB reader for text books (chapters, font size, light/dark page); image-only EPUBs open in the
   comic reader.
@@ -132,4 +136,4 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## Deliverables
 - ☑ Source in a Git repository · ☑ README with install steps and screenshots · ☑ this checklist ·
-  ☑ automated tests (72) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).
+  ☑ automated tests (74) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).
