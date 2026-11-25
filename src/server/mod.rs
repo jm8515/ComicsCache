@@ -484,6 +484,138 @@ mod tests {
         assert!(agent.get(&format!("{base}/")).call().unwrap().into_string().unwrap().contains("ComicCollect"));
     }
 
+    /// Groups and hide/allow rules, end to end: hidden comics vanish from every list and every
+    /// address (pages, files, downloads, covers, OPDS, KOReader), hide beats allow, admins are exempt.
+    #[test]
+    fn hide_and_allow_rules_over_http() {
+        use serde_json::json;
+        let dir = tempfile::tempdir().unwrap();
+        let core = crate::ctx::Core::for_test(dir.path());
+        let root = crate::sample::create(dir.path()).unwrap();
+        let lib = crate::repo::create_library(&core.db, "Sample", root.to_str().unwrap(), &Default::default()).unwrap();
+        crate::scanner::scan_library(&core, &crate::jobs::JobCtx::detached(), lib, None).unwrap();
+        let admin = crate::auth::create_user(&core.db, "admin", "secret123", true).unwrap();
+        let tween = crate::auth::create_user(&core.db, "tween", "secret123", false).unwrap();
+        let key = crate::auth::create_api_key(&core.db, admin, "test").unwrap();
+        let tween_key = crate::auth::create_api_key(&core.db, tween, "kobo").unwrap();
+        let port = start_on(core.clone(), "127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{port}");
+        let agent = ureq::AgentBuilder::new().build();
+        let as_admin = |m: &str, path: &str| agent.request(m, &format!("{base}{path}")).set("X-Api-Key", &key);
+        let as_tween = |path: &str| agent.get(&format!("{base}{path}")).set("X-Api-Key", &tween_key).call();
+        let status = |r: Result<ureq::Response, ureq::Error>| match r {
+            Ok(r) => r.status(),
+            Err(ureq::Error::Status(c, _)) => c,
+            Err(e) => panic!("{e}"),
+        };
+        let names = |v: &serde_json::Value| -> Vec<String> { v["items"].as_array().unwrap().iter().map(|s| s["series"]["name"].as_str().unwrap().to_string()).collect() };
+        let tween_series = || -> serde_json::Value { as_tween("/api/v2/series?size=100").unwrap().into_json().unwrap() };
+        let series_id = |name: &str| -> i64 {
+            let all: serde_json::Value = as_admin("GET", "/api/v2/series?size=100").call().unwrap().into_json().unwrap();
+            all["items"].as_array().unwrap().iter().find(|s| s["series"]["name"] == name).unwrap()["series"]["id"].as_i64().unwrap()
+        };
+        let first_book = |sid: i64| -> i64 {
+            let b: serde_json::Value = as_admin("GET", &format!("/api/v2/series/{sid}/books")).call().unwrap().into_json().unwrap();
+            b["items"][0]["book"]["id"].as_i64().unwrap()
+        };
+        let everything: serde_json::Value = as_admin("GET", "/api/v2/series?size=100").call().unwrap().into_json().unwrap();
+        let n = names(&everything).len();
+        assert_eq!(names(&tween_series()).len(), n, "no rules yet: everything shows");
+        let moon = series_id("Moonlit Garden");
+        let star = series_id("Starlight Rangers");
+        let moon_book = first_book(moon);
+
+        // A group that hides a genre.
+        let g: serde_json::Value = as_admin("POST", "/api/v2/groups").send_json(json!({"name": "Kids", "member_ids": [tween]})).unwrap().into_json().unwrap();
+        let gid = g["id"].as_i64().unwrap();
+        assert_eq!(status(as_admin("POST", &format!("/api/v2/groups/{gid}/rules")).send_json(json!({"effect": "allow", "field": "age_rating", "value": "13"}))), 400, "an age rating can only be hidden");
+        assert_eq!(status(as_admin("POST", "/api/v2/groups").send_json(json!({"name": "kids"}))), 400, "group names are unique");
+        as_admin("POST", &format!("/api/v2/groups/{gid}/rules")).send_json(json!({"effect": "hide", "field": "genre", "value": "fantasy"})).unwrap();
+        let visible = names(&tween_series());
+        assert!(!visible.contains(&"Moonlit Garden".to_string()), "the group's hide rule applies to its members");
+        assert_eq!(visible.len(), n - 1);
+
+        // Hidden means unreachable, not just unlisted.
+        for path in [
+            format!("/api/v2/series/{moon}"),
+            format!("/api/v2/series/{moon}/books"),
+            format!("/api/v2/series/{moon}/download"),
+            format!("/api/v2/series/{moon}/thumbnail"),
+            format!("/api/v2/series/{moon}/issues"),
+            format!("/api/v2/books/{moon_book}"),
+            format!("/api/v2/books/{moon_book}/pages/0"),
+            format!("/api/v2/books/{moon_book}/file"),
+            format!("/api/v2/books/{moon_book}/thumbnail"),
+            format!("/opds/v1.2/series/{moon}"),
+            format!("/opds/v2/series/{moon}"),
+        ] {
+            assert_eq!(status(as_tween(&path)), 404, "{path} must not reach a hidden comic");
+        }
+        assert_eq!(status(agent.post(&format!("{base}/api/v2/series/{moon}/read")).set("X-Api-Key", &tween_key).call()), 404);
+        let doc = crate::server::koreader::partial_md5(std::path::Path::new(&crate::repo::book(&core.db, moon_book).unwrap().path)).unwrap();
+        assert_eq!(status(agent.put(&format!("{base}/koreader/{tween_key}/syncs/progress")).send_json(json!({"document": doc, "percentage": 0.5}))), 404, "KOReader can't sync a hidden book");
+        let search: serde_json::Value = as_tween("/api/v2/series?q=moonlit").unwrap().into_json().unwrap();
+        assert_eq!(search["total"], 0, "search doesn't find hidden comics");
+        let all: serde_json::Value = as_admin("GET", "/api/v2/series?size=100").call().unwrap().into_json().unwrap();
+        assert_eq!(names(&all).len(), n, "the admin isn't affected");
+
+        // Collections and read lists only show what's visible inside them.
+        let col: serde_json::Value = as_admin("POST", "/api/v2/collections").send_json(json!({"name": "Garden only"})).unwrap().into_json().unwrap();
+        let cid = col["id"].as_i64().unwrap();
+        as_admin("POST", &format!("/api/v2/collections/{cid}/series")).send_json(json!({"series_id": moon})).unwrap();
+        let cols: serde_json::Value = as_tween("/api/v2/collections").unwrap().into_json().unwrap();
+        assert!(cols.as_array().unwrap().iter().all(|c| c["id"] != cid), "a collection of only hidden series is hidden");
+        let opds_cols = agent.get(&format!("{base}/opds/v1.2/collections")).set("X-Api-Key", &tween_key).call().unwrap().into_string().unwrap();
+        assert!(!opds_cols.contains("Garden only"));
+
+        // An allow rule turns on an allow list: only Starlight Rangers is left.
+        let rid: serde_json::Value = as_admin("POST", &format!("/api/v2/users/{tween}/rules")).send_json(json!({"effect": "allow", "field": "series", "value": star})).unwrap().into_json().unwrap();
+        assert_eq!(names(&tween_series()), vec!["Starlight Rangers".to_string()]);
+        // Hide always beats allow.
+        as_admin("POST", &format!("/api/v2/users/{tween}/rules")).send_json(json!({"effect": "allow", "field": "series", "value": moon})).unwrap();
+        assert_eq!(names(&tween_series()), vec!["Starlight Rangers".to_string()], "the group still hides Moonlit Garden");
+        // One book of an allowed series can still be hidden.
+        let star_book = first_book(star);
+        as_admin("POST", &format!("/api/v2/users/{tween}/rules")).send_json(json!({"effect": "hide", "field": "book", "value": star_book})).unwrap();
+        let books: serde_json::Value = as_tween(&format!("/api/v2/series/{star}/books")).unwrap().into_json().unwrap();
+        assert_eq!(books["total"], 5);
+        assert_eq!(status(as_tween(&format!("/api/v2/books/{star_book}/pages/0"))), 404);
+        assert_eq!(status(as_tween(&format!("/api/v2/series/{star}/thumbnail"))), 200, "the series picture falls back to a visible book");
+        let visible: serde_json::Value = as_admin("GET", &format!("/api/v2/users/{tween}/visible")).call().unwrap().into_json().unwrap();
+        assert_eq!((visible["series"].as_i64(), visible["books"].as_i64()), (Some(1), Some(5)));
+
+        // Admins see each rule with a readable label; the restricted user never sees rule labels.
+        let users: serde_json::Value = as_admin("GET", "/api/v2/users").call().unwrap().into_json().unwrap();
+        let tu = users.as_array().unwrap().iter().find(|u| u["id"] == tween).unwrap();
+        assert_eq!(tu["group_ids"], json!([gid]));
+        assert!(tu["rules"].as_array().unwrap().iter().any(|r| r["label"] == "Genre: fantasy" && r["group_name"] == "Kids"));
+        let me: serde_json::Value = as_tween("/api/v2/me").unwrap().into_json().unwrap();
+        assert!(me.get("rules").is_none());
+        assert_eq!(status(as_tween("/api/v2/groups")), 403);
+        assert_eq!(status(as_tween("/api/v2/access/options")), 403);
+        let opts: serde_json::Value = as_admin("GET", "/api/v2/access/options").call().unwrap().into_json().unwrap();
+        assert_eq!(opts["fields"].as_array().unwrap().len(), crate::groups::RuleField::ALL.len());
+        assert!(opts["choices"]["genres"].as_array().unwrap().iter().any(|g| g == "Fantasy"));
+
+        // Admins are never limited by rules, even as group members.
+        as_admin("PATCH", &format!("/api/v2/groups/{gid}")).send_json(json!({"member_ids": [tween, admin]})).unwrap();
+        let all: serde_json::Value = as_admin("GET", "/api/v2/series?size=100").call().unwrap().into_json().unwrap();
+        assert_eq!(names(&all).len(), n);
+
+        // Removing the rules gives everything back.
+        let rid = rid["id"].as_i64().unwrap();
+        assert_eq!(status(as_admin("DELETE", &format!("/api/v2/groups/{gid}/rules/{rid}")).call()), 404, "a user's rule can't be removed through a group");
+        let tu: serde_json::Value = as_admin("GET", "/api/v2/users").call().unwrap().into_json().unwrap();
+        for r in tu.as_array().unwrap().iter().find(|u| u["id"] == tween).unwrap()["rules"].as_array().unwrap() {
+            if r["user_id"] == tween {
+                as_admin("DELETE", &format!("/api/v2/users/{tween}/rules/{}", r["id"])).call().unwrap();
+            }
+        }
+        as_admin("DELETE", &format!("/api/v2/groups/{gid}")).call().unwrap();
+        assert_eq!(names(&tween_series()).len(), n);
+        assert_eq!(status(as_tween(&format!("/api/v2/books/{moon_book}/pages/0"))), 200);
+    }
+
     #[test]
     fn cookies() {
         let mut h = HashMap::new();

@@ -86,6 +86,26 @@ client form links to the guide for the type you picked. The same guide is in the
 
 Create API keys under **Settings › Users › Edit**.
 
+### Hiding comics from some readers
+
+Each reader can be limited to some libraries, an age rating and labels (**Settings › Users › Edit**). On top of
+that, you can **hide** or **allow only** anything the library filters offer: a series, a single book, a library,
+a collection, a read list, a publisher, a genre, a tag, a label, an author, a language, an age rating, a type
+(issues, TPB…) or a file format.
+
+Rules can belong to one person (**Settings › Users › Edit › Hide or allow comics**) or to a group, for example
+"Kids" (**Settings › Groups and hiding**). Everyone in a group gets its rules on top of their own. The user form
+shows how many series and books that person can see with the saved settings.
+
+- **Hide always wins.** A hidden series stays hidden even if an Allow rule also matches it.
+- **Allow only turns everything else off.** As soon as someone (or a group they are in) has one Allow rule, they
+  only see what Allow rules match.
+- **Admins are never limited**, so nobody can lock themselves out.
+- Hidden comics are hidden everywhere: browsing, search, the home shelves, covers, collections and read lists,
+  downloads, OPDS apps, KOReader sync, the API and typed-in addresses (which answer "not found").
+
+The rules are in the REST API too (`/api/v2/groups`, `/api/v2/users/{id}/rules`, `/api/v2/access/options`).
+
 ### Look and themes
 
 Both the desktop window and the web app use the **ComiDex** design system (in `src/design-system/`):

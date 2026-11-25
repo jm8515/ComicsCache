@@ -435,6 +435,9 @@ pub fn migrate(c: &Connection) -> DbResult<()> {
         // v2: ComicVine volumes of annuals tracked alongside a main series.
         c.execute_batch("ALTER TABLE series ADD COLUMN annual_comicvine_ids TEXT NOT NULL DEFAULT ''; PRAGMA user_version=2;")?;
     }
+    // User groups and hide/allow rules. Not tied to a version number: every statement is
+    // idempotent, so it runs on each start and merges cleanly with other schema changes.
+    c.execute_batch(crate::groups::SCHEMA)?;
     Ok(())
 }
 

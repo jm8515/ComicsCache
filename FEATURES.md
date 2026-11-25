@@ -85,6 +85,14 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## 7. Users, access & security
 - ☑ Multiple users with per-library access, age-rating caps and label allow/deny rules.
+- ☑ User groups (for example Kids) and hide or allow-only rules per user and per group, on everything the
+  library filters offer: series, single books, libraries, collections, read lists, publishers, genres, tags,
+  labels, authors, languages, age ratings, type and file format. Hide always wins, any Allow rule turns
+  everything else off, group rules add to a person's own, and admins are never limited. Hidden comics stay
+  hidden in browsing, search, home shelves, covers, lists, downloads, OPDS, KOReader, the API and typed-in
+  addresses. Checked on a 50,000-book library: list pages stay under half a second with rules on.
+- ◐ Managing groups and rules under Settings › Groups and hiding and Settings › Users › Edit, in the desktop
+  window and the web app (built and tested through the API; not yet clicked through in a window or browser).
 - ☑ Username/password (Argon2), API keys (stored hashed), "remember me" sessions.
 - ◐ OAuth2 / OpenID Connect single sign-on (authorization-code flow; not tried against a live provider).
 - ☑ Admin vs. reader roles; only admins manage downloads, indexers and settings (window and API).

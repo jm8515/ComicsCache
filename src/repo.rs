@@ -80,6 +80,27 @@ pub fn books_in_series(db: &Db, series_id: i64) -> DbResult<Vec<Book>> {
     })
 }
 
+/// The books of a series the user may see, in reading order. Admins get every book, as before.
+pub fn visible_books_in_series(db: &Db, access: &Access, series_id: i64) -> DbResult<Vec<Book>> {
+    let all = books_in_series(db, series_id)?;
+    if access.is_admin {
+        return Ok(all);
+    }
+    let ids: std::collections::HashSet<i64> = db.with(|c| {
+        let mut st = c.prepare(&format!("SELECT b.id FROM books b JOIN series s ON s.id=b.series_id WHERE b.series_id=?1 AND {}", access.book_sql()))?;
+        let v = st.query_map([series_id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        Ok(v)
+    })?;
+    Ok(all.into_iter().filter(|b| ids.contains(&b.id)).collect())
+}
+
+/// True when the user may see the series (it passes their limits and rules).
+pub fn series_visible(db: &Db, access: &Access, series_id: i64) -> bool {
+    db.with(|c| c.query_row(&format!("SELECT COUNT(*) FROM series s WHERE s.id=?1 AND {}", access.series_sql()), [series_id], |r| r.get::<_, i64>(0)))
+        .map(|n| n > 0)
+        .unwrap_or(false)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum ReadStatus {
     #[default]
@@ -192,13 +213,25 @@ pub fn list_series(db: &Db, access: &Access, f: &SeriesFilter, offset: i64, limi
     db.with(|c| {
         // ?1 (the user) is only referenced by read-status filters; keep numbering stable.
         let total: i64 = c.query_row(&format!("SELECT COUNT(*) FROM series s WHERE (?1 IS NOT NULL) AND {where_sql}"), params_from_iter(p.iter()), |r| r.get(0))?;
-        let sql = format!(
-            "SELECT {}, {read_expr} AS rc, COALESCE(s.cover_book_id, (SELECT b.id FROM books b WHERE b.series_id=s.id AND b.deleted_at IS NULL ORDER BY b.is_annual, b.number_sort, b.file_name LIMIT 1)) FROM series s WHERE (?1 IS NOT NULL) AND {where_sql} ORDER BY {order} LIMIT {limit} OFFSET {offset}",
-            Series::COLS
-        );
+        let usual_cover = "COALESCE(s.cover_book_id, (SELECT b.id FROM books b WHERE b.series_id=s.id AND b.deleted_at IS NULL ORDER BY b.is_annual, b.number_sort, b.file_name LIMIT 1))";
+        // With hide/allow rules the usual cover may be a hidden book: use the first book the
+        // viewer can see instead (the usual cover when it is visible).
+        let cover = if access.has_rules() {
+            let rules = access.book_rules_sql("b", "s");
+            format!(
+                "COALESCE((SELECT b.id FROM books b WHERE b.id=s.cover_book_id AND b.deleted_at IS NULL AND {rules}), (SELECT b.id FROM books b WHERE b.series_id=s.id AND b.deleted_at IS NULL AND {rules} ORDER BY b.is_annual, b.number_sort, b.file_name LIMIT 1), {usual_cover})"
+            )
+        } else {
+            usual_cover.to_string()
+        };
+        let sql = format!("SELECT {}, {read_expr} AS rc, {cover}, {usual_cover} FROM series s WHERE (?1 IS NOT NULL) AND {where_sql} ORDER BY {order} LIMIT {limit} OFFSET {offset}", Series::COLS);
         let mut st = c.prepare(&sql)?;
         let rows = st
-            .query_map(params_from_iter(p.iter()), |r| Ok(SeriesCard { series: Series::from_row(r)?, read_count: r.get(27)?, cover_book: r.get(28)? }))?
+            .query_map(params_from_iter(p.iter()), |r| {
+                let cover_book: Option<i64> = r.get(28)?;
+                let usual: Option<i64> = r.get(29)?;
+                Ok(SeriesCard { series: Series::from_row(r)?, read_count: r.get(27)?, cover_book, cover_hidden: cover_book != usual })
+            })?
             .collect::<Result<Vec<_>, _>>()?;
         Ok((rows, total))
     })
@@ -380,8 +413,10 @@ pub fn clear_progress(db: &Db, user_id: i64, book_id: i64) -> DbResult<()> {
     Ok(())
 }
 
-pub fn mark_series(db: &Db, user_id: i64, series_id: i64, read: bool) -> DbResult<()> {
-    let books = books_in_series(db, series_id)?;
+/// Marks every book of a series that the user may see as read or unread.
+pub fn mark_series(db: &Db, access: &Access, series_id: i64, read: bool) -> DbResult<()> {
+    let user_id = access.user_id;
+    let books = visible_books_in_series(db, access, series_id)?;
     db.tx(|c| {
         for b in &books {
             if read {
@@ -434,7 +469,7 @@ pub fn facets(db: &Db, access: &Access) -> Facets {
         genres: split_unique(collect(&format!("SELECT DISTINCT s.genres FROM series s WHERE {acc} AND s.genres<>''"))),
         tags: split_unique(collect(&format!("SELECT DISTINCT s.tags FROM series s WHERE {acc} AND s.tags<>''"))),
         languages: collect(&format!("SELECT DISTINCT s.language FROM series s WHERE {acc} AND s.language<>'' ORDER BY 1")),
-        authors: split_unique(collect(&format!("SELECT DISTINCT b.writers FROM books b JOIN series s ON s.id=b.series_id WHERE {acc} AND b.writers<>'' LIMIT 5000"))),
+        authors: split_unique(collect(&format!("SELECT DISTINCT b.writers FROM books b JOIN series s ON s.id=b.series_id WHERE {} AND b.writers<>'' LIMIT 5000", access.book_sql()))),
     }
 }
 
@@ -488,6 +523,25 @@ pub fn rebuild_index(db: &Db) -> DbResult<()> {
 pub fn collections(db: &Db) -> Vec<Collection> {
     db.with(|c| {
         let mut st = c.prepare("SELECT c.id,c.name,c.ordered,(SELECT COUNT(*) FROM collection_series cs WHERE cs.collection_id=c.id) FROM collections c ORDER BY c.name COLLATE NOCASE")?;
+        let v = st.query_map([], |r| Ok(Collection { id: r.get(0)?, name: r.get(1)?, ordered: r.get(2)?, series_count: r.get(3)? }))?.collect::<Result<_, _>>()?;
+        Ok(v)
+    })
+    .unwrap_or_default()
+}
+
+/// Collections the user can see, each counting only the series they can see.
+/// A collection with nothing visible in it is left out.
+pub fn collections_for(db: &Db, access: &Access) -> Vec<Collection> {
+    if access.is_admin {
+        return collections(db);
+    }
+    let sql = format!(
+        "SELECT col.id,col.name,col.ordered,(SELECT COUNT(*) FROM collection_series cs JOIN series s ON s.id=cs.series_id WHERE cs.collection_id=col.id AND {}) FROM collections col WHERE {} ORDER BY col.name COLLATE NOCASE",
+        access.series_sql(),
+        access.collection_sql()
+    );
+    db.with(|c| {
+        let mut st = c.prepare(&sql)?;
         let v = st.query_map([], |r| Ok(Collection { id: r.get(0)?, name: r.get(1)?, ordered: r.get(2)?, series_count: r.get(3)? }))?.collect::<Result<_, _>>()?;
         Ok(v)
     })
@@ -551,6 +605,27 @@ pub fn collections_of_series(db: &Db, series_id: i64) -> Vec<i64> {
 pub fn readlists(db: &Db) -> Vec<ReadList> {
     db.with(|c| {
         let mut st = c.prepare("SELECT r.id,r.name,r.summary,(SELECT COUNT(*) FROM readlist_books rb WHERE rb.readlist_id=r.id) FROM readlists r ORDER BY r.name COLLATE NOCASE")?;
+        let v = st.query_map([], |r| Ok(ReadList { id: r.get(0)?, name: r.get(1)?, summary: r.get(2)?, book_count: r.get(3)? }))?.collect::<Result<_, _>>()?;
+        Ok(v)
+    })
+    .unwrap_or_default()
+}
+
+/// Read lists the user can see, each counting only the books they can see.
+/// A read list with nothing visible in it is left out.
+pub fn readlists_for(db: &Db, access: &Access) -> Vec<ReadList> {
+    if access.is_admin {
+        return readlists(db);
+    }
+    let hidden: Vec<String> = access.hide.iter().filter(|r| r.field == crate::groups::RuleField::ReadList).map(|r| r.value.parse::<i64>().unwrap_or(-1).to_string()).collect();
+    let not_hidden = if hidden.is_empty() { String::new() } else { format!(" AND rl.id NOT IN ({})", hidden.join(",")) };
+    let sql = format!(
+        "SELECT rl.id,rl.name,rl.summary,(SELECT COUNT(*) FROM readlist_books rb JOIN books b ON b.id=rb.book_id JOIN series s ON s.id=b.series_id WHERE rb.readlist_id=rl.id AND {}) FROM readlists rl WHERE {}{not_hidden} ORDER BY rl.name COLLATE NOCASE",
+        access.book_sql(),
+        access.readlist_sql()
+    );
+    db.with(|c| {
+        let mut st = c.prepare(&sql)?;
         let v = st.query_map([], |r| Ok(ReadList { id: r.get(0)?, name: r.get(1)?, summary: r.get(2)?, book_count: r.get(3)? }))?.collect::<Result<_, _>>()?;
         Ok(v)
     })
@@ -748,6 +823,21 @@ mod perf_tests {
         time("keep reading", &|| assert_eq!(keep_reading(&db, &access, 20).len(), 20));
         time("on deck", &|| assert_eq!(on_deck(&db, &access, 20).len(), 20));
         time("facets", &|| assert_eq!(facets(&db, &access).publishers.len(), 40));
+
+        // The same pages for a user with hide and allow rules (the slowest kind: book-level checks).
+        use crate::groups::{Rule, RuleEffect, RuleField};
+        let kid = crate::auth::Access {
+            user_id: uid,
+            hide: vec![Rule::new(RuleEffect::Hide, RuleField::Genre, "drama"), Rule::new(RuleEffect::Hide, RuleField::Author, "Writer 7"), Rule::new(RuleEffect::Hide, RuleField::Format, "pdf")],
+            allow: (0..20).map(|p| Rule::new(RuleEffect::Allow, RuleField::Publisher, &format!("Pub {p}"))).collect(),
+            ..Default::default()
+        };
+        time("series page with rules", &|| assert!(list_series(&db, &kid, &SeriesFilter::default(), 600, 120).unwrap().1 > 600));
+        time("filtered series with rules", &|| assert!(list_series(&db, &kid, &SeriesFilter { genre: "Comedy".into(), read_status: ReadStatus::Unread, ..Default::default() }, 0, 120).unwrap().1 > 0));
+        time("books page with rules", &|| assert!(list_books(&db, &kid, &BookFilter { sort: BookSort::RecentlyAdded, ..Default::default() }, 10000, 120).unwrap().1 > 10000));
+        time("keep reading with rules", &|| assert!(keep_reading(&db, &kid, 20).len() <= 20));
+        time("on deck with rules", &|| assert!(on_deck(&db, &kid, 20).len() <= 20));
+        time("facets with rules", &|| assert_eq!(facets(&db, &kid).publishers.len(), 20));
     }
 }
 
