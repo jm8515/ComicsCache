@@ -2,7 +2,11 @@ package app.comiccollect.core.api
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 // The server's JSON, as documented in docs/openapi.json. Every field has a default so an older
 // or newer server that adds or drops a field still parses.
@@ -317,10 +321,24 @@ data class SettingsField(
     val min: Double? = null,
     val max: Double? = null,
     val suffix: String? = null,
-    val options: List<List<String>> = emptyList(),
+    /** Choices for a select, as [value, label] pairs or plain values (the server sends both). */
+    val options: List<JsonElement> = emptyList(),
     val nullable: Boolean = false,
     val numeric: Boolean = false,
-)
+) {
+    /** Each choice as (value, label). */
+    val choices: List<Pair<String, String>>
+        get() = options.mapNotNull { o ->
+            when (o) {
+                is JsonArray -> {
+                    val parts = o.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                    parts.firstOrNull()?.let { it to (parts.getOrNull(1) ?: it) }
+                }
+                is JsonPrimitive -> o.contentOrNull?.let { it to it }
+                else -> null
+            }
+        }
+}
 
 @Serializable
 data class ClientKind(

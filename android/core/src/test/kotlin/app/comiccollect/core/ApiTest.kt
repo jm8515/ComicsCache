@@ -126,4 +126,22 @@ class ApiTest {
         assertEquals("/api/v2/watchlist", watch.path)
         assertTrue(watch.body.readUtf8().contains("\"want\":\"all\""))
     }
+
+    @Test
+    fun settingsChoicesAcceptPairsAndPlainValues() = runBlocking {
+        reply(
+            """{"groups":[{"id":"interface","title":"Interface","fields":[
+              {"key":"language","label":"Language","kind":"select","options":[["en","English"]]},
+              {"key":"ui_theme","label":"Desktop theme","kind":"select","options":["comic","noir"]},
+              {"key":"server_port","label":"Port","kind":"number","min":1,"max":65535}]}],
+              "client_kinds":[{"kind":"blackhole","label":"Blackhole","url":false,"directory_label":"Folder"}],
+              "indexer_kinds":[["newznab","Newznab (Usenet)"]]}""",
+        )
+        val schema = api.settingsSchema()
+        val fields = schema.groups.single().fields
+        assertEquals(listOf("en" to "English"), fields[0].choices)
+        assertEquals(listOf("comic" to "comic", "noir" to "noir"), fields[1].choices)
+        assertEquals(65535.0, fields[2].max)
+        assertEquals(false, schema.clientKinds.single().url)
+    }
 }
