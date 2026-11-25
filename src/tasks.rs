@@ -8,13 +8,7 @@ use std::time::{Duration, Instant};
 
 /// Jobs need an owned core; every public function here takes `&Core` living inside an Arc.
 fn arc(core: &Core) -> CoreRef {
-    CORE.get().cloned().unwrap_or_else(|| panic!("tasks used before init({:?})", core.data_dir))
-}
-
-static CORE: std::sync::OnceLock<CoreRef> = std::sync::OnceLock::new();
-
-pub fn init(core: &CoreRef) {
-    let _ = CORE.set(core.clone());
+    core.arc()
 }
 
 pub fn scan_library(core: &Core, library_id: i64) -> Option<u64> {

@@ -74,7 +74,7 @@ client form links to the guide for the type you picked. The same guide is in the
 | A phone or tablet browser | `http://<computer>:8585/`: browse, search, read and save progress. Admins also get **Settings** (every setting the desktop window has) and **Help**. In the desktop window, click **Open the web app** (bottom of the left-hand menu) to open it already signed in. |
 | OPDS apps (Panels, Chunky, KyBook, Moon+…) | `http://<computer>:8585/opds/v1.2/catalog` or `/opds/v2/catalog`, with your username and password. Page streaming (OPDS-PSE) is supported. |
 | KOReader | Progress sync → custom server `http://<computer>:8585/koreader/<API key>` (any username/password). |
-| Scripts | REST API at `/api/v2`, documented at `/api/docs` and in [docs/openapi.json](docs/openapi.json). Send `X-Api-Key: <key>`. |
+| Scripts and apps | REST API at `/api/v2`, documented at `/api/docs` and in [docs/openapi.json](docs/openapi.json). Send `X-Api-Key: <key>`, or sign in with `POST /api/v2/login` and send `Authorization: Bearer <token>`. Everything the desktop window can do has a route, including adding a file to a series (`POST /api/v2/series/{id}/files?name=<file>`, 64 MB at most). |
 
 Create API keys under **Settings › Users › Edit**.
 

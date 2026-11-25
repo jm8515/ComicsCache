@@ -93,6 +93,11 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## 8. Sync, integrations & API
 - ☑ REST API for every feature, OpenAPI 3 document (`/api/v2/openapi.json`, `docs/openapi.json`), API-key auth.
+  Every action in the desktop window has a route, so phone and tablet apps can manage the library too: series
+  tools (comics.org lookup, copy details up, tag every file, remake thumbnails, pick the cover), adding a file to a
+  series (`POST /api/v2/series/{id}/files`, 64 MB at most, never replaces a file), read-list order, story-arc
+  options, RSS / watchlist / download checks, marking a download failed, logs, missing files, duplicate files and
+  pages, JSON import and restoring a saved backup. A test exercises each of them.
 - ☑ OPDS 1.2 and OPDS 2 catalogs with OPDS-PSE page streaming and a reading-progression endpoint.
 - ☐ Kobo sync: removed at your request.
 - ☑ KOReader progress sync (kosync protocol, partial-MD5 and file-name matching).
@@ -132,4 +137,4 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## Deliverables
 - ☑ Source in a Git repository · ☑ README with install steps and screenshots · ☑ this checklist ·
-  ☑ automated tests (60) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).
+  ☑ automated tests (73) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).
