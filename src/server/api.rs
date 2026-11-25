@@ -158,7 +158,9 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             Ok(Reply::json(&json!({"token": token, "user": user_json(&user)})).with_header("Set-Cookie", &format!("cc_session={token}; Path=/; HttpOnly; SameSite=Lax{max_age}")))
         }
         ("POST", ["logout"]) => {
-            if let Some(t) = super::cookie(&req.headers, "cc_session") {
+            // Browsers sign out with the session cookie; apps send the same token as a Bearer header.
+            let bearer = req.headers.get("authorization").and_then(|a| a.strip_prefix("Bearer ")).map(|t| t.trim().to_string());
+            if let Some(t) = super::cookie(&req.headers, "cc_session").or(bearer) {
                 auth::end_session(db, &t);
             }
             Ok(Reply::ok().with_header("Set-Cookie", "cc_session=; Path=/; Max-Age=0"))

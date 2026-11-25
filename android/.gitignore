@@ -1,0 +1,12 @@
+# Gradle and Android Studio output
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+*.apk
+*.aab
+# Tokens are copied in from src/design-system at build time.
+app/src/main/assets/comidex/

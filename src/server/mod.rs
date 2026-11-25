@@ -409,6 +409,9 @@ mod tests {
         assert!(names.contains(&"Starlight Rangers".to_string()));
         assert!(!names.contains(&"Iron Harbor".to_string()), "age restriction applies");
         assert!(matches!(agent.get(&format!("{base}/api/v2/settings")).set("Authorization", &format!("Bearer {tok}")).call(), Err(ureq::Error::Status(403, _))));
+        // An app signs out with its Bearer token, and the token stops working.
+        assert!(agent.post(&format!("{base}/api/v2/logout")).set("Authorization", &format!("Bearer {tok}")).call().is_ok());
+        assert!(matches!(agent.get(&format!("{base}/api/v2/me")).set("Authorization", &format!("Bearer {tok}")).call(), Err(ureq::Error::Status(401, _))));
 
         // Browsing, search and page streaming.
         let all = json("/api/v2/series?q=starlight");
