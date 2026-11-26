@@ -408,7 +408,8 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("GET", ["series", sid, "collections"]) => {
             let s = visible_series(req, id(sid)?)?;
             let ids = repo::collections_of_series(db, s.id);
-            let rows: Vec<Collection> = repo::collections(db).into_iter().filter(|c| ids.contains(&c.id)).collect();
+            // Counted like GET /collections: only the series this person can see.
+            let rows: Vec<Collection> = repo::collections_for(db, &req.access()?).into_iter().filter(|c| ids.contains(&c.id)).collect();
             Ok(Reply::json(&serde_json::to_value(rows).unwrap()))
         }
         ("POST", ["series", sid, "gcd"]) => {
