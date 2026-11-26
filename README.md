@@ -78,7 +78,7 @@ client form links to the guide for the type you picked. The same guide is in the
 
 | From | How |
 |---|---|
-| The desktop window | Everything: reading, browsing, downloader, settings, maintenance. |
+| The desktop window | Everything: reading, browsing, downloader, settings, maintenance. Books open in a reader window of their own, so the library window stays free to use while you read. |
 | A phone or tablet browser | `http://<computer>:8585/`: browse, search, read and save progress. Admins also get **Settings** (every setting the desktop window has) and **Help**. In the desktop window, click **Open the web app** (bottom of the left-hand menu) to open it already signed in. |
 | OPDS apps (Panels, Chunky, KyBook, Moon+…) | `http://<computer>:8585/opds/v1.2/catalog` or `/opds/v2/catalog`, with your username and password. Page streaming (OPDS-PSE) is supported. |
 | KOReader | Progress sync → custom server `http://<computer>:8585/koreader/<API key>` (any username/password). |
@@ -138,7 +138,7 @@ start (`browse`, `series:<id>`, `read:<id>`, `downloader`, `settings`, …).
 ## Development
 
 ```sh
-cargo test        # 72 tests: formats, scanner, downloader hand-off, HTTP server end to end, 50k-book performance…
+cargo test        # 74 tests: formats, scanner, downloader hand-off, HTTP server end to end, 50k-book performance…
 cargo build       # desktop build
 cargo build --no-default-features   # server-only build
 ```
