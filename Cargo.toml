@@ -44,7 +44,7 @@ tiny_http = "0.12"
 ureq = { version = "2", features = ["json"] }
 urlencoding = "2"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
-webpki-roots = "0.26"
+webpki-roots = "1.0"
 md5 = "0.7"
 
 # General
