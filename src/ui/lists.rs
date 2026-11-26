@@ -23,8 +23,8 @@ pub struct State {
 fn refresh(app: &mut App) {
     let db = &app.core.db;
     let st = &mut app.lists;
-    st.collections = crate::repo::collections(db);
-    st.readlists = crate::repo::readlists(db);
+    st.collections = crate::repo::collections_for(db, &app.access);
+    st.readlists = crate::repo::readlists_for(db, &app.access);
     if let Some(c) = st.selected_collection {
         st.col_series = crate::repo::list_series(db, &app.access, &crate::repo::SeriesFilter { collection_id: Some(c), ..Default::default() }, 0, 10000).map(|x| x.0).unwrap_or_default();
     }

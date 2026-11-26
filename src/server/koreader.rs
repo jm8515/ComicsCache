@@ -29,11 +29,14 @@ pub fn partial_md5(path: &Path) -> Option<String> {
     Some(format!("{:x}", ctx.compute()))
 }
 
-fn find_book(req: &Req, document: &str) -> Option<crate::models::Book> {
+/// The book KOReader means by `document`, if the user may see it. A hidden book is treated as
+/// not in the library, so KOReader can't read or change its progress.
+fn find_book(req: &Req, access: &crate::auth::Access, document: &str) -> Option<crate::models::Book> {
     let db = &req.core.db;
+    let visible = |id: i64| repo::book_card_by_id(db, access, id).map(|c| c.book);
     let id: Option<i64> = db.with(|c| c.query_row("SELECT id FROM books WHERE koreader_hash=?1 AND deleted_at IS NULL", [document], |r| r.get(0)).optional()).ok().flatten();
     if let Some(id) = id {
-        return repo::book(db, id);
+        return visible(id);
     }
     // Fall back to KOReader's "file name" matching method.
     let rows: Vec<(i64, String)> = db
@@ -43,11 +46,12 @@ fn find_book(req: &Req, document: &str) -> Option<crate::models::Book> {
             Ok(v)
         })
         .unwrap_or_default();
-    rows.into_iter().find(|(_, n)| format!("{:x}", md5::compute(n.as_bytes())) == document).and_then(|(id, _)| repo::book(db, id))
+    rows.into_iter().filter(|(_, n)| format!("{:x}", md5::compute(n.as_bytes())) == document).find_map(|(id, _)| visible(id))
 }
 
 pub fn handle(req: &Req, key: &str, rest: &[&str]) -> Handled {
     let user = crate::auth::user_for_api_key(&req.core.db, key).ok_or_else(|| Reply::error(401, "Unknown API key in the sync address"))?;
+    let access = crate::auth::Access::for_user(&user);
     let db = &req.core.db;
     match (req.method.as_str(), rest) {
         ("GET", ["users", "auth"]) => Ok(Reply::json(&json!({"authorized": "OK"}))),
@@ -55,7 +59,7 @@ pub fn handle(req: &Req, key: &str, rest: &[&str]) -> Handled {
         ("PUT", ["syncs", "progress"]) => {
             let b = req.json()?;
             let document = b["document"].as_str().unwrap_or("").to_string();
-            let book = find_book(req, &document).ok_or_else(|| Reply::error(404, "This book isn't in the ComicCollect library"))?;
+            let book = find_book(req, &access, &document).ok_or_else(|| Reply::error(404, "This book isn't in the ComicCollect library"))?;
             let pct = b["percentage"].as_f64().unwrap_or(0.0);
             let page = ((book.page_count.max(1) as f64) * pct).floor() as i64;
             let locator = json!({"koreader": b["progress"], "percentage": pct, "device_id": b["device_id"]}).to_string();
@@ -63,7 +67,7 @@ pub fn handle(req: &Req, key: &str, rest: &[&str]) -> Handled {
             Ok(Reply::json(&json!({"document": document, "timestamp": chrono::Utc::now().timestamp()})))
         }
         ("GET", ["syncs", "progress", document]) => {
-            let Some(book) = find_book(req, document) else { return Ok(Reply::json(&json!({}))) };
+            let Some(book) = find_book(req, &access, document) else { return Ok(Reply::json(&json!({}))) };
             let Some(p) = repo::progress(db, user.id, book.id) else { return Ok(Reply::json(&json!({}))) };
             let loc: serde_json::Value = serde_json::from_str(&p.locator).unwrap_or_default();
             let pct = loc["percentage"].as_f64().unwrap_or(if p.completed { 1.0 } else { (p.page as f64 + 1.0) / book.page_count.max(1) as f64 });

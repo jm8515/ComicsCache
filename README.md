@@ -50,15 +50,21 @@ COMICCOLLECT_LIBRARIES="Comics=/srv/comics;Manga=/srv/manga" \
 The admin password is printed on first start if you don't set one. Run it as a service (systemd, NSSM on
 Windows, launchd on macOS) to keep it running.
 
-### Docker (amd64 and arm64)
+### Docker or Podman (amd64 and arm64)
+
+Step-by-step instructions for Docker, Docker Compose, Podman and Podman as a systemd service are in
+[deploy/README.md](deploy/README.md), and every environment variable is listed in
+[deploy/ENVIRONMENT.md](deploy/ENVIRONMENT.md). The short version:
 
 ```sh
-docker compose up -d                 # uses the sample docker-compose.yml
-# or build a multi-arch image yourself:
-docker buildx build --platform linux/amd64,linux/arm64 -t comiccollect:latest .
+cd deploy
+cp .env.example .env                 # set the admin password, time zone and your folders
+mkdir -p config && sudo chown -R 1000:1000 config
+docker compose up -d --build         # or: podman compose up -d --build
 ```
 
-Edit the folders in [docker-compose.yml](docker-compose.yml) first. Data lives in `/config`.
+Data lives in `/config`. The older [docker-compose.yml](docker-compose.yml) in the repository root still works
+for a quick start.
 
 ## Help & troubleshooting
 
@@ -72,7 +78,7 @@ client form links to the guide for the type you picked. The same guide is in the
 
 | From | How |
 |---|---|
-| The desktop window | Everything: reading, browsing, downloader, settings, maintenance. |
+| The desktop window | Everything: reading, browsing, downloader, settings, maintenance. Books open in a reader window of their own, so the library window stays free to use while you read. |
 | The Android app | Reads CBZ, CBR, PDF, EPUB and MOBI from your server, saved offline, or straight from the phone, and has every management screen for admins. See [The Android app](#the-android-app). |
 | A phone or tablet browser | `http://<computer>:8585/`: browse, search, read and save progress. Admins also get **Settings** (every setting the desktop window has) and **Help**. In the desktop window, click **Open the web app** (bottom of the left-hand menu) to open it already signed in. |
 | OPDS apps (Panels, Chunky, KyBook, Moon+…) | `http://<computer>:8585/opds/v1.2/catalog` or `/opds/v2/catalog`, with your username and password. Page streaming (OPDS-PSE) is supported. |
@@ -80,6 +86,26 @@ client form links to the guide for the type you picked. The same guide is in the
 | Scripts and apps | REST API at `/api/v2`, documented at `/api/docs` and in [docs/openapi.json](docs/openapi.json). Send `X-Api-Key: <key>`, or sign in with `POST /api/v2/login` and send `Authorization: Bearer <token>`. Everything the desktop window can do has a route, including adding a file to a series (`POST /api/v2/series/{id}/files?name=<file>`, 64 MB at most). |
 
 Create API keys under **Settings › Users › Edit**.
+
+### Hiding comics from some readers
+
+Each reader can be limited to some libraries, an age rating and labels (**Settings › Users › Edit**). On top of
+that, you can **hide** or **allow only** anything the library filters offer: a series, a single book, a library,
+a collection, a read list, a publisher, a genre, a tag, a label, an author, a language, an age rating, a type
+(issues, TPB…) or a file format.
+
+Rules can belong to one person (**Settings › Users › Edit › Hide or allow comics**) or to a group, for example
+"Kids" (**Settings › Groups and hiding**). Everyone in a group gets its rules on top of their own. The user form
+shows how many series and books that person can see with the saved settings.
+
+- **Hide always wins.** A hidden series stays hidden even if an Allow rule also matches it.
+- **Allow only turns everything else off.** As soon as someone (or a group they are in) has one Allow rule, they
+  only see what Allow rules match.
+- **Admins are never limited**, so nobody can lock themselves out.
+- Hidden comics are hidden everywhere: browsing, search, the home shelves, covers, collections and read lists,
+  downloads, OPDS apps, KOReader sync, the API and typed-in addresses (which answer "not found").
+
+The rules are in the REST API too (`/api/v2/groups`, `/api/v2/users/{id}/rules`, `/api/v2/access/options`).
 
 ### Look and themes
 
@@ -138,7 +164,8 @@ database, and secrets (API keys, passwords) are encrypted with a key kept in `se
 | Data folder | Windows `%APPDATA%\ComicCollect`, macOS `~/Library/Application Support/ComicCollect`, Linux `~/.local/share/ComicCollect`; override with `--data-dir` or `COMICCOLLECT_DATA`. Holds `comiccollect.db`, `thumbnails/`, `logs/`, `backups/`, `i18n/`. |
 | `COMICCOLLECT_ADMIN_PASSWORD` | Password for the first admin account. |
 | `COMICCOLLECT_LIBRARIES` | First start: `Name=/path;Other=/path2` libraries to create. |
-| `COMICCOLLECT_COMICVINE_KEY` | Your ComicVine API key. |
+| `COMICCOLLECT_COMICVINE_KEY` | Your ComicVine API key (used until a key is saved in Settings). |
+| `TZ` | Time zone in containers. Full details of every variable: [deploy/ENVIRONMENT.md](deploy/ENVIRONMENT.md). |
 | `--port` | Network server port (default 8585). |
 
 **Safety:** ComicCollect never renames, tags, converts or deletes files in your libraries unless **Settings ›
@@ -171,7 +198,7 @@ start (`browse`, `series:<id>`, `read:<id>`, `downloader`, `settings`, …).
 ## Development
 
 ```sh
-cargo test        # 80 tests: formats, scanner, downloader hand-off, HTTP server end to end, 50k-book performance…
+cargo test        # 86 tests: formats, scanner, downloader hand-off, HTTP server end to end, 50k-book performance…
 cargo build       # desktop build
 cargo build --no-default-features   # server-only build
 ```

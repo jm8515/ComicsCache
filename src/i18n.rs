@@ -80,6 +80,16 @@ mod tests {
     }
 
     #[test]
+    fn hide_and_allow_screens_have_english_text() {
+        // These keys are picked at run time, so the test above can't see them.
+        let mut keys: Vec<&str> = crate::groups::RuleField::ALL.iter().map(|f| f.i18n_key()).collect();
+        keys.extend(["rule.search_series", "rule.search_books", "rule.pick_first", "rule.need_value", "rule.nothing_to_pick", "rule.choose"]);
+        for k in keys {
+            assert!(super::english().contains_key(k), "missing i18n key {k}");
+        }
+    }
+
+    #[test]
     fn english_loads() {
         assert_eq!(super::t("nav.home"), "Home");
     }
