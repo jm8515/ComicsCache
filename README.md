@@ -7,7 +7,8 @@ comic downloader and library manager**. It has one database, one user system and
 post-processes shows up in the library straight away.
 
 - Read CBZ, CBR (RAR4/RAR5), PDF, EPUB and MOBI in a fast desktop reader, a phone-friendly web reader, or any
-  OPDS / KOReader app.
+  OPDS / KOReader app. Both readers go full screen and have a book layout: a left and a right page side by side
+  when the screen is wider than tall, for comics and for EPUB text.
 - Organise libraries, series, collections and read lists; edit metadata; import ComicInfo.xml, EPUB details,
   series.json and ComicRack reading lists.
 - Watch series on ComicVine, follow the weekly pull list and story arcs, search Newznab/Torznab indexers and
@@ -193,7 +194,7 @@ start (`browse`, `series:<id>`, `read:<id>`, `downloader`, `settings`, …).
 ## Development
 
 ```sh
-cargo test        # 86 tests: formats, scanner, downloader hand-off, HTTP server end to end, 50k-book performance…
+cargo test        # 96 tests: formats, scanner, downloader hand-off, HTTP server end to end, 50k-book performance…
 cargo build       # desktop build
 cargo build --no-default-features   # server-only build
 ```
