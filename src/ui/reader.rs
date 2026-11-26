@@ -5,7 +5,7 @@
 mod book;
 
 use super::widgets::*;
-use super::{App, Page};
+use super::App;
 use crate::auth::Access;
 use crate::ctx::CoreRef;
 use crate::formats::epub::{Block, Epub};
@@ -207,6 +207,16 @@ impl ReaderState {
         st.req = Some(req_tx);
         st.res = Some(res_rx);
         Ok(st)
+    }
+
+    /// The series and book title, for the reader window's title bar.
+    pub fn title(&self) -> String {
+        let book = self.book.display_title();
+        if self.series_name.is_empty() {
+            book
+        } else {
+            format!("{}  {book}", self.series_name)
+        }
     }
 
     /// Moves to a page (used when opening a book at a specific page).
@@ -461,11 +471,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         return;
     }
     if close {
-        app.reader = None;
-        app.go_back();
-        if matches!(app.page, Page::Reader(_)) {
-            app.page = Page::Home;
-        }
+        app.close_reader(ctx);
     }
 }
 
@@ -784,8 +790,7 @@ fn show_epub(app: &mut App, ctx: &egui::Context) {
     }
     if close {
         leave_fullscreen(ctx, &mut r.fs_entered);
-        app.reader = None;
-        app.go_back();
+        app.close_reader(ctx);
     }
 }
 

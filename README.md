@@ -79,13 +79,33 @@ client form links to the guide for the type you picked. The same guide is in the
 
 | From | How |
 |---|---|
-| The desktop window | Everything: reading, browsing, downloader, settings, maintenance. |
+| The desktop window | Everything: reading, browsing, downloader, settings, maintenance. Books open in a reader window of their own, so the library window stays free to use while you read. |
 | A phone or tablet browser | `http://<computer>:8585/`: browse, search, read and save progress. Admins also get **Settings** (every setting the desktop window has) and **Help**. In the desktop window, click **Open the web app** (bottom of the left-hand menu) to open it already signed in. |
 | OPDS apps (Panels, Chunky, KyBook, Moon+…) | `http://<computer>:8585/opds/v1.2/catalog` or `/opds/v2/catalog`, with your username and password. Page streaming (OPDS-PSE) is supported. |
 | KOReader | Progress sync → custom server `http://<computer>:8585/koreader/<API key>` (any username/password). |
 | Scripts | REST API at `/api/v2`, documented at `/api/docs` and in [docs/openapi.json](docs/openapi.json). Send `X-Api-Key: <key>`. |
 
 Create API keys under **Settings › Users › Edit**.
+
+### Hiding comics from some readers
+
+Each reader can be limited to some libraries, an age rating and labels (**Settings › Users › Edit**). On top of
+that, you can **hide** or **allow only** anything the library filters offer: a series, a single book, a library,
+a collection, a read list, a publisher, a genre, a tag, a label, an author, a language, an age rating, a type
+(issues, TPB…) or a file format.
+
+Rules can belong to one person (**Settings › Users › Edit › Hide or allow comics**) or to a group, for example
+"Kids" (**Settings › Groups and hiding**). Everyone in a group gets its rules on top of their own. The user form
+shows how many series and books that person can see with the saved settings.
+
+- **Hide always wins.** A hidden series stays hidden even if an Allow rule also matches it.
+- **Allow only turns everything else off.** As soon as someone (or a group they are in) has one Allow rule, they
+  only see what Allow rules match.
+- **Admins are never limited**, so nobody can lock themselves out.
+- Hidden comics are hidden everywhere: browsing, search, the home shelves, covers, collections and read lists,
+  downloads, OPDS apps, KOReader sync, the API and typed-in addresses (which answer "not found").
+
+The rules are in the REST API too (`/api/v2/groups`, `/api/v2/users/{id}/rules`, `/api/v2/access/options`).
 
 ### Look and themes
 
@@ -139,7 +159,7 @@ start (`browse`, `series:<id>`, `read:<id>`, `downloader`, `settings`, …).
 ## Development
 
 ```sh
-cargo test        # 79 tests: formats, scanner, downloader hand-off, HTTP server end to end, 50k-book performance…
+cargo test        # 87 tests: formats, scanner, downloader hand-off, HTTP server end to end, 50k-book performance…
 cargo build       # desktop build
 cargo build --no-default-features   # server-only build
 ```

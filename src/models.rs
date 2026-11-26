@@ -147,6 +147,10 @@ pub struct SeriesCard {
     pub series: Series,
     pub read_count: i64,
     pub cover_book: Option<i64>,
+    /// True when the viewer's rules hide the book the series picture is made from. Show
+    /// `cover_book`'s own picture instead (it is the first book they can see).
+    #[serde(skip)]
+    pub cover_hidden: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -261,6 +265,12 @@ pub struct User {
     pub labels_allow: String,
     pub labels_exclude: String,
     pub locale: String,
+    /// Groups the user belongs to.
+    #[serde(default)]
+    pub group_ids: Vec<i64>,
+    /// Hide and allow rules that apply to the user: their own plus their groups'.
+    #[serde(default)]
+    pub rules: Vec<crate::groups::Rule>,
 }
 
 #[derive(Clone, Debug, Serialize)]

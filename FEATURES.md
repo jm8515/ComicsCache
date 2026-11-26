@@ -14,6 +14,10 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ Full screen in the desktop window (button, F or F11; Escape leaves full screen first) and in the web reader
   (button or F; tap the middle of the page to hide the toolbar). Web full screen was checked in headless Chrome;
   the desktop window was checked on screen.
+- ☑ The desktop reader opens in its own window, so the library window stays usable while you read. Opening
+  another book switches the reader window to it and brings it to the front; the top bar's 📖 button does the
+  same. The window remembers its size (and whether it was maximized). `--screenshot` keeps drawing the reader
+  inside the main window so screenshots still show it.
 - ☑ Left-to-right and right-to-left (automatic for manga tagged in ComicInfo.xml; switchable per series).
 - ☑ Dedicated EPUB reader for text books (chapters, font size, light/dark page); image-only EPUBs open in the
   comic reader. Two layouts: Scroll (one column per chapter) or Book pages (the chapter split into pages you turn
@@ -92,6 +96,14 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## 7. Users, access & security
 - ☑ Multiple users with per-library access, age-rating caps and label allow/deny rules.
+- ☑ User groups (for example Kids) and hide or allow-only rules per user and per group, on everything the
+  library filters offer: series, single books, libraries, collections, read lists, publishers, genres, tags,
+  labels, authors, languages, age ratings, type and file format. Hide always wins, any Allow rule turns
+  everything else off, group rules add to a person's own, and admins are never limited. Hidden comics stay
+  hidden in browsing, search, home shelves, covers, lists, downloads, OPDS, KOReader, the API and typed-in
+  addresses. Checked on a 50,000-book library: list pages stay under half a second with rules on.
+- ◐ Managing groups and rules under Settings › Groups and hiding and Settings › Users › Edit, in the desktop
+  window and the web app (built and tested through the API; not yet clicked through in a window or browser).
 - ☑ Username/password (Argon2), API keys (stored hashed), "remember me" sessions.
 - ◐ OAuth2 / OpenID Connect single sign-on (authorization-code flow; not tried against a live provider).
 - ☑ Admin vs. reader roles; only admins manage downloads, indexers and settings (window and API).
@@ -139,4 +151,4 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## Deliverables
 - ☑ Source in a Git repository · ☑ README with install steps and screenshots · ☑ this checklist ·
-  ☑ automated tests (79) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).
+  ☑ automated tests (87) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).

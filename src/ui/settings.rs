@@ -5,6 +5,7 @@ use super::widgets::*;
 use super::{App, Confirm, ConfirmAction};
 use crate::ctx::CoreRef;
 use crate::downloader::{clients, indexers};
+use crate::groups::{self, Owner, Rule, RuleEffect, RuleField};
 use crate::i18n::t;
 use crate::models::*;
 use crate::settings::{AppSettings, DuplicateRule};
@@ -15,6 +16,7 @@ pub enum Tab {
     #[default]
     Libraries,
     Users,
+    Groups,
     Server,
     Metadata,
     Downloader,
@@ -39,9 +41,54 @@ pub struct State {
     cl_edit: Option<clients::Client>,
     n_edit: Option<crate::notify::Notifier>,
     test: Option<Pending<String>>,
+    group_edit: Option<groups::Group>,
+    new_group: (String, String),
+    rule: RuleDraft,
+    /// Values offered when adding a rule, read once per editor so a big library isn't queried every frame.
+    rule_choices: Option<groups::Choices>,
+    /// (user id, series, books) the user being edited can see, worked out after each change.
+    visible: Option<(i64, i64, i64)>,
+}
+
+/// The "add a rule" row while it is being filled in.
+struct RuleDraft {
+    effect: RuleEffect,
+    field: RuleField,
+    value: String,
+    /// The series or book that was picked, by name.
+    picked: String,
+    query: String,
+    hits_for: String,
+    hits: Vec<(i64, String)>,
+}
+
+impl Default for RuleDraft {
+    fn default() -> Self {
+        RuleDraft { effect: RuleEffect::Hide, field: RuleField::Series, value: String::new(), picked: String::new(), query: String::new(), hits_for: String::new(), hits: Vec::new() }
+    }
 }
 
 impl State {
+    /// Opens a group's editor (the `--page group-form:<id>` option, for pictures of it).
+    pub fn open_group(&mut self, core: &CoreRef, id: i64) {
+        self.tab = Tab::Groups;
+        self.group_edit = groups::get_group(&core.db, id);
+        self.reset_rule_editor();
+    }
+
+    /// Opens a user's editor (the `--page user-form:<id>` option).
+    pub fn open_user(&mut self, core: &CoreRef, id: i64) {
+        self.tab = Tab::Users;
+        self.user_edit = crate::auth::get_user(&core.db, id);
+        self.reset_rule_editor();
+    }
+
+    fn reset_rule_editor(&mut self) {
+        self.rule = RuleDraft::default();
+        self.rule_choices = None;
+        self.visible = None;
+    }
+
     /// Opens the download-client form filled with typical example values (used for the guide's pictures).
     pub fn open_client_example(&mut self, kind: &str) {
         let (url, user, cat, dir) = match kind {
@@ -90,6 +137,11 @@ impl State {
             cl_edit: None,
             n_edit: None,
             test: None,
+            group_edit: None,
+            new_group: (String::new(), String::new()),
+            rule: RuleDraft::default(),
+            rule_choices: None,
+            visible: None,
         }
     }
 }
@@ -155,6 +207,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         for (tab, label) in [
             (Tab::Libraries, t("set.libraries")),
             (Tab::Users, t("set.users")),
+            (Tab::Groups, t("set.groups")),
             (Tab::Server, t("set.server")),
             (Tab::Metadata, t("set.metadata")),
             (Tab::Downloader, t("set.downloader")),
@@ -175,6 +228,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     egui::ScrollArea::vertical().id_salt(("settings", app.settings_ui.tab as u8)).auto_shrink([false, false]).show(ui, |ui| match app.settings_ui.tab {
         Tab::Libraries => libraries(app, ui),
         Tab::Users => users(app, ui),
+        Tab::Groups => groups_tab(app, ui),
         Tab::Server => {
             let d = &mut app.settings_ui.draft;
             form(ui, "server", |ui| {
@@ -432,6 +486,7 @@ fn libraries(app: &mut App, ui: &mut egui::Ui) {
 fn users(app: &mut App, ui: &mut egui::Ui) {
     let core = app.core.clone();
     let libs = crate::repo::libraries(&core.db);
+    let all_groups = groups::list_groups(&core.db);
     for u in crate::auth::list_users(&core.db) {
         frame_panel().show(ui, |ui| {
             ui.horizontal(|ui| {
@@ -450,6 +505,13 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
                 if !u.labels_exclude.is_empty() {
                     limits.push(format!("not: {}", u.labels_exclude));
                 }
+                let in_groups: Vec<&str> = all_groups.iter().filter(|g| u.group_ids.contains(&g.id)).map(|g| g.name.as_str()).collect();
+                if !in_groups.is_empty() {
+                    limits.push(in_groups.join(", "));
+                }
+                if !u.is_admin && !u.rules.is_empty() {
+                    limits.push(format!("{} {}", u.rules.len(), t("rule.count")));
+                }
                 muted(ui, limits.join(" · "));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if u.id != app.user.id && ui.add(egui::Button::new(RichText::new(t("action.delete")).color(pal().bad))).clicked() {
@@ -458,6 +520,7 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
                     if ui.button(t("action.edit")).clicked() {
                         app.settings_ui.user_edit = Some(u.clone());
                         app.settings_ui.shown_key = None;
+                        app.settings_ui.reset_rule_editor();
                     }
                 });
             });
@@ -498,11 +561,32 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
                 });
                 text(ui, t("set.labels_allow"), &mut u.labels_allow);
                 text(ui, t("set.labels_exclude"), &mut u.labels_exclude);
+                row(ui, t("set.groups"), |ui| {
+                    ui.vertical(|ui| {
+                        if all_groups.is_empty() {
+                            muted(ui, t("group.none_yet"));
+                        }
+                        for g in &all_groups {
+                            let mut on = u.group_ids.contains(&g.id);
+                            if ui.checkbox(&mut on, &g.name).changed() {
+                                if on {
+                                    u.group_ids.push(g.id);
+                                } else {
+                                    u.group_ids.retain(|x| *x != g.id);
+                                }
+                            }
+                        }
+                    });
+                });
                 secret(ui, t("set.new_password"), &mut app.settings_ui.new_password);
             });
             ui.horizontal(|ui| {
                 if primary_button(ui, t("action.save")).clicked() {
-                    let mut r = crate::auth::update_user(&core.db, &u).map(|_| "Saved".to_string()).map_err(|e| e.to_string());
+                    let mut r = crate::auth::update_user(&core.db, &u)
+                        .and_then(|_| groups::set_user_groups(&core.db, u.id, &u.group_ids))
+                        .map(|_| "Saved".to_string())
+                        .map_err(|e| e.to_string());
+                    app.settings_ui.visible = None;
                     if r.is_ok() && !app.settings_ui.new_password.is_empty() {
                         r = crate::auth::set_password(&core.db, u.id, &app.settings_ui.new_password).map(|_| "Saved with the new password".into());
                         app.settings_ui.new_password.clear();
@@ -520,6 +604,22 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
                     keep = false;
                 }
             });
+            ui.add_space(8.0);
+            ui.label(RichText::new(t("rule.title")).strong());
+            if u.is_admin {
+                muted(ui, t("rule.admin_exempt"));
+            } else {
+                if app.settings_ui.visible.map(|v| v.0) != Some(u.id) {
+                    app.settings_ui.visible = visible_counts(&core, u.id).map(|(s, b)| (u.id, s, b));
+                }
+                if let Some((_, s, b)) = app.settings_ui.visible {
+                    muted(ui, t("rule.can_see").replace("{name}", &u.username).replace("{series}", &s.to_string()).replace("{books}", &b.to_string()));
+                }
+            }
+            let rules = core.db.with(|c| groups::effective_rules(c, u.id)).unwrap_or_default();
+            if rule_editor(app, ui, Owner::User(u.id), &rules, &all_groups) {
+                app.settings_ui.visible = None;
+            }
             ui.add_space(8.0);
             ui.label(RichText::new(t("set.api_keys")).strong());
             for k in crate::auth::list_api_keys(&core.db, u.id) {
@@ -572,6 +672,301 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
             }
         });
     });
+}
+
+/// How many series and books a user can see once their limits and rules apply.
+fn visible_counts(core: &CoreRef, user_id: i64) -> Option<(i64, i64)> {
+    let u = crate::auth::get_user(&core.db, user_id)?;
+    let access = crate::auth::Access::for_user(&u);
+    let (_, series) = crate::repo::list_series(&core.db, &access, &crate::repo::SeriesFilter::default(), 0, 1).ok()?;
+    let (_, books) = crate::repo::list_books(&core.db, &access, &crate::repo::BookFilter::default(), 0, 1).ok()?;
+    Some((series, books))
+}
+
+fn groups_tab(app: &mut App, ui: &mut egui::Ui) {
+    let core = app.core.clone();
+    let users = crate::auth::list_users(&core.db);
+    let all_groups = groups::list_groups(&core.db);
+    muted(ui, t("group.intro"));
+    muted(ui, t("rule.help"));
+    ui.add_space(6.0);
+    if all_groups.is_empty() {
+        muted(ui, t("group.none_yet"));
+    }
+    for g in &all_groups {
+        frame_panel().show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(&g.name).strong().size(16.0));
+                let members: Vec<&str> = users.iter().filter(|u| g.member_ids.contains(&u.id)).map(|u| u.username.as_str()).collect();
+                let mut info = vec![if members.is_empty() { t("group.no_members").to_string() } else { members.join(", ") }, format!("{} {}", g.rules.len(), t("rule.count"))];
+                if !g.description.is_empty() {
+                    info.push(g.description.clone());
+                }
+                muted(ui, info.join(" · "));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(egui::Button::new(RichText::new(t("action.delete")).color(pal().bad))).clicked() {
+                        app.confirm = Some(Confirm { title: t("group.delete").into(), body: format!("{}\n{}", g.name, t("group.delete_body")), button: t("action.delete").into(), action: ConfirmAction::DeleteGroup(g.id) });
+                    }
+                    if ui.button(t("action.edit")).clicked() {
+                        app.settings_ui.group_edit = Some(g.clone());
+                        app.settings_ui.reset_rule_editor();
+                    }
+                });
+            });
+        });
+        ui.add_space(4.0);
+    }
+    if let Some(mut g) = app.settings_ui.group_edit.take() {
+        let mut keep = groups::get_group(&core.db, g.id).is_some();
+        if keep {
+            ui.add_space(4.0);
+            frame_panel().show(ui, |ui| {
+                ui.label(RichText::new(format!("{} {}", t("action.edit"), g.name)).strong());
+                form(ui, "groupedit", |ui| {
+                    text(ui, t("field.name"), &mut g.name);
+                    text(ui, t("group.description"), &mut g.description);
+                    row(ui, t("group.members"), |ui| {
+                        ui.vertical(|ui| {
+                            for u in &users {
+                                let mut on = g.member_ids.contains(&u.id);
+                                let label = if u.is_admin { format!("{}  ({})", u.username, t("group.admin_not_limited")) } else { u.username.clone() };
+                                if ui.checkbox(&mut on, label).changed() {
+                                    if on {
+                                        g.member_ids.push(u.id);
+                                    } else {
+                                        g.member_ids.retain(|x| *x != u.id);
+                                    }
+                                }
+                            }
+                        });
+                    });
+                });
+                ui.horizontal(|ui| {
+                    if primary_button(ui, t("action.save")).clicked() {
+                        let r = groups::update_group(&core.db, g.id, &g.name, &g.description)
+                            .and_then(|_| groups::set_members(&core.db, g.id, &g.member_ids).map_err(|e| e.to_string()))
+                            .map(|_| "Saved");
+                        app.report(r);
+                    }
+                    if ui.button(t("action.close")).clicked() {
+                        keep = false;
+                    }
+                });
+                ui.add_space(8.0);
+                ui.label(RichText::new(format!("{} {}", t("group.rules_for"), g.name)).strong());
+                let rules = groups::group_rules(&core.db, g.id);
+                rule_editor(app, ui, Owner::Group(g.id), &rules, &all_groups);
+            });
+        }
+        if keep {
+            app.settings_ui.group_edit = Some(g);
+        }
+    }
+    ui.add_space(8.0);
+    frame_panel().show(ui, |ui| {
+        ui.label(RichText::new(t("group.add")).strong());
+        ui.horizontal(|ui| {
+            let ng = &mut app.settings_ui.new_group;
+            ui.add(egui::TextEdit::singleline(&mut ng.0).hint_text(t("field.name")).desired_width(180.0));
+            ui.add(egui::TextEdit::singleline(&mut ng.1).hint_text(t("group.description")).desired_width(260.0));
+            if primary_button(ui, t("lists.create")).clicked() {
+                let (n, d) = ng.clone();
+                match groups::create_group(&core.db, &n, &d) {
+                    Ok(id) => {
+                        app.settings_ui.new_group = (String::new(), String::new());
+                        app.settings_ui.group_edit = groups::get_group(&core.db, id);
+                        app.settings_ui.reset_rule_editor();
+                        app.toast(format!("Created {}", n.trim()));
+                    }
+                    Err(e) => app.toast_err(e),
+                }
+            }
+        });
+    });
+    muted(ui, t("group.user_note"));
+}
+
+/// Lists the hide and allow rules that apply to `owner` (for a user that includes the rules of
+/// their groups, which are changed on the group) and a row to add one. Returns true when a rule
+/// was added or removed.
+fn rule_editor(app: &mut App, ui: &mut egui::Ui, owner: Owner, rules: &[Rule], all_groups: &[groups::Group]) -> bool {
+    let core = app.core.clone();
+    let db = &core.db;
+    let mut changed = false;
+    if rules.is_empty() {
+        muted(ui, t("rule.none"));
+    }
+    for r in rules {
+        let own = match owner {
+            Owner::User(id) => r.user_id == Some(id),
+            Owner::Group(id) => r.group_id == Some(id),
+        };
+        ui.horizontal(|ui| {
+            let (word, colour) = if r.effect == RuleEffect::Hide { (t("rule.hide"), pal().bad) } else { (t("rule.allow"), pal().good) };
+            ui.label(RichText::new(word).strong().color(colour));
+            ui.label(format!("{}: {}", t(r.field.i18n_key()), groups::describe_value(db, r)));
+            if own {
+                if ui.small_button(t("action.remove")).clicked() {
+                    match groups::delete_rule(db, owner, r.id) {
+                        Ok(_) => changed = true,
+                        Err(e) => app.toast_err(e.to_string()),
+                    }
+                }
+            } else if let Some(g) = r.group_id.and_then(|gid| all_groups.iter().find(|g| g.id == gid)) {
+                muted(ui, format!("{} {}", t("rule.from_group"), g.name));
+            }
+        });
+    }
+    ui.add_space(4.0);
+    let mut d = std::mem::take(&mut app.settings_ui.rule);
+    let c = app.settings_ui.rule_choices.take().unwrap_or_else(|| groups::choices(db));
+    let salt = match owner {
+        Owner::User(id) => ("user", id),
+        Owner::Group(id) => ("group", id),
+    };
+    ui.horizontal_wrapped(|ui| {
+        ui.label(t("rule.add"));
+        egui::ComboBox::from_id_salt(("r_effect", salt)).selected_text(if d.effect == RuleEffect::Hide { t("rule.hide") } else { t("rule.allow") }).show_ui(ui, |ui| {
+            ui.selectable_value(&mut d.effect, RuleEffect::Hide, t("rule.hide"));
+            ui.add_enabled_ui(d.field.can(RuleEffect::Allow), |ui| {
+                ui.selectable_value(&mut d.effect, RuleEffect::Allow, t("rule.allow"));
+            });
+        });
+        let before = d.field;
+        egui::ComboBox::from_id_salt(("r_field", salt)).selected_text(t(d.field.i18n_key())).show_ui(ui, |ui| {
+            for f in RuleField::ALL {
+                ui.selectable_value(&mut d.field, f, t(f.i18n_key()));
+            }
+        });
+        if d.field != before {
+            d = RuleDraft { effect: d.effect, field: d.field, ..Default::default() };
+        }
+        if !d.field.can(d.effect) {
+            d.effect = RuleEffect::Hide;
+        }
+        let ids = |v: &[(i64, String)]| v.iter().map(|(i, n)| (i.to_string(), n.clone())).collect::<Vec<_>>();
+        match d.field {
+            RuleField::Series | RuleField::Book => {
+                ui.add(egui::TextEdit::singleline(&mut d.query).hint_text(t(if d.field == RuleField::Series { "rule.search_series" } else { "rule.search_books" })).desired_width(220.0));
+                if !d.picked.is_empty() {
+                    ui.label(RichText::new(&d.picked).color(pal().accent));
+                }
+            }
+            RuleField::Library => pick_value(ui, ("r_lib", salt), &mut d.value, &ids(&c.libraries)),
+            RuleField::Collection => pick_value(ui, ("r_col", salt), &mut d.value, &ids(&c.collections)),
+            RuleField::ReadList => pick_value(ui, ("r_rl", salt), &mut d.value, &ids(&c.read_lists)),
+            RuleField::AgeRating => {
+                let ages: Vec<(String, String)> = c.age_ratings.iter().map(|(a, n)| (a.to_string(), format!("{} {n}", t("rule.rated_above")))).collect();
+                pick_value(ui, ("r_age", salt), &mut d.value, &ages)
+            }
+            RuleField::SeriesType => pick_value(ui, ("r_type", salt), &mut d.value, &c.series_types),
+            _ => {
+                ui.add(egui::TextEdit::singleline(&mut d.value).hint_text(t(d.field.i18n_key())).desired_width(220.0));
+            }
+        }
+        if primary_button(ui, t("rule.add_button")).clicked() {
+            if d.value.trim().is_empty() {
+                app.toast_err(t(if matches!(d.field, RuleField::Series | RuleField::Book) { "rule.pick_first" } else { "rule.need_value" }));
+            } else {
+                match groups::add_rule(db, owner, d.effect, d.field, &d.value) {
+                    Ok(_) => {
+                        changed = true;
+                        app.toast(t("rule.added"));
+                        d = RuleDraft { effect: d.effect, field: d.field, ..Default::default() };
+                    }
+                    Err(e) => app.toast_err(e),
+                }
+            }
+        }
+    });
+    // Suggestions under the row: search results to pick a series or book, or the values the
+    // library already has for a text field.
+    match d.field {
+        RuleField::Series | RuleField::Book => {
+            let q = d.query.trim().to_string();
+            if q != d.hits_for {
+                d.hits = if q.chars().count() < 2 {
+                    Vec::new()
+                } else if d.field == RuleField::Series {
+                    let f = crate::repo::SeriesFilter { query: q.clone(), ..Default::default() };
+                    crate::repo::list_series(db, &app.access, &f, 0, 8).map(|(v, _)| v.into_iter().map(|s| (s.series.id, s.series.name.clone() + &s.series.year.map(|y| format!(" ({y})")).unwrap_or_default())).collect()).unwrap_or_default()
+                } else {
+                    let f = crate::repo::BookFilter { query: q.clone(), ..Default::default() };
+                    crate::repo::list_books(db, &app.access, &f, 0, 8)
+                        .map(|(v, _)| v.into_iter().map(|b| (b.book.id, book_name(&b))).collect())
+                        .unwrap_or_default()
+                };
+                d.hits_for = q.clone();
+            }
+            if q.chars().count() >= 2 && d.hits.is_empty() {
+                muted(ui, t("rule.nothing_found"));
+            }
+            let mut picked = None;
+            for (id, name) in &d.hits {
+                ui.horizontal(|ui| {
+                    if ui.small_button(t("rule.pick")).clicked() {
+                        picked = Some((*id, name.clone()));
+                    }
+                    ui.label(name);
+                });
+            }
+            if let Some((id, name)) = picked {
+                d.value = id.to_string();
+                d.picked = name;
+                d.query.clear();
+                d.hits.clear();
+                d.hits_for.clear();
+            }
+        }
+        f @ (RuleField::Publisher | RuleField::Genre | RuleField::Tag | RuleField::Label | RuleField::Author | RuleField::Language | RuleField::Format) => {
+            let known = match f {
+                RuleField::Publisher => &c.publishers,
+                RuleField::Genre => &c.genres,
+                RuleField::Tag => &c.tags,
+                RuleField::Label => &c.labels,
+                RuleField::Author => &c.authors,
+                RuleField::Language => &c.languages,
+                _ => &c.formats,
+            };
+            let typed = d.value.trim().to_lowercase();
+            let matches: Vec<&String> = known.iter().filter(|k| k.to_lowercase() != typed && (typed.is_empty() || k.to_lowercase().contains(&typed))).take(12).collect();
+            if !matches.is_empty() {
+                ui.horizontal_wrapped(|ui| {
+                    muted(ui, t("rule.in_library"));
+                    for k in matches {
+                        if ui.small_button(k.as_str()).clicked() {
+                            d.value = k.clone();
+                        }
+                    }
+                });
+            }
+        }
+        _ => {}
+    }
+    app.settings_ui.rule = d;
+    app.settings_ui.rule_choices = Some(c);
+    changed
+}
+
+/// A drop-down that stores the id (or key) of the chosen entry in `value`.
+fn pick_value(ui: &mut egui::Ui, id: impl std::hash::Hash, value: &mut String, options: &[(String, String)]) {
+    let shown = options.iter().find(|o| &o.0 == value).map(|o| o.1.clone()).unwrap_or_else(|| t(if options.is_empty() { "rule.nothing_to_pick" } else { "rule.choose" }).to_string());
+    egui::ComboBox::from_id_salt(id).selected_text(shown).show_ui(ui, |ui| {
+        for (k, label) in options {
+            ui.selectable_value(value, k.clone(), label);
+        }
+    });
+}
+
+fn book_name(b: &BookCard) -> String {
+    let mut s = b.series_name.clone();
+    if !b.book.number.is_empty() {
+        s.push_str(&format!(" #{}", b.book.number));
+    }
+    if !b.book.title.is_empty() {
+        s.push_str(&format!(" · {}", b.book.title));
+    }
+    s
 }
 
 fn indexers_tab(app: &mut App, ui: &mut egui::Ui) {
