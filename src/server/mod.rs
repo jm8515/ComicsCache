@@ -716,6 +716,13 @@ mod tests {
         assert!(cols.as_array().unwrap().iter().all(|c| c["id"] != cid), "a collection of only hidden series is hidden");
         let opds_cols = agent.get(&format!("{base}/opds/v1.2/collections")).set("X-Api-Key", &tween_key).call().unwrap().into_string().unwrap();
         assert!(!opds_cols.contains("Garden only"));
+        // A visible series' collections count only the series the reader can see.
+        as_admin("POST", &format!("/api/v2/collections/{cid}/series")).send_json(json!({"series_id": star})).unwrap();
+        let star_cols: serde_json::Value = as_tween(&format!("/api/v2/series/{star}/collections")).unwrap().into_json().unwrap();
+        assert_eq!(star_cols[0]["id"], cid);
+        assert_eq!(star_cols[0]["series_count"], 1, "the hidden series isn't counted");
+        let admin_cols: serde_json::Value = as_admin("GET", &format!("/api/v2/series/{star}/collections")).call().unwrap().into_json().unwrap();
+        assert_eq!(admin_cols[0]["series_count"], 2);
 
         // An allow rule turns on an allow list: only Starlight Rangers is left.
         let rid: serde_json::Value = as_admin("POST", &format!("/api/v2/users/{tween}/rules")).send_json(json!({"effect": "allow", "field": "series", "value": star})).unwrap().into_json().unwrap();

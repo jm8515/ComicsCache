@@ -14,8 +14,12 @@ outside service or device (no account, hardware or network was available) · ☐
   retail MOBI was available to try).
 - ☑ Responsive browsing on desktop, tablet and phone. The desktop window has everything; the built-in web reader
   (`http://<host>:8585/`) covers browse, search, series, reading and progress on phones and tablets.
-- ☑ Reader modes: single page, double page (wide spreads shown alone), continuous webtoon scroll; fit screen /
-  width / height / original size, zoom.
+- ☑ Reader modes: single page, double page (wide spreads shown alone), book (a left and a right page while the
+  screen is wider than tall, one page in portrait; the cover and wide spreads stay alone), continuous webtoon
+  scroll; fit screen / width / height / original size, zoom. The web reader picks Book by default on tablets.
+- ☑ Full screen in the desktop window (button, F or F11; Escape leaves full screen first) and in the web reader
+  (button or F; tap the middle of the page to hide the toolbar). Web full screen was checked in headless Chrome;
+  the desktop window was checked on screen.
 - ☑ The desktop reader opens in its own window, so the library window stays usable while you read. Opening
   another book switches the reader window to it and brings it to the front; the top bar's 📖 button does the
   same. The window remembers its size (and whether it was maximized). `--screenshot` keeps drawing the reader
@@ -23,6 +27,10 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ Left-to-right and right-to-left (automatic for manga tagged in ComicInfo.xml; switchable per series).
 - ☑ Dedicated EPUB/MOBI reader for text books (chapters, font size, light/dark page); image-only EPUBs and MOBIs open
   in the comic reader. Old or sloppy HTML that isn't valid XML is still read as paragraphs, headings and pictures.
+  Two layouts: Scroll (one column per chapter) or Book pages (the chapter split into pages you turn
+  with the arrow keys, a tap or a swipe, two side by side in landscape like an open book, one in portrait;
+  turning past the last page opens the next chapter). The choice is remembered per user on the desktop and per
+  browser on the web, and the web reader starts in Book pages on tablets.
 - ☑ On-the-fly conversion of WebP/BMP/other images to JPEG/PNG for clients that can't show them (`Accept`
   header aware; `?convert=png|jpeg`).
 - ☑ Per-user read progress; Keep Reading and On Deck shelves on the home page (desktop, web, OPDS, API).
@@ -165,4 +173,4 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## Deliverables
 - ☑ Source in a Git repository · ☑ README with install steps and screenshots · ☑ this checklist ·
-  ☑ automated tests (86 server, 39 Android) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).
+  ☑ automated tests (96 server, 39 Android) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).
