@@ -16,6 +16,10 @@ outside service or device (no account, hardware or network was available) · ☐
   (`http://<host>:8585/`) covers browse, search, series, reading and progress on phones and tablets.
 - ☑ Reader modes: single page, double page (wide spreads shown alone), continuous webtoon scroll; fit screen /
   width / height / original size, zoom.
+- ☑ The desktop reader opens in its own window, so the library window stays usable while you read. Opening
+  another book switches the reader window to it and brings it to the front; the top bar's 📖 button does the
+  same. The window remembers its size (and whether it was maximized). `--screenshot` keeps drawing the reader
+  inside the main window so screenshots still show it.
 - ☑ Left-to-right and right-to-left (automatic for manga tagged in ComicInfo.xml; switchable per series).
 - ☑ Dedicated EPUB/MOBI reader for text books (chapters, font size, light/dark page); image-only EPUBs and MOBIs open
   in the comic reader. Old or sloppy HTML that isn't valid XML is still read as paragraphs, headings and pictures.
@@ -91,6 +95,14 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## 7. Users, access & security
 - ☑ Multiple users with per-library access, age-rating caps and label allow/deny rules.
+- ☑ User groups (for example Kids) and hide or allow-only rules per user and per group, on everything the
+  library filters offer: series, single books, libraries, collections, read lists, publishers, genres, tags,
+  labels, authors, languages, age ratings, type and file format. Hide always wins, any Allow rule turns
+  everything else off, group rules add to a person's own, and admins are never limited. Hidden comics stay
+  hidden in browsing, search, home shelves, covers, lists, downloads, OPDS, KOReader, the API and typed-in
+  addresses. Checked on a 50,000-book library: list pages stay under half a second with rules on.
+- ◐ Managing groups and rules under Settings › Groups and hiding and Settings › Users › Edit, in the desktop
+  window and the web app (built and tested through the API; not yet clicked through in a window or browser).
 - ☑ Username/password (Argon2), API keys (stored hashed), "remember me" sessions.
 - ◐ OAuth2 / OpenID Connect single sign-on (authorization-code flow; not tried against a live provider).
 - ☑ Admin vs. reader roles; only admins manage downloads, indexers and settings (window and API).
@@ -127,7 +139,9 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ “Open the web app” link in the desktop window, which opens the browser already signed in.
 - ◐ Windows (built and run), Linux, macOS, Raspberry Pi/ARM (portable Rust; not yet built on those systems).
 - ◐ Docker image (amd64 + arm64 via `docker buildx`) and sample `docker-compose.yml` (not built here: no Docker
-  on this machine).
+  on this machine). The build context now includes the `help/` pictures the program embeds.
+- ☑ `deploy/` folder: step-by-step Docker, Docker Compose, Podman and Podman Quadlet (systemd) instructions, a
+  compose file driven by `.env`, and the full list of environment variables (`deploy/ENVIRONMENT.md`).
 - ☐ (optional) Tray app. The desktop window already runs the server while open; a tray icon isn't built.
 - ☑ Ready for translation: interface text comes from `i18n/en.json`; drop `<code>.json` files into the data
   folder's `i18n` folder. A test checks every key has English text.
@@ -149,4 +163,4 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## Deliverables
 - ☑ Source in a Git repository · ☑ README with install steps and screenshots · ☑ this checklist ·
-  ☑ automated tests (80 server, 31 Android) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).
+  ☑ automated tests (86 server, 31 Android) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).

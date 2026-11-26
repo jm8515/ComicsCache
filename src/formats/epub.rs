@@ -114,7 +114,7 @@ impl Epub {
     pub fn open(path: &Path) -> Result<Epub, String> {
         let f = File::open(path).map_err(|e| format!("Can't open {}: {e}", path.display()))?;
         let mut zip = zip::ZipArchive::new(f).map_err(|e| format!("Not a readable EPUB ({e})"))?;
-        let names_lower: HashMap<String, String> = zip.file_names().filter_map(|n| n.ok()).map(|n| (n.to_ascii_lowercase(), n.to_string())).collect();
+        let names_lower: HashMap<String, String> = zip.file_names().filter_map(Result::ok).map(|n| (n.to_ascii_lowercase(), n.to_string())).collect();
         let container = read_entry(&mut zip, "META-INF/container.xml").ok_or("This EPUB has no META-INF/container.xml")?;
         let container = String::from_utf8_lossy(&container).to_string();
         let opf_path = {

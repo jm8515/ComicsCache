@@ -457,6 +457,9 @@ pub fn migrate(c: &Connection) -> DbResult<()> {
         }
         c.execute_batch("PRAGMA user_version=3")?;
     }
+    // User groups and hide/allow rules. Not tied to a version number: every statement is
+    // idempotent, so it runs on each start and merges cleanly with other schema changes.
+    c.execute_batch(crate::groups::SCHEMA)?;
     Ok(())
 }
 

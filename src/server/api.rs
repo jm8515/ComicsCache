@@ -4,6 +4,7 @@
 use super::{Handled, Reply, Req};
 use crate::auth;
 use crate::ctx::Core;
+use crate::groups::{self, Owner, RuleEffect, RuleField};
 use crate::models::*;
 use crate::repo::{self, BookFilter, BookSort, ReadStatus, SeriesFilter, SeriesSort};
 use serde_json::{json, Value};
@@ -53,8 +54,7 @@ pub fn visible_book(req: &Req, book_id: i64) -> Result<BookCard, Reply> {
 pub fn visible_series(req: &Req, series_id: i64) -> Result<Series, Reply> {
     let access = req.access()?;
     let s = repo::series(&req.core.db, series_id).map_err(db_err)?.ok_or_else(Reply::not_found)?;
-    let ok: bool = req.core.db.with(|c| c.query_row(&format!("SELECT COUNT(*) FROM series s WHERE s.id=?1 AND {}", access.series_sql()), [series_id], |r| r.get::<_, i64>(0))).map(|n| n > 0).unwrap_or(false);
-    if ok {
+    if repo::series_visible(&req.core.db, &access, series_id) {
         Ok(s)
     } else {
         Err(Reply::not_found())
@@ -130,7 +130,53 @@ pub fn zip_download(core: &Core, name: &str, books: &[Book]) -> Handled {
 }
 
 fn user_json(u: &User) -> Value {
-    json!({"id": u.id, "username": u.username, "email": u.email, "is_admin": u.is_admin, "all_libraries": u.all_libraries, "library_ids": u.library_ids, "age_rating_max": u.age_rating_max, "labels_allow": u.labels_allow, "labels_exclude": u.labels_exclude, "locale": u.locale})
+    json!({"id": u.id, "username": u.username, "email": u.email, "is_admin": u.is_admin, "all_libraries": u.all_libraries, "library_ids": u.library_ids, "age_rating_max": u.age_rating_max, "labels_allow": u.labels_allow, "labels_exclude": u.labels_exclude, "locale": u.locale, "group_ids": u.group_ids})
+}
+
+/// One hide/allow rule for the admin screens, with a readable label and where it comes from.
+fn rule_json(db: &crate::db::Db, r: &groups::Rule, group_names: &std::collections::HashMap<i64, String>) -> Value {
+    json!({
+        "id": r.id,
+        "effect": r.effect.key(),
+        "field": r.field.key(),
+        "value": r.value,
+        "label": groups::describe(db, r),
+        "user_id": r.user_id,
+        "group_id": r.group_id,
+        "group_name": r.group_id.and_then(|g| group_names.get(&g).cloned()),
+    })
+}
+
+fn group_names(db: &crate::db::Db) -> std::collections::HashMap<i64, String> {
+    groups::list_groups(db).into_iter().map(|g| (g.id, g.name)).collect()
+}
+
+/// A user as the admin screens see them: their details plus every rule that applies to them.
+/// Only admins get this, since a rule's label names the hidden content.
+fn admin_user_json(db: &crate::db::Db, u: &User, names: &std::collections::HashMap<i64, String>) -> Value {
+    let mut v = user_json(u);
+    v["rules"] = json!(u.rules.iter().map(|r| rule_json(db, r, names)).collect::<Vec<_>>());
+    v
+}
+
+fn group_json(db: &crate::db::Db, g: &groups::Group, names: &std::collections::HashMap<i64, String>) -> Value {
+    json!({"id": g.id, "name": g.name, "description": g.description, "member_ids": g.member_ids, "rules": g.rules.iter().map(|r| rule_json(db, r, names)).collect::<Vec<_>>()})
+}
+
+/// Reads `{effect, field, value}` from a request body.
+fn rule_body(b: &Value) -> Result<(RuleEffect, RuleField, String), Reply> {
+    let effect = RuleEffect::parse(b["effect"].as_str().unwrap_or("")).ok_or_else(|| bad("effect must be \"hide\" or \"allow\""))?;
+    let field = RuleField::parse(b["field"].as_str().unwrap_or("")).ok_or_else(|| bad("Unknown field; see GET /api/v2/access/options"))?;
+    let value = match &b["value"] {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => n.to_string(),
+        _ => String::new(),
+    };
+    Ok((effect, field, value))
+}
+
+fn ids(v: &Value) -> Option<Vec<i64>> {
+    v.as_array().map(|a| a.iter().filter_map(|x| x.as_i64()).collect())
 }
 
 fn jobs_json(core: &Core) -> Value {
@@ -305,23 +351,32 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("GET", ["series", sid, "thumbnail"]) => {
             let s = visible_series(req, id(sid)?)?;
+            let access = req.access()?;
+            if access.has_rules() {
+                // The series picture is made from its cover book. When rules hide that book,
+                // show the first book the user can see instead.
+                let visible = repo::visible_books_in_series(db, &access, s.id).map_err(db_err)?;
+                let cover = s.cover_book_id.or_else(|| repo::books_in_series(db, s.id).ok().and_then(|b| b.first().map(|b| b.id)));
+                if cover.is_some_and(|c| !visible.iter().any(|b| b.id == c)) {
+                    return thumb_reply(core, visible.first().map(|b| b.id), None);
+                }
+            }
             let cover = s.cover_book_id.or_else(|| repo::books_in_series(db, s.id).ok().and_then(|b| b.first().map(|b| b.id)));
             thumb_reply(core, cover, Some(s.id))
         }
         ("GET", ["series", sid, "download"]) => {
             let s = visible_series(req, id(sid)?)?;
-            let books = repo::books_in_series(db, s.id).map_err(db_err)?;
+            let books = repo::visible_books_in_series(db, &req.access()?, s.id).map_err(db_err)?;
             zip_download(core, &s.name, &books)
         }
         ("POST", ["series", sid, action @ ("read" | "unread")]) => {
-            let u = req.user()?;
             let s = visible_series(req, id(sid)?)?;
-            repo::mark_series(db, u.id, s.id, *action == "read").map_err(db_err)?;
+            repo::mark_series(db, &req.access()?, s.id, *action == "read").map_err(db_err)?;
             Ok(Reply::ok())
         }
         ("GET", ["series", sid, "issues"]) => {
-            req.user()?;
-            Ok(Reply::json(&serde_json::to_value(repo::issues_for_series(db, id(sid)?)).unwrap()))
+            let s = visible_series(req, id(sid)?)?;
+            Ok(Reply::json(&serde_json::to_value(repo::issues_for_series(db, s.id)).unwrap()))
         }
         ("POST", ["series", sid, action @ ("watch" | "unwatch" | "pause" | "resume" | "refresh")]) => {
             req.admin()?;
@@ -544,8 +599,7 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
 
         // ------------------------------------------------ collections and read lists
         ("GET", ["collections"]) => {
-            req.user()?;
-            Ok(Reply::json(&serde_json::to_value(repo::collections(db)).unwrap()))
+            Ok(Reply::json(&serde_json::to_value(repo::collections_for(db, &req.access()?)).unwrap()))
         }
         ("POST", ["collections"]) => {
             req.admin()?;
@@ -574,8 +628,7 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             Ok(Reply::ok())
         }
         ("GET", ["readlists"]) => {
-            req.user()?;
-            Ok(Reply::json(&serde_json::to_value(repo::readlists(db)).unwrap()))
+            Ok(Reply::json(&serde_json::to_value(repo::readlists_for(db, &req.access()?)).unwrap()))
         }
         ("POST", ["readlists"]) => {
             req.admin()?;
@@ -622,7 +675,7 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("GET", ["readlists", rid, "download"]) => {
             let access = req.access()?;
             let rid = id(rid)?;
-            let name = repo::readlists(db).into_iter().find(|r| r.id == rid).map(|r| r.name).ok_or_else(Reply::not_found)?;
+            let name = repo::readlists_for(db, &access).into_iter().find(|r| r.id == rid).map(|r| r.name).ok_or_else(Reply::not_found)?;
             let (items, _) = repo::list_books(db, &access, &BookFilter { readlist_id: Some(rid), ..Default::default() }, 0, 10000).map_err(db_err)?;
             let books: Vec<Book> = items.into_iter().map(|c| c.book).collect();
             zip_download(core, &name, &books)
@@ -928,7 +981,8 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         // ------------------------------------------------ users
         ("GET", ["users"]) => {
             req.admin()?;
-            Ok(Reply::json(&json!(auth::list_users(db).iter().map(user_json).collect::<Vec<_>>())))
+            let names = group_names(db);
+            Ok(Reply::json(&json!(auth::list_users(db).iter().map(|u| admin_user_json(db, u, &names)).collect::<Vec<_>>())))
         }
         ("POST", ["users"]) => {
             req.admin()?;
@@ -962,6 +1016,9 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                 u.email = v;
             }
             auth::update_user(db, &u).map_err(db_err)?;
+            if let Some(g) = ids(&b["group_ids"]) {
+                groups::set_user_groups(db, u.id, &g).map_err(db_err)?;
+            }
             if let Some(pw) = s_str(&b, "password") {
                 auth::set_password(db, u.id, &pw).map_err(bad)?;
             }
@@ -990,6 +1047,90 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             req.admin()?;
             auth::delete_user(db, id(uid)?).map_err(bad)?;
             Ok(Reply::ok())
+        }
+        ("POST", ["users", uid, "rules"]) => {
+            req.admin()?;
+            let (effect, field, value) = rule_body(&req.json()?)?;
+            let rid = groups::add_rule(db, Owner::User(id(uid)?), effect, field, &value).map_err(bad)?;
+            Ok(Reply::json_with(201, &json!({"id": rid})))
+        }
+        ("DELETE", ["users", uid, "rules", rid]) => {
+            req.admin()?;
+            if groups::delete_rule(db, Owner::User(id(uid)?), id(rid)?).map_err(db_err)? {
+                Ok(Reply::ok())
+            } else {
+                Err(Reply::not_found())
+            }
+        }
+        ("GET", ["users", uid, "visible"]) => {
+            // How much a user can see once their limits and rules apply, so admins can check a setup.
+            req.admin()?;
+            let u = auth::get_user(db, id(uid)?).ok_or_else(Reply::not_found)?;
+            let access = auth::Access::for_user(&u);
+            let (_, series) = repo::list_series(db, &access, &SeriesFilter::default(), 0, 1).map_err(db_err)?;
+            let (_, books) = repo::list_books(db, &access, &BookFilter::default(), 0, 1).map_err(db_err)?;
+            Ok(Reply::json(&json!({"series": series, "books": books, "is_admin": u.is_admin})))
+        }
+
+        // ------------------------------------------------ groups and hide/allow rules (admins only)
+        ("GET", ["groups"]) => {
+            req.admin()?;
+            let names = group_names(db);
+            Ok(Reply::json(&json!(groups::list_groups(db).iter().map(|g| group_json(db, g, &names)).collect::<Vec<_>>())))
+        }
+        ("POST", ["groups"]) => {
+            req.admin()?;
+            let b = req.json()?;
+            let gid = groups::create_group(db, &s_str(&b, "name").unwrap_or_default(), &s_str(&b, "description").unwrap_or_default()).map_err(bad)?;
+            if let Some(m) = ids(&b["member_ids"]) {
+                groups::set_members(db, gid, &m).map_err(db_err)?;
+            }
+            Ok(Reply::json_with(201, &json!({"id": gid})))
+        }
+        ("GET", ["groups", gid]) => {
+            req.admin()?;
+            let g = groups::get_group(db, id(gid)?).ok_or_else(Reply::not_found)?;
+            Ok(Reply::json(&group_json(db, &g, &group_names(db))))
+        }
+        ("PATCH", ["groups", gid]) => {
+            req.admin()?;
+            let g = groups::get_group(db, id(gid)?).ok_or_else(Reply::not_found)?;
+            let b = req.json()?;
+            if b.get("name").is_some() || b.get("description").is_some() {
+                groups::update_group(db, g.id, &s_str(&b, "name").unwrap_or(g.name.clone()), &s_str(&b, "description").unwrap_or(g.description.clone())).map_err(bad)?;
+            }
+            if let Some(m) = ids(&b["member_ids"]) {
+                groups::set_members(db, g.id, &m).map_err(db_err)?;
+            }
+            Ok(Reply::ok())
+        }
+        ("DELETE", ["groups", gid]) => {
+            req.admin()?;
+            groups::delete_group(db, id(gid)?).map_err(db_err)?;
+            Ok(Reply::ok())
+        }
+        ("POST", ["groups", gid, "rules"]) => {
+            req.admin()?;
+            let (effect, field, value) = rule_body(&req.json()?)?;
+            let rid = groups::add_rule(db, Owner::Group(id(gid)?), effect, field, &value).map_err(bad)?;
+            Ok(Reply::json_with(201, &json!({"id": rid})))
+        }
+        ("DELETE", ["groups", gid, "rules", rid]) => {
+            req.admin()?;
+            if groups::delete_rule(db, Owner::Group(id(gid)?), id(rid)?).map_err(db_err)? {
+                Ok(Reply::ok())
+            } else {
+                Err(Reply::not_found())
+            }
+        }
+        ("GET", ["access", "options"]) => {
+            // What a rule can be about, and the values to pick from (series and books are searched).
+            req.admin()?;
+            let fields: Vec<Value> = RuleField::ALL
+                .iter()
+                .map(|f| json!({"key": f.key(), "label": f.label(), "kind": f.value_kind(), "can_allow": f.can(RuleEffect::Allow), "whole_series": f.is_series_level()}))
+                .collect();
+            Ok(Reply::json(&json!({"fields": fields, "choices": groups::choices(db)})))
         }
 
         // ------------------------------------------------ settings

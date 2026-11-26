@@ -140,7 +140,7 @@ fn v1(req: &Req, rest: &[&str]) -> Handled {
             Ok(feed("urn:comiccollect:libraries", "Libraries", "/opds/v1.2/libraries", ATOM, &entries, ""))
         }
         ["collections"] => {
-            let entries: String = repo::collections(db).into_iter().map(|c| nav_entry(&format!("col-{}", c.id), &c.name, &format!("/opds/v1.2/collections/{}", c.id), &format!("{} series", c.series_count), ATOM)).collect();
+            let entries: String = repo::collections_for(db, &access).into_iter().map(|c| nav_entry(&format!("col-{}", c.id), &c.name, &format!("/opds/v1.2/collections/{}", c.id), &format!("{} series", c.series_count), ATOM)).collect();
             Ok(feed("urn:comiccollect:collections", "Collections", "/opds/v1.2/collections", ATOM, &entries, ""))
         }
         ["collections", id] => {
@@ -150,7 +150,7 @@ fn v1(req: &Req, rest: &[&str]) -> Handled {
             Ok(feed(&format!("urn:comiccollect:collection:{cid}"), "Collection", &format!("/opds/v1.2/collections/{cid}"), ATOM, &entries, ""))
         }
         ["readlists"] => {
-            let entries: String = repo::readlists(db).into_iter().map(|r| nav_entry(&format!("rl-{}", r.id), &r.name, &format!("/opds/v1.2/readlists/{}", r.id), &format!("{} books", r.book_count), ACQ)).collect();
+            let entries: String = repo::readlists_for(db, &access).into_iter().map(|r| nav_entry(&format!("rl-{}", r.id), &r.name, &format!("/opds/v1.2/readlists/{}", r.id), &format!("{} books", r.book_count), ACQ)).collect();
             Ok(feed("urn:comiccollect:readlists", "Read Lists", "/opds/v1.2/readlists", ATOM, &entries, ""))
         }
         ["readlists", id] => {
@@ -268,11 +268,11 @@ fn v2(req: &Req, rest: &[&str]) -> Handled {
             Ok(v2_feed("Libraries", "/opds/v2/libraries", navigation, vec![], vec![]))
         }
         ["collections"] => {
-            let navigation = repo::collections(db).into_iter().map(|c| nav(&c.name, &format!("/opds/v2/series?collection_id={}", c.id))).collect();
+            let navigation = repo::collections_for(db, &access).into_iter().map(|c| nav(&c.name, &format!("/opds/v2/series?collection_id={}", c.id))).collect();
             Ok(v2_feed("Collections", "/opds/v2/collections", navigation, vec![], vec![]))
         }
         ["readlists"] => {
-            let navigation = repo::readlists(db).into_iter().map(|r| nav(&r.name, &format!("/opds/v2/readlists/{}", r.id))).collect();
+            let navigation = repo::readlists_for(db, &access).into_iter().map(|r| nav(&r.name, &format!("/opds/v2/readlists/{}", r.id))).collect();
             Ok(v2_feed("Read Lists", "/opds/v2/readlists", navigation, vec![], vec![]))
         }
         ["readlists", id] => {

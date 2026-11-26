@@ -5,6 +5,7 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 COPY i18n ./i18n
+COPY help ./help
 RUN cargo build --release --no-default-features && strip target/release/comiccollect
 
 FROM debian:bookworm-slim

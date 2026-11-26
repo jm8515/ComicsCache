@@ -41,6 +41,7 @@ pub enum ConfirmAction {
     DeleteBook(i64),
     DeleteLibrary(i64),
     DeleteUser(i64),
+    DeleteGroup(i64),
     DeleteCollection(i64),
     DeleteReadList(i64),
     EmptyTrash,
@@ -49,6 +50,59 @@ pub enum ConfirmAction {
     FixExtensions(Option<i64>),
     MetaTag(Vec<i64>),
     RestoreBackup(PathBuf),
+}
+
+/// The reader's own window. Books open in a separate window so the library window stays free to use while
+/// you read. In `--screenshot` mode, or where a second window can't be made, the reader fills the library
+/// window instead, as it used to.
+#[derive(Default)]
+struct ReaderWindow {
+    /// The size the window opens at; set when it opens and kept until it closes.
+    open_with: Option<WindowSize>,
+    /// The window's size in the last frame, remembered when it closes.
+    last: Option<WindowSize>,
+    /// Bring the window to the front in the next frame (a book was opened while it was already open).
+    focus: bool,
+    /// No second window could be made here, so the reader uses the library window.
+    embedded: bool,
+}
+
+/// The reader window's size and whether it was maximized, as kept in the `desktop_reader_window` setting
+/// (`"980x860"` or `"980x860,max"`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WindowSize {
+    pub width: f32,
+    pub height: f32,
+    pub maximized: bool,
+}
+
+impl WindowSize {
+    pub const DEFAULT: WindowSize = WindowSize { width: 980.0, height: 860.0, maximized: false };
+    pub const MIN: [f32; 2] = [480.0, 360.0];
+
+    pub fn parse(s: &str) -> Option<WindowSize> {
+        let (size, flag) = match s.trim().split_once(',') {
+            Some((a, b)) => (a, Some(b.trim())),
+            None => (s.trim(), None),
+        };
+        let maximized = match flag {
+            None => false,
+            Some("max") => true,
+            Some(_) => return None,
+        };
+        let (w, h) = size.split_once('x')?;
+        let (width, height) = (w.trim().parse::<f32>().ok()?, h.trim().parse::<f32>().ok()?);
+        let ok = |v: f32, min: f32| v.is_finite() && (min..=16384.0).contains(&v);
+        (ok(width, Self::MIN[0]) && ok(height, Self::MIN[1])).then_some(WindowSize { width, height, maximized })
+    }
+
+    pub fn to_setting(self) -> String {
+        format!("{:.0}x{:.0}{}", self.width, self.height, if self.maximized { ",max" } else { "" })
+    }
+}
+
+fn reader_viewport() -> egui::ViewportId {
+    egui::ViewportId::from_hash_of("comiccollect-reader")
 }
 
 pub struct Confirm {
@@ -79,6 +133,7 @@ pub struct App {
     pub admin: admin::State,
     pub help: help::State,
     pub switch_user: Option<(String, String, String)>,
+    reader_win: ReaderWindow,
     screenshot: Option<(PathBuf, u32)>,
     frames: u32,
     server_status: String,
@@ -113,6 +168,7 @@ impl App {
             admin: Default::default(),
             help: Default::default(),
             switch_user: None,
+            reader_win: Default::default(),
             screenshot: screenshot.map(|p| (p, 0)),
             frames: 0,
             server_status,
@@ -142,6 +198,14 @@ impl App {
                 self.settings_ui.open_indexer_example();
                 self.page = Page::Settings;
             }
+            ("group-form", Some(i)) => {
+                self.settings_ui.open_group(&self.core, i);
+                self.page = Page::Settings;
+            }
+            ("user-form", Some(i)) => {
+                self.settings_ui.open_user(&self.core, i);
+                self.page = Page::Settings;
+            }
             _ => self.page = Page::Home,
         }
     }
@@ -166,16 +230,93 @@ impl App {
         }
     }
 
+    /// Whether books open in the reader's own window (see [`ReaderWindow`]).
+    pub fn reader_in_window(&self, ctx: &egui::Context) -> bool {
+        self.screenshot.is_none() && !self.reader_win.embedded && !ctx.embed_viewports()
+    }
+
     pub fn open_reader(&mut self, ctx: &egui::Context, book_id: i64) {
         match reader::ReaderState::open(ctx, &self.core, &self.access, book_id) {
             Ok(r) => {
+                let was_open = self.reader.is_some();
                 self.reader = Some(r);
+                if self.reader_in_window(ctx) {
+                    // The book shows in the reader window; the library window stays where it is.
+                    self.reader_win.focus = was_open;
+                    return;
+                }
                 if !matches!(self.page, Page::Reader(_)) {
                     self.back.push(self.page.clone());
                 }
                 self.page = Page::Reader(book_id);
             }
             Err(e) => self.toast_err(e),
+        }
+    }
+
+    /// Closes the book. With the reader in its own window, that window closes and the library window comes
+    /// to the front; otherwise the library window goes back to where you were.
+    pub fn close_reader(&mut self, ctx: &egui::Context) {
+        self.reader = None;
+        if self.reader_in_window(ctx) {
+            ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
+            return;
+        }
+        self.go_back();
+        if matches!(self.page, Page::Reader(_)) {
+            self.page = Page::Home;
+        }
+    }
+
+    fn saved_reader_size(&self) -> WindowSize {
+        self.core.db.setting("desktop_reader_window").and_then(|s| WindowSize::parse(&s)).unwrap_or(WindowSize::DEFAULT)
+    }
+
+    fn remember_reader_size(&mut self) {
+        if let Some(size) = self.reader_win.last.take() {
+            let _ = self.core.db.set_setting("desktop_reader_window", &size.to_setting());
+        }
+    }
+
+    /// Shows the open book in the reader's own window.
+    fn reader_window(&mut self, ctx: &egui::Context) {
+        let Some(r) = &self.reader else { return };
+        let title = format!("{} · ComicCollect", r.title());
+        let size = match self.reader_win.open_with {
+            Some(s) => s,
+            None => {
+                let s = self.saved_reader_size();
+                self.reader_win.open_with = Some(s);
+                s
+            }
+        };
+        let builder = egui::ViewportBuilder::default().with_title(title).with_inner_size([size.width, size.height]).with_min_inner_size(WindowSize::MIN).with_maximized(size.maximized);
+        if std::mem::take(&mut self.reader_win.focus) {
+            ctx.send_viewport_cmd_to(reader_viewport(), egui::ViewportCommand::Focus);
+        }
+        ctx.show_viewport_immediate(reader_viewport(), builder, |rctx, class| {
+            if class == egui::ViewportClass::Embedded {
+                self.reader_win.embedded = true;
+                return;
+            }
+            let (rect, maximized, close) = rctx.input(|i| (i.viewport().inner_rect, i.viewport().maximized.unwrap_or(false), i.viewport().close_requested()));
+            if let Some(rect) = rect {
+                if rect.width() >= WindowSize::MIN[0] && rect.height() >= WindowSize::MIN[1] {
+                    self.reader_win.last = Some(WindowSize { width: rect.width(), height: rect.height(), maximized });
+                }
+            }
+            if close {
+                self.close_reader(rctx);
+            } else {
+                reader::show(self, rctx);
+            }
+        });
+        if self.reader_win.embedded {
+            // No second window here: read in the library window instead.
+            if let Some(id) = self.reader.as_ref().map(|r| r.book.id) {
+                self.back.push(self.page.clone());
+                self.page = Page::Reader(id);
+            }
         }
     }
 
@@ -223,6 +364,8 @@ impl App {
     pub fn set_user(&mut self, u: User) {
         let _ = self.core.db.set_setting("desktop_user_id", &u.id.to_string());
         self.access = Access::for_user(&u);
+        // A book open in the reader window belongs to the previous user.
+        self.reader = None;
         self.user = u;
         self.seen_version = 0;
         self.page = Page::Home;
@@ -233,6 +376,9 @@ impl App {
         let core = self.core.clone();
         match a {
             ConfirmAction::DeleteBook(id) => {
+                if self.reader.as_ref().map(|r| r.book.id) == Some(id) {
+                    self.close_reader(ctx);
+                }
                 let r = crate::maintenance::delete_book(&core, id);
                 if r.is_ok() && self.page == Page::Book(id) {
                     self.go_back();
@@ -245,6 +391,10 @@ impl App {
             }
             ConfirmAction::DeleteUser(id) => {
                 let r = crate::auth::delete_user(&core.db, id).map(|_| "User deleted");
+                self.report(r);
+            }
+            ConfirmAction::DeleteGroup(id) => {
+                let r = crate::groups::delete_group(&core.db, id).map(|_| "Group deleted");
                 self.report(r);
             }
             ConfirmAction::DeleteCollection(id) => {
@@ -321,6 +471,13 @@ impl App {
                         let txt = if busy > 0 { format!("⟳ {busy} {}", t("jobs.active")) } else { format!("✔ {}", t("jobs.idle")) };
                         if ui.add(egui::Button::new(RichText::new(txt).color(if busy > 0 { pal().accent } else { pal().muted })).frame(false)).clicked() {
                             self.go(Page::Jobs);
+                        }
+                        if self.reader.is_some() && self.reader_in_window(ctx) {
+                            let title = self.reader.as_ref().map(|r| r.book.display_title()).unwrap_or_default();
+                            let b = egui::Button::new(RichText::new(format!("📖 {title}")).color(pal().accent)).frame(false);
+                            if ui.add(b).on_hover_text(t("reader.show_window")).clicked() {
+                                ctx.send_viewport_cmd_to(reader_viewport(), egui::ViewportCommand::Focus);
+                            }
                         }
                         if let Some(v) = self.core.update_available.lock().unwrap().clone() {
                             ui.label(RichText::new(format!("⬆ {} {v}", t("update.available"))).color(pal().good));
@@ -533,6 +690,10 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.remember_reader_size();
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.frames += 1;
         self.thumbs.begin_frame(ctx);
@@ -581,8 +742,39 @@ impl eframe::App for App {
             Page::Help(id) => help::show(self, ui, &id),
             Page::Reader(_) => {}
         });
+        if self.reader.is_some() && self.reader_in_window(ctx) {
+            self.reader_window(ctx);
+        }
+        if self.reader.is_none() && self.reader_win.open_with.take().is_some() {
+            // The reader window closed (by any route): keep its size for next time.
+            self.remember_reader_size();
+        }
         self.toasts(ctx);
         self.modals(ctx);
         self.screenshot_step(ctx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::WindowSize;
+
+    #[test]
+    fn reader_window_size_round_trips() {
+        let s = WindowSize { width: 1200.0, height: 900.0, maximized: false };
+        assert_eq!(s.to_setting(), "1200x900");
+        assert_eq!(WindowSize::parse(&s.to_setting()), Some(s));
+        let m = WindowSize { width: 1920.0, height: 1040.0, maximized: true };
+        assert_eq!(m.to_setting(), "1920x1040,max");
+        assert_eq!(WindowSize::parse(&m.to_setting()), Some(m));
+        assert_eq!(WindowSize::parse(" 1000 x 800 "), Some(WindowSize { width: 1000.0, height: 800.0, maximized: false }));
+    }
+
+    #[test]
+    fn bad_reader_window_sizes_are_ignored() {
+        for bad in ["", "1000", "x800", "abcxdef", "100x100", "1000x800,full", "NaNx800", "1000x99999", "-5x800"] {
+            assert_eq!(WindowSize::parse(bad), None, "{bad}");
+        }
+        assert!(WindowSize::parse(&WindowSize::DEFAULT.to_setting()).is_some());
     }
 }

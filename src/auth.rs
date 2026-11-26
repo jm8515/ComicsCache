@@ -1,6 +1,7 @@
 //! Users, roles, passwords, API keys, sessions and per-user content restrictions.
 
 use crate::db::{now, Db, DbResult};
+use crate::groups::{self, Rule, RuleEffect, RuleField};
 use crate::models::{split_list, User};
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::Argon2;
@@ -51,6 +52,8 @@ fn load_user(db: &Db, id: i64) -> DbResult<Option<User>> {
                         labels_allow: r.get(6)?,
                         labels_exclude: r.get(7)?,
                         locale: r.get(8)?,
+                        group_ids: vec![],
+                        rules: vec![],
                     })
                 },
             )
@@ -58,6 +61,8 @@ fn load_user(db: &Db, id: i64) -> DbResult<Option<User>> {
         let Some(mut u) = u else { return Ok(None) };
         let mut st = c.prepare("SELECT library_id FROM user_library_access WHERE user_id=?1")?;
         u.library_ids = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        u.group_ids = crate::groups::groups_of_user(c, id)?;
+        u.rules = crate::groups::effective_rules(c, id)?;
         Ok(Some(u))
     })
 }
@@ -289,10 +294,16 @@ pub struct Access {
     pub age_max: Option<i64>,
     pub labels_allow: Vec<String>,
     pub labels_exclude: Vec<String>,
+    /// Hide rules from the user and their groups. Always empty for admins.
+    pub hide: Vec<Rule>,
+    /// Allow rules from the user and their groups. When any exist, only matching content shows.
+    pub allow: Vec<Rule>,
 }
 
 impl Access {
     pub fn for_user(u: &User) -> Access {
+        // Admins are never limited by hide/allow rules, so nobody can lock themselves out.
+        let rules: &[Rule] = if u.is_admin { &[] } else { &u.rules };
         Access {
             user_id: u.id,
             is_admin: u.is_admin,
@@ -300,6 +311,27 @@ impl Access {
             age_max: u.age_rating_max,
             labels_allow: split_list(&u.labels_allow).into_iter().map(|l| l.to_lowercase()).collect(),
             labels_exclude: split_list(&u.labels_exclude).into_iter().map(|l| l.to_lowercase()).collect(),
+            hide: rules.iter().filter(|r| r.effect == RuleEffect::Hide).cloned().collect(),
+            allow: rules.iter().filter(|r| r.effect == RuleEffect::Allow).cloned().collect(),
+        }
+    }
+
+    pub fn has_rules(&self) -> bool {
+        !self.hide.is_empty() || !self.allow.is_empty()
+    }
+
+    /// The rule-based condition for a book alias `b` in series alias `s`: no hide rule matches it,
+    /// and (when there are allow rules) at least one allow rule does.
+    pub fn book_rules_sql(&self, b: &str, s: &str) -> String {
+        let mut parts: Vec<String> = self.hide.iter().map(|r| format!("NOT {}", groups::book_match(r, b, s))).collect();
+        if !self.allow.is_empty() {
+            let any = self.allow.iter().map(|r| groups::book_match(r, b, s)).collect::<Vec<_>>().join(" OR ");
+            parts.push(format!("({any})"));
+        }
+        if parts.is_empty() {
+            "1=1".into()
+        } else {
+            parts.join(" AND ")
         }
     }
 
@@ -329,6 +361,31 @@ impl Access {
         for l in &self.labels_exclude {
             parts.push(format!("{norm} NOT LIKE '%,{},%'", sql_escape(l)));
         }
+        // Hide rules on whole series.
+        for r in &self.hide {
+            if let Some(m) = groups::series_match(r, "s") {
+                parts.push(format!("NOT {m}"));
+            }
+        }
+        // A series shows only while at least one of its books does. A series with no books yet
+        // (a wanted or monitored one) shows when an allow rule names it, or when there are none.
+        let book_level_hide = self.hide.iter().any(|r| r.field.checks_books());
+        if !self.allow.is_empty() || book_level_hide {
+            let empty_ok = if self.allow.is_empty() {
+                "1".to_string()
+            } else {
+                let any: Vec<String> = self.allow.iter().filter_map(|r| groups::series_match(r, "s")).collect();
+                if any.is_empty() {
+                    "0".into()
+                } else {
+                    format!("({})", any.join(" OR "))
+                }
+            };
+            parts.push(format!(
+                "(EXISTS (SELECT 1 FROM books ab WHERE ab.series_id = s.id AND ab.deleted_at IS NULL AND {}) OR (s.book_count = 0 AND {empty_ok}))",
+                self.book_rules_sql("ab", "s")
+            ));
+        }
         parts.join(" AND ")
     }
 
@@ -339,11 +396,37 @@ impl Access {
         if let Some(max) = self.age_max {
             s.push_str(&format!(" AND (b.age_rating IS NULL OR b.age_rating <= {max})"));
         }
+        if self.has_rules() {
+            s.push_str(" AND ");
+            s.push_str(&self.book_rules_sql("b", "s"));
+        }
         s
     }
 
     pub fn can_see_library(&self, id: i64) -> bool {
-        self.library_ids.as_ref().map(|v| v.contains(&id)).unwrap_or(true)
+        let hidden = self.hide.iter().any(|r| r.field == RuleField::Library && r.value.parse::<i64>().ok() == Some(id));
+        !hidden && self.library_ids.as_ref().map(|v| v.contains(&id)).unwrap_or(true)
+    }
+
+    /// A WHERE fragment over collection alias `col`: the collection holds at least one series the user can see.
+    pub fn collection_sql(&self) -> String {
+        if self.is_admin {
+            return "1=1".into();
+        }
+        let hidden: Vec<String> = self.hide.iter().filter(|r| r.field == RuleField::Collection).map(|r| r.value.parse::<i64>().unwrap_or(-1).to_string()).collect();
+        let mut s = format!("EXISTS (SELECT 1 FROM collection_series cs JOIN series s ON s.id = cs.series_id WHERE cs.collection_id = col.id AND {})", self.series_sql());
+        if !hidden.is_empty() {
+            s.push_str(&format!(" AND col.id NOT IN ({})", hidden.join(",")));
+        }
+        s
+    }
+
+    /// A WHERE fragment over read list alias `rl`: the list holds at least one book the user can see.
+    pub fn readlist_sql(&self) -> String {
+        if self.is_admin {
+            return "1=1".into();
+        }
+        format!("EXISTS (SELECT 1 FROM readlist_books rb JOIN books b ON b.id = rb.book_id JOIN series s ON s.id = b.series_id WHERE rb.readlist_id = rl.id AND {})", self.book_sql())
     }
 }
 
