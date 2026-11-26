@@ -79,7 +79,8 @@ fn opt_num(ui: &mut egui::Ui, label: &str, v: &mut Option<i64>) {
 
 fn load_series(app: &mut App, id: i64) {
     let st = &mut app.series;
-    st.series = crate::repo::series(&app.core.db, id).ok().flatten();
+    // A series the user's limits or rules hide is treated as missing.
+    st.series = crate::repo::series(&app.core.db, id).ok().flatten().filter(|_| crate::repo::series_visible(&app.core.db, &app.access, id));
     st.books = crate::repo::list_books(&app.core.db, &app.access, &crate::repo::BookFilter { series_id: Some(id), ..Default::default() }, 0, 100000).map(|x| x.0).unwrap_or_default();
     st.read_count = st.books.iter().filter(|b| b.progress.as_ref().map(|p| p.completed).unwrap_or(false)).count() as i64;
     st.issues = crate::repo::issues_for_series(&app.core.db, id);
@@ -116,7 +117,12 @@ pub fn show_series(app: &mut App, ui: &mut egui::Ui, id: i64) {
     egui::ScrollArea::vertical().id_salt("series-page").auto_shrink([false, false]).show(ui, |ui| {
         ui.horizontal_top(|ui| {
             let cover_book = s.cover_book_id.or(app.series.books.first().map(|b| b.book.id));
-            cover(ui, app, ThumbKey::Series(s.id, cover_book), &s.name);
+            // When rules hide the book the series picture comes from, show the first visible book.
+            let key = match (app.access.has_rules(), cover_book) {
+                (true, Some(c)) if !app.series.books.iter().any(|b| b.book.id == c) => app.series.books.first().map(|b| ThumbKey::Book(b.book.id)).unwrap_or(ThumbKey::Series(s.id, None)),
+                _ => ThumbKey::Series(s.id, cover_book),
+            };
+            cover(ui, app, key, &s.name);
             ui.add_space(14.0);
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
@@ -169,11 +175,11 @@ pub fn show_series(app: &mut App, ui: &mut egui::Ui, id: i64) {
                         }
                     }
                     if ui.button(t("series.mark_read")).clicked() {
-                        let r = crate::repo::mark_series(&core.db, app.user.id, s.id, true).map(|_| "Marked as read");
+                        let r = crate::repo::mark_series(&core.db, &app.access, s.id, true).map(|_| "Marked as read");
                         app.report(r);
                     }
                     if ui.button(t("series.mark_unread")).clicked() {
-                        let r = crate::repo::mark_series(&core.db, app.user.id, s.id, false).map(|_| "Marked as unread");
+                        let r = crate::repo::mark_series(&core.db, &app.access, s.id, false).map(|_| "Marked as unread");
                         app.report(r);
                     }
                     if ui.button(t("series.download")).clicked() {
@@ -184,7 +190,7 @@ pub fn show_series(app: &mut App, ui: &mut egui::Ui, id: i64) {
                         }
                     }
                     // Collections
-                    let cols = crate::repo::collections(&core.db);
+                    let cols = crate::repo::collections_for(&core.db, &app.access);
                     let mine = crate::repo::collections_of_series(&core.db, s.id);
                     ui.menu_button(format!("⭐ {}", t("series.collections")), |ui| {
                         for c in &cols {
@@ -564,7 +570,7 @@ pub fn show_book(app: &mut App, ui: &mut egui::Ui, id: i64) {
                             app.report(r);
                         }
                     }
-                    let lists = crate::repo::readlists(&core.db);
+                    let lists = crate::repo::readlists_for(&core.db, &app.access);
                     ui.menu_button(format!("📑 {}", t("book.add_readlist")), |ui| {
                         for l in &lists {
                             if ui.button(&l.name).clicked() {

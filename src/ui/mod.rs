@@ -41,6 +41,7 @@ pub enum ConfirmAction {
     DeleteBook(i64),
     DeleteLibrary(i64),
     DeleteUser(i64),
+    DeleteGroup(i64),
     DeleteCollection(i64),
     DeleteReadList(i64),
     EmptyTrash,
@@ -195,6 +196,14 @@ impl App {
             }
             ("indexer-form", _) => {
                 self.settings_ui.open_indexer_example();
+                self.page = Page::Settings;
+            }
+            ("group-form", Some(i)) => {
+                self.settings_ui.open_group(&self.core, i);
+                self.page = Page::Settings;
+            }
+            ("user-form", Some(i)) => {
+                self.settings_ui.open_user(&self.core, i);
                 self.page = Page::Settings;
             }
             _ => self.page = Page::Home,
@@ -382,6 +391,10 @@ impl App {
             }
             ConfirmAction::DeleteUser(id) => {
                 let r = crate::auth::delete_user(&core.db, id).map(|_| "User deleted");
+                self.report(r);
+            }
+            ConfirmAction::DeleteGroup(id) => {
+                let r = crate::groups::delete_group(&core.db, id).map(|_| "Group deleted");
                 self.report(r);
             }
             ConfirmAction::DeleteCollection(id) => {

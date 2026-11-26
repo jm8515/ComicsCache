@@ -23,6 +23,30 @@
   },
   "openapi": "3.0.3",
   "paths": {
+    "/api/v2/access/options": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "The fields a rule can use (series, book, library, collection, read list, publisher, genre, tag, label, author, language, age rating, type, file format) and the values to pick from.",
+        "tags": [
+          "Access"
+        ]
+      }
+    },
     "/api/v2/arcs": {
       "get": {
         "description": "Admin only.",
@@ -1108,6 +1132,251 @@
         "summary": "Values for filter menus (publishers, genres, tags, languages, authors).",
         "tags": [
           "Search"
+        ]
+      }
+    },
+    "/api/v2/groups": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "All user groups with their members and rules.",
+        "tags": [
+          "Access"
+        ]
+      },
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Create a group; body {name, description, member_ids}.",
+        "tags": [
+          "Access"
+        ]
+      }
+    },
+    "/api/v2/groups/{id}": {
+      "delete": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Delete a group and its rules.",
+        "tags": [
+          "Access"
+        ]
+      },
+      "get": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "One group with its members and rules.",
+        "tags": [
+          "Access"
+        ]
+      },
+      "patch": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Rename a group or replace its members; body {name, description, member_ids}.",
+        "tags": [
+          "Access"
+        ]
+      }
+    },
+    "/api/v2/groups/{id}/rules": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Add a hide or allow rule to a group; body {effect, field, value}.",
+        "tags": [
+          "Access"
+        ]
+      }
+    },
+    "/api/v2/groups/{id}/rules/{rule_id}": {
+      "delete": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Remove a group's rule.",
+        "tags": [
+          "Access"
         ]
       }
     },
@@ -3573,7 +3842,7 @@
             "description": "Not found"
           }
         },
-        "summary": "Change roles, library access, age rating cap, label rules or password.",
+        "summary": "Change roles, library access, age rating cap, label rules, groups (group_ids) or password.",
         "tags": [
           "Users"
         ]
@@ -3691,6 +3960,123 @@
         "summary": "Delete a user's API key.",
         "tags": [
           "Users"
+        ]
+      }
+    },
+    "/api/v2/users/{id}/rules": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Add a hide or allow rule to a user; body {effect: hide|allow, field, value}. Fields are listed by /access/options.",
+        "tags": [
+          "Access"
+        ]
+      }
+    },
+    "/api/v2/users/{id}/rules/{rule_id}": {
+      "delete": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Remove one of a user's own rules.",
+        "tags": [
+          "Access"
+        ]
+      }
+    },
+    "/api/v2/users/{id}/visible": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "How many series and books a user can see once their limits and rules apply.",
+        "tags": [
+          "Access"
         ]
       }
     },

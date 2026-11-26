@@ -40,11 +40,11 @@ async function settingsPage(tab, sub) {
   if (!me || !me.is_admin) { app.innerHTML = header() + '<main><p>Only admins can change settings.</p></main>'; return; }
   const sc = await schema();
   const groups = sc.groups.filter(g => g.id != 'prowlarr');
-  const order = [['server', groups[0].title], ['libraries', 'Libraries'], ['users', 'Users'], ...groups.slice(1).filter(g => g.id != 'maintenance').map(g => [g.id, g.title]), ['indexers', 'Indexers'], ['clients', 'Download clients'], ['notifications', 'Notifications'], ['maintenance', 'Maintenance']];
+  const order = [['server', groups[0].title], ['libraries', 'Libraries'], ['users', 'Users'], ['access', 'Groups and hiding'], ...groups.slice(1).filter(g => g.id != 'maintenance').map(g => [g.id, g.title]), ['indexers', 'Indexers'], ['clients', 'Download clients'], ['notifications', 'Notifications'], ['maintenance', 'Maintenance']];
   const tabs = `<div class=tabs>${order.map(([id, t]) => `<a class="${id == tab ? 'on' : ''}" href="#/settings/${id}">${esc(t)}</a>`).join('')}</div>`;
   app.innerHTML = header() + `<main><h2>Settings</h2>${tabs}<div id=msg class=msg style="display:none"></div><div id=tab></div></main>`;
   const box = $('#tab');
-  const renderers = { libraries: libTab, users: usersTab, indexers: indexersTab, clients: clientsTab, notifications: notifTab, maintenance: maintTab };
+  const renderers = { libraries: libTab, users: usersTab, access: accessTab, indexers: indexersTab, clients: clientsTab, notifications: notifTab, maintenance: maintTab };
   try { if (renderers[tab]) await renderers[tab](box, sc, sub); else await groupTab(box, sc, sc.groups.find(g => g.id == tab) || sc.groups[0]); }
   catch (e) { if (e != 'auth') flash(String(e), true); }
 }
@@ -85,16 +85,17 @@ async function libForm(id) {
 
 // ---------------------------------------------------------------- users
 async function usersTab(box) {
-  const [users, libs] = await Promise.all([api('/api/v2/users'), api('/api/v2/libraries')]);
-  window._users = users; window._ulibs = libs;
-  box.innerHTML = `<div class=panel>${users.map(u => `<div class=item><div class=grow><b>${esc(u.username)}</b> <span class=muted>${u.is_admin ? 'Admin' : 'Reader'}${u.all_libraries ? '' : ' · ' + u.library_ids.length + ' libraries'}${u.age_rating_max != null ? ' · up to ' + u.age_rating_max + '+' : ''}</span></div>
+  const [users, libs, groups] = await Promise.all([api('/api/v2/users'), api('/api/v2/libraries'), api('/api/v2/groups')]);
+  window._users = users; window._ulibs = libs; window._groups = groups;
+  const gname = id => (groups.find(g => g.id == id) || {}).name || '';
+  box.innerHTML = `<div class=panel>${users.map(u => `<div class=item><div class=grow><b>${esc(u.username)}</b> <span class=muted>${u.is_admin ? 'Admin' : 'Reader'}${u.all_libraries ? '' : ' · ' + u.library_ids.length + ' libraries'}${u.age_rating_max != null ? ' · up to ' + u.age_rating_max + '+' : ''}${u.group_ids.length ? ' · ' + esc(u.group_ids.map(gname).join(', ')) : ''}${!u.is_admin && u.rules.length ? ' · ' + u.rules.length + (u.rules.length == 1 ? ' hide/allow rule' : ' hide/allow rules') : ''}</span></div>
     <button onclick="userForm(${u.id})">Edit</button>${u.id != me.id ? `<button class=danger onclick="if(confirm('Delete this user?'))act(()=>send('DELETE','/api/v2/users/${u.id}'),'Deleted').then(()=>route())">Delete</button>` : ''}</div>`).join('')}</div>
     <div class=panel><h3>Add a user</h3>${field({ key: 'username', label: 'Username', kind: 'text' }, '', 'nu_')}${field({ key: 'password', label: 'Password', kind: 'secret' }, '', 'nu_')}${field({ key: 'is_admin', label: 'Admin', kind: 'bool', help: 'Admins manage downloads, indexers and settings' }, false, 'nu_')}
     <div class=acts><button class=primary id=adduser>Create</button></div></div><div id=userform></div>`;
   $('#adduser').onclick = async () => { if (await act(() => send('POST', '/api/v2/users', { username: $('#nu_username').value, password: $('#nu_password').value, is_admin: $('#nu_is_admin').checked }), 'User created')) setTimeout(route, 500); };
 }
 async function userForm(id) {
-  const u = window._users.find(x => x.id == id), libs = window._ulibs;
+  const u = window._users.find(x => x.id == id), libs = window._ulibs, groups = window._groups || [];
   const ages = [['', 'No limit'], ['0', 'Everyone'], ['10', '10+'], ['13', 'Teen (13+)'], ['15', '15+'], ['17', 'Mature (17+)']];
   const keys = await api(`/api/v2/users/${id}/api-keys`);
   const f = $('#userform');
@@ -106,17 +107,109 @@ async function userForm(id) {
     ${field({ key: 'age_rating_max', label: 'Highest age rating', kind: 'select', options: ages }, u.age_rating_max ?? '', 'u_')}
     ${field({ key: 'labels_allow', label: 'Only show labels', kind: 'text' }, u.labels_allow, 'u_')}
     ${field({ key: 'labels_exclude', label: 'Hide labels', kind: 'text' }, u.labels_exclude, 'u_')}
+    <div class=frow><label>Groups</label><div>${groups.map(g => `<label class=chk><input type=checkbox class=ugroup value=${g.id} ${u.group_ids.includes(g.id) ? 'checked' : ''}> ${esc(g.name)}</label>`).join('') || '<span class=muted>No groups yet. Make them under <a href="#/settings/access">Groups and hiding</a>.</span>'}</div></div>
     ${field({ key: 'password', label: 'New password', kind: 'secret' }, '', 'u_')}
     <div class=acts><button class=primary id=saveuser>Save</button></div>
+    <h3>Hide or allow comics</h3><div id=urules></div>
     <h3>API keys</h3>${keys.map(k => `<div class=item><div class=grow>${esc(k.name)} <span class=muted>${esc(k.prefix)}… · ${k.last_used ? 'used ' + esc(k.last_used) : 'never used'}</span></div><button onclick="act(()=>send('DELETE','/api/v2/users/${id}/api-keys/${k.id}'),'Deleted').then(()=>userForm(${id}))">Delete</button></div>`).join('') || '<p class=muted>No API keys.</p>'}
     <div class=acts><input id=keyname placeholder="Key name (e.g. KOReader)" style="max-width:260px"><button id=newkey>Create API key</button></div><div id=shownkey></div></div>`;
   $('#saveuser').onclick = () => {
     const age = $('#u_age_rating_max').value;
-    const body = { is_admin: $('#u_is_admin').checked, email: $('#u_email').value, all_libraries: $('#u_all_libraries').checked, library_ids: [...document.querySelectorAll('.ulib:checked')].map(x => Number(x.value)), age_rating_max: age === '' ? null : Number(age), labels_allow: $('#u_labels_allow').value, labels_exclude: $('#u_labels_exclude').value };
+    const body = { is_admin: $('#u_is_admin').checked, email: $('#u_email').value, all_libraries: $('#u_all_libraries').checked, library_ids: [...document.querySelectorAll('.ulib:checked')].map(x => Number(x.value)), age_rating_max: age === '' ? null : Number(age), labels_allow: $('#u_labels_allow').value, labels_exclude: $('#u_labels_exclude').value, group_ids: [...document.querySelectorAll('.ugroup:checked')].map(x => Number(x.value)) };
     if ($('#u_password').value) body.password = $('#u_password').value;
-    act(() => send('PATCH', '/api/v2/users/' + id, body), 'Saved');
+    act(() => send('PATCH', '/api/v2/users/' + id, body), 'Saved').then(r => { if (r !== undefined) refreshUserRules(id); });
   };
   $('#newkey').onclick = async () => { const r = await act(() => send('POST', `/api/v2/users/${id}/api-keys`, { name: $('#keyname').value || 'API key' })); if (r) $('#shownkey').innerHTML = `<p><code class=ok>${esc(r.key)}</code><br><span class=muted>Copy this key now: it won't be shown again.</span></p>`; };
+  await ruleEditor($('#urules'), u.rules, `/api/v2/users/${id}`, () => refreshUserRules(id), u);
+  f.scrollIntoView();
+}
+async function refreshUserRules(id) {
+  window._users = await api('/api/v2/users');
+  const u = window._users.find(x => x.id == id);
+  if (u && $('#urules')) await ruleEditor($('#urules'), u.rules, `/api/v2/users/${id}`, () => refreshUserRules(id), u);
+}
+
+// ---------------------------------------------------------------- groups and hide/allow rules
+let ACCESS = null;
+async function accessOptions(force) { if (!ACCESS || force) ACCESS = await api('/api/v2/access/options'); return ACCESS; }
+const RULE_HELP = 'Hide always wins. As soon as a user (or any group they are in) has an Allow rule, they only see what the Allow rules match. Rules from groups add to the user\'s own. Admins are never limited by rules.';
+
+// Lists the rules that apply (own and from groups) and adds new ones. `owner` is /api/v2/users/{id} or /api/v2/groups/{id}.
+async function ruleEditor(box, rules, owner, reload, user) {
+  const opts = await accessOptions(true);
+  const own = r => owner.includes('/users/') ? r.user_id != null : r.group_id != null;
+  const row = r => `<div class=item><div class=grow><b class="${r.effect == 'hide' ? 'danger' : 'ok'}">${r.effect == 'hide' ? 'Hide' : 'Allow only'}</b> ${esc(r.label)}${!own(r) && r.group_name ? ` <span class=muted>· from group ${esc(r.group_name)}</span>` : ''}</div>
+    ${own(r) ? `<button data-rule=${r.id}>Remove</button>` : ''}</div>`;
+  let seen = '';
+  if (user) {
+    if (user.is_admin) seen = '<p class=muted>This user is an admin, so rules don\'t limit them.</p>';
+    else { try { const v = await api(`/api/v2/users/${user.id}/visible`); seen = `<p class=muted>With these rules and the limits above, ${esc(user.username)} can see ${v.series} series and ${v.books} books.</p>`; } catch (e) { } }
+  }
+  box.innerHTML = `<p class=muted>${esc(RULE_HELP)}</p>${seen}${rules.map(row).join('') || '<p class=muted>No hide or allow rules yet.</p>'}
+    <div class=frow><label>Add a rule</label><div class=acts style="justify-content:flex-start">
+      <select class=r_effect><option value=hide>Hide</option><option value=allow>Allow only</option></select>
+      <select class=r_field>${opts.fields.map(f => `<option value=${f.key}>${esc(f.label)}</option>`).join('')}</select>
+      <span class=r_value></span><button class=primary data-add=1>Add</button></div></div>`;
+  box.querySelectorAll('[data-rule]').forEach(b => b.onclick = () => act(() => send('DELETE', `${owner}/rules/${b.dataset.rule}`), 'Rule removed').then(reload));
+  const eff = box.querySelector('.r_effect'), fld = box.querySelector('.r_field'), val = box.querySelector('.r_value');
+  const drawValue = () => {
+    const f = opts.fields.find(x => x.key == fld.value), c = opts.choices;
+    eff.querySelector('[value=allow]').disabled = !f.can_allow; if (!f.can_allow) eff.value = 'hide';
+    const sel = (pairs) => `<select class=r_v>${pairs.map(p => `<option value="${esc(p[0])}">${esc(p[1])}</option>`).join('')}</select>`;
+    const free = (list, hint) => `<input class=r_v list=r_list placeholder="${esc(hint)}" style="max-width:220px"><datalist id=r_list>${list.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+    const search = (kind) => `<input class=r_q placeholder="Search ${kind}" style="max-width:220px"><input type=hidden class=r_v><span class="r_picked muted"></span><div class=r_hits></div>`;
+    val.innerHTML = {
+      series: search('series'), book: search('books'),
+      library: sel(c.libraries), collection: sel(c.collections), read_list: sel(c.read_lists),
+      publisher: free(c.publishers, 'Publisher'), genre: free(c.genres, 'Genre'), tag: free(c.tags, 'Tag'), label: free(c.labels, 'Label'),
+      author: free(c.authors, 'Writer or artist'), language: free(c.languages, 'Language code, e.g. en'),
+      age_rating: sel(c.age_ratings.map(a => [a[0], 'Rated above ' + a[1]])), series_type: sel(c.series_types), format: free(c.formats, 'cbz, pdf, epub…'),
+    }[f.key] || free([], '');
+    const q = val.querySelector('.r_q');
+    if (q) {
+      let timer;
+      q.oninput = () => { clearTimeout(timer); timer = setTimeout(async () => {
+        const hits = val.querySelector('.r_hits');
+        if (!q.value.trim()) { hits.innerHTML = ''; return; }
+        const r = await api(`/api/v2/${f.key == 'series' ? 'series' : 'books'}?q=${encodeURIComponent(q.value)}&size=10`);
+        const items = r.items.map(it => f.key == 'series' ? [it.series.id, it.series.name + (it.series.year ? ` (${it.series.year})` : '')] : [it.book.id, it.series_name + (it.book.number ? ' #' + it.book.number : '') + (it.book.title ? ' · ' + it.book.title : '')]);
+        hits.innerHTML = items.map(([id, name]) => `<div class=item><div class=grow>${esc(name)}</div><button data-pick=${id} data-name="${esc(name)}">Pick</button></div>`).join('') || '<p class=muted>Nothing found.</p>';
+        hits.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { val.querySelector('.r_v').value = b.dataset.pick; val.querySelector('.r_picked').textContent = ' ' + b.dataset.name; hits.innerHTML = ''; });
+      }, 250); };
+    }
+  };
+  fld.onchange = drawValue; drawValue();
+  box.querySelector('[data-add]').onclick = () => {
+    const v = (val.querySelector('.r_v') || {}).value || '';
+    if (!v.trim()) return flash(fld.value == 'series' || fld.value == 'book' ? 'Search and pick one first' : 'Pick or type a value first', true);
+    act(() => send('POST', `${owner}/rules`, { effect: eff.value, field: fld.value, value: v }), 'Rule added').then(r => { if (r) reload(); });
+  };
+}
+
+async function accessTab(box) {
+  const [groups, users] = await Promise.all([api('/api/v2/groups'), api('/api/v2/users')]);
+  window._groups = groups; window._users = users;
+  const uname = id => (users.find(u => u.id == id) || {}).username || '?';
+  box.innerHTML = `<div class=panel><h3>Groups</h3><p class=muted>Put people in a group (for example "Kids") and give the group hide or allow rules. Everyone in it gets them, on top of their own rules and limits. ${esc(RULE_HELP)}</p>
+    ${groups.map(g => `<div class=item><div class=grow><b>${esc(g.name)}</b> <span class=muted>${g.member_ids.length ? esc(g.member_ids.map(uname).join(', ')) : 'No members'} · ${g.rules.length} ${g.rules.length == 1 ? 'rule' : 'rules'}${g.description ? ' · ' + esc(g.description) : ''}</span></div>
+      <button onclick="groupEdit(${g.id})">Edit</button><button class=danger onclick="if(confirm('Delete this group and its rules? Its members keep their own rules.'))act(()=>send('DELETE','/api/v2/groups/${g.id}'),'Deleted').then(()=>route())">Delete</button></div>`).join('') || '<p class=muted>No groups yet.</p>'}</div>
+    <div class=panel><h3>Add a group</h3>${field({ key: 'name', label: 'Name', kind: 'text' }, '', 'ng_')}${field({ key: 'description', label: 'Description', kind: 'text' }, '', 'ng_')}
+    <div class=acts><button class=primary id=addgroup>Create</button></div></div><div id=groupform></div>
+    <p class=muted>To give one person their own rules, edit them under <a href="#/settings/users">Users</a>.</p>`;
+  $('#addgroup').onclick = async () => { const r = await act(() => send('POST', '/api/v2/groups', { name: $('#ng_name').value, description: $('#ng_description').value }), 'Group created'); if (r) { await accessTab(box); groupEdit(r.id); } };
+}
+async function groupEdit(id) {
+  const groups = await api('/api/v2/groups'); window._groups = groups;
+  const g = groups.find(x => x.id == id), users = window._users || await api('/api/v2/users');
+  if (!g) return;
+  const f = $('#groupform');
+  f.innerHTML = `<div class=panel><h3>Edit ${esc(g.name)}</h3>
+    ${field({ key: 'name', label: 'Name', kind: 'text' }, g.name, 'g_')}${field({ key: 'description', label: 'Description', kind: 'text' }, g.description, 'g_')}
+    <div class=frow><label>Members</label><div>${users.map(u => `<label class=chk><input type=checkbox class=gmember value=${u.id} ${g.member_ids.includes(u.id) ? 'checked' : ''}> ${esc(u.username)}${u.is_admin ? ' <span class=muted>(admin: not limited)</span>' : ''}</label>`).join('')}</div></div>
+    <div class=acts><button class=primary id=savegroup>Save</button></div>
+    <h3>Hide or allow comics for everyone in ${esc(g.name)}</h3><div id=grules></div></div>`;
+  $('#savegroup').onclick = () => act(() => send('PATCH', '/api/v2/groups/' + id, { name: $('#g_name').value, description: $('#g_description').value, member_ids: [...document.querySelectorAll('.gmember:checked')].map(x => Number(x.value)) }), 'Saved');
+  await ruleEditor($('#grules'), g.rules, `/api/v2/groups/${id}`, () => groupEdit(id));
   f.scrollIntoView();
 }
 

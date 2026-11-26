@@ -36,7 +36,10 @@ pub fn book_info(c: &BookCard) -> CardInfo<'_> {
 pub fn series_info(c: &SeriesCard) -> CardInfo<'_> {
     let s = &c.series;
     CardInfo {
-        key: ThumbKey::Series(s.id, c.cover_book),
+        key: match (c.cover_hidden, c.cover_book) {
+            (true, Some(b)) => ThumbKey::Book(b),
+            _ => ThumbKey::Series(s.id, c.cover_book),
+        },
         title: &s.name,
         subtitle: "",
         progress: None,

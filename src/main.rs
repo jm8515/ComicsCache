@@ -11,6 +11,7 @@ mod db;
 mod design;
 mod downloader;
 mod formats;
+mod groups;
 mod help;
 mod http;
 mod i18n;
@@ -65,7 +66,7 @@ fn parse_args() -> Args {
                     "ComicCollect {}\n\nUsage: comiccollect [options]\n  --server-only        run without a window (Docker, NAS, Raspberry Pi)\n  --data-dir <folder>  where the database, thumbnails and logs live\n  --port <n>           network server port (default 8585)\n  --no-sample          don't create the sample library on first start\n  --screenshot <png>   draw ~120 frames, save a picture of the window, exit
   --openapi <file>     write the REST API description (OpenAPI 3) and exit
   --page <name>        start on a page: home, browse, series:<id>, book:<id>, read:<id>,
-                       collections, readlists, downloader, jobs, settings, maintenance\n\nEnvironment: COMICCOLLECT_DATA (data folder), COMICCOLLECT_ADMIN_PASSWORD (first admin password)",
+                       collections, readlists, downloader, jobs, settings, maintenance,\n                       user-form:<id>, group-form:<id>\n\nEnvironment: COMICCOLLECT_DATA (data folder), COMICCOLLECT_ADMIN_PASSWORD (first admin password)",
                     env!("CARGO_PKG_VERSION")
                 );
                 std::process::exit(0);
