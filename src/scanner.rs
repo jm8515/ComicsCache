@@ -40,7 +40,7 @@ pub struct Extracted {
 pub fn extract(src: &mut dyn BookSource, file_name: &str, lib: &Library) -> Extracted {
     let parsed = naming::parse_filename(file_name);
     let mut x = Extracted { format: src.format().as_str().to_string(), page_count: src.pages().len() as i64, number: parsed.number.clone(), is_annual: parsed.is_annual, ..Default::default() };
-    if src.format() == Format::Epub {
+    if matches!(src.format(), Format::Epub | Format::Mobi) {
         if let Some(ep) = src.as_epub() {
             x.is_text = !ep.image_only;
             if x.is_text {

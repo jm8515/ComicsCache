@@ -4,8 +4,14 @@
 outside service or device (no account, hardware or network was available) · ☐ = not built yet
 
 ## 1. Supported formats & reading
-- ☑ CBZ/ZIP, CBR/RAR (RAR4 and RAR5 via UnRAR), PDF, EPUB. PDF pages are the page's embedded picture (scanned
+- ☑ CBZ/ZIP, CBR/RAR (RAR4 and RAR5 via UnRAR), PDF, EPUB, MOBI. PDF pages are the page's embedded picture (scanned
   comics); pure-text PDF pages show a clear "can't draw this page yet" message.
+- ☑ MOBI (Mobipocket / older Kindle books, `.mobi`, `.prc`, `.azw`): title, author, publisher, ISBN, language and cover
+  from the EXTH header; uncompressed or PalmDOC-compressed text in UTF-8 or Windows-1252, including the MOBI part of
+  dual MOBI/KF8 files; chapters split at page breaks. Picture-only MOBIs (e.g. from Kindle Comic Converter) open in
+  the comic reader. DRM-protected books, Huffman-compressed books and KF8-only `.azw3` files show a clear error.
+  Libraries that still use the default file-type list pick up `.mobi` automatically (tested on generated files; no
+  retail MOBI was available to try).
 - ☑ Responsive browsing on desktop, tablet and phone. The desktop window has everything; the built-in web reader
   (`http://<host>:8585/`) covers browse, search, series, reading and progress on phones and tablets.
 - ☑ Reader modes: single page, double page (wide spreads shown alone), book (a left and a right page while the
@@ -19,8 +25,9 @@ outside service or device (no account, hardware or network was available) · ☐
   same. The window remembers its size (and whether it was maximized). `--screenshot` keeps drawing the reader
   inside the main window so screenshots still show it.
 - ☑ Left-to-right and right-to-left (automatic for manga tagged in ComicInfo.xml; switchable per series).
-- ☑ Dedicated EPUB reader for text books (chapters, font size, light/dark page); image-only EPUBs open in the
-  comic reader. Two layouts: Scroll (one column per chapter) or Book pages (the chapter split into pages you turn
+- ☑ Dedicated EPUB/MOBI reader for text books (chapters, font size, light/dark page); image-only EPUBs and MOBIs open
+  in the comic reader. Old or sloppy HTML that isn't valid XML is still read as paragraphs, headings and pictures.
+  Two layouts: Scroll (one column per chapter) or Book pages (the chapter split into pages you turn
   with the arrow keys, a tap or a swipe, two side by side in landscape like an open book, one in portrait;
   turning past the last page opens the next chapter). The choice is remembered per user on the desktop and per
   browser on the web, and the web reader starts in Book pages on tablets.
@@ -110,6 +117,11 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## 8. Sync, integrations & API
 - ☑ REST API for every feature, OpenAPI 3 document (`/api/v2/openapi.json`, `docs/openapi.json`), API-key auth.
+  Every action in the desktop window has a route, so phone and tablet apps can manage the library too: series
+  tools (comics.org lookup, copy details up, tag every file, remake thumbnails, pick the cover), adding a file to a
+  series (`POST /api/v2/series/{id}/files`, 64 MB at most, never replaces a file), read-list order, story-arc
+  options, RSS / watchlist / download checks, marking a download failed, logs, missing files, duplicate files and
+  pages, JSON import and restoring a saved backup. A test exercises each of them.
 - ☑ OPDS 1.2 and OPDS 2 catalogs with OPDS-PSE page streaming and a reading-progression endpoint.
 - ☐ Kobo sync: removed at your request.
 - ☑ KOReader progress sync (kosync protocol, partial-MD5 and file-name matching).
@@ -119,6 +131,14 @@ outside service or device (no account, hardware or network was available) · ☐
   through its HTTP API instead of being built in.
 
 ## 9. Platform & administration
+- ◐ Android app (`android/`, Android 8.0+): reader for CBZ, CBR (RAR4 for files on the phone), PDF, EPUB and MOBI
+  with paged, right-to-left and long-strip modes, zoom, fit options and a text reader; reading progress synced
+  with the server; offline copies of books, series and read lists with progress sent later; files opened from
+  the phone with no server; browsing, search and filters, collections, read lists and story arcs; and every
+  admin screen the web app has (libraries, series and book editing, wanted, downloads, pull list, history,
+  clients, indexers, notifications, users, API keys, jobs, settings, maintenance, trash, logs). The shared code
+  (server client, formats, offline store, settings forms, themes) has 31 tests; the app itself is built on
+  GitHub Actions and hasn't been tried on a phone yet.
 - ☑ Built-in Help & troubleshooting guide with step-by-step setup and screenshots for every download client,
   indexers, Prowlarr, ComicVine and the watch folder. Guide buttons sit next to each client in Settings, and the
   same guide is in the web app.
@@ -151,4 +171,4 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## Deliverables
 - ☑ Source in a Git repository · ☑ README with install steps and screenshots · ☑ this checklist ·
-  ☑ automated tests (87) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).
+  ☑ automated tests (96 server, 31 Android) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).

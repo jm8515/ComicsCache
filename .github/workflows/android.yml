@@ -1,0 +1,70 @@
+# Builds the Android app and runs its tests. The APK is kept as a download on each run
+# (Actions tab > this run > Artifacts). Nothing is signed for release or published anywhere.
+name: Android app
+
+on:
+  pull_request:
+    paths:
+      - "android/**"
+      - "src/design-system/tokens.json"
+      - ".github/workflows/android.yml"
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "src/design-system/tokens.json"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Test the reader, server client and offline store
+        run: ./gradlew -p core test
+
+      - name: Build the app
+        run: ./gradlew assembleDebug
+
+      # Android lint's findings are kept in the reports below; they don't fail the build yet.
+      - name: Lint
+        continue-on-error: true
+        run: ./gradlew lintDebug
+
+      - name: Keep the APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: comiccollect-android-debug
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Keep the test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-reports
+          path: |
+            android/core/build/reports/tests/
+            android/app/build/reports/
+          if-no-files-found: ignore

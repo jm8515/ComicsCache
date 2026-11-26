@@ -360,6 +360,7 @@ pub fn mime_for_format(fmt: &str) -> &'static str {
         "cbr" => "application/vnd.comicbook-rar",
         "pdf" => "application/pdf",
         "epub" => "application/epub+zip",
+        "mobi" => "application/x-mobipocket-ebook",
         _ => "application/octet-stream",
     }
 }
@@ -408,6 +409,9 @@ mod tests {
         assert!(names.contains(&"Starlight Rangers".to_string()));
         assert!(!names.contains(&"Iron Harbor".to_string()), "age restriction applies");
         assert!(matches!(agent.get(&format!("{base}/api/v2/settings")).set("Authorization", &format!("Bearer {tok}")).call(), Err(ureq::Error::Status(403, _))));
+        // An app signs out with its Bearer token, and the token stops working.
+        assert!(agent.post(&format!("{base}/api/v2/logout")).set("Authorization", &format!("Bearer {tok}")).call().is_ok());
+        assert!(matches!(agent.get(&format!("{base}/api/v2/me")).set("Authorization", &format!("Bearer {tok}")).call(), Err(ureq::Error::Status(401, _))));
 
         // Browsing, search and page streaming.
         let all = json("/api/v2/series?q=starlight");
@@ -422,6 +426,17 @@ mod tests {
         assert_eq!(json(&format!("/api/v2/books/{bid}/progress"))["page"], 3);
         assert_eq!(json("/api/v2/shelves")["keep_reading"].as_array().unwrap().len(), 1);
         assert!(json("/api/v2/openapi.json")["paths"].as_object().unwrap().len() > 50);
+
+        // MOBI books read through the same chapter API as EPUBs.
+        let mobi = json("/api/v2/books?format=mobi");
+        assert_eq!(mobi["total"], 1);
+        let mid = mobi["items"][0]["book"]["id"].as_i64().unwrap();
+        assert_eq!(mobi["items"][0]["book"]["is_text"], true);
+        assert_eq!(mobi["items"][0]["book"]["writers"], "Mara Kestrel");
+        assert_eq!(json(&format!("/api/v2/books/{mid}/epub/chapters"))["chapters"], 2);
+        assert_eq!(json(&format!("/api/v2/books/{mid}/epub/chapters/1"))[0]["text"], "Letter Two");
+        assert_eq!(get(&format!("/api/v2/books/{mid}/file")).unwrap().content_type(), "application/x-mobipocket-ebook");
+        assert_eq!(get(&format!("/api/v2/books/{mid}/thumbnail")).unwrap().content_type(), "image/jpeg");
 
         // OPDS v1 with page streaming, OPDS v2 and Basic auth.
         let basic = format!("Basic {}", base64::Engine::encode(&base64::engine::general_purpose::STANDARD, "admin:secret123"));
@@ -482,6 +497,140 @@ mod tests {
 
         // The web reader page.
         assert!(agent.get(&format!("{base}/")).call().unwrap().into_string().unwrap().contains("ComicCollect"));
+    }
+
+    /// The management routes that phone and tablet clients need (everything the desktop window offers).
+    #[test]
+    fn management_routes_for_clients() {
+        use serde_json::json;
+        let dir = tempfile::tempdir().unwrap();
+        let core = crate::ctx::Core::for_test(dir.path());
+        let root = crate::sample::create(dir.path()).unwrap();
+        let lib = crate::repo::create_library(&core.db, "Sample", root.to_str().unwrap(), &Default::default()).unwrap();
+        crate::scanner::scan_library(&core, &crate::jobs::JobCtx::detached(), lib, None).unwrap();
+        let admin = crate::auth::create_user(&core.db, "admin", "secret123", true).unwrap();
+        let reader = crate::auth::create_user(&core.db, "kid", "secret123", false).unwrap();
+        let mut kid = crate::auth::get_user(&core.db, reader).unwrap();
+        kid.age_rating_max = Some(13);
+        crate::auth::update_user(&core.db, &kid).unwrap();
+        let key = crate::auth::create_api_key(&core.db, admin, "test").unwrap();
+        let kid_key = crate::auth::create_api_key(&core.db, reader, "kid").unwrap();
+        let port = start_on(core.clone(), "127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{port}");
+        let agent = ureq::AgentBuilder::new().build();
+        let url = |p: &str| format!("{base}/api/v2{p}");
+        let get = |p: &str| -> serde_json::Value { agent.get(&url(p)).set("X-Api-Key", &key).call().unwrap().into_json().unwrap() };
+        let send = |m: &str, p: &str, body: serde_json::Value| agent.request(m, &url(p)).set("X-Api-Key", &key).send_json(body);
+        let status = |r: Result<ureq::Response, ureq::Error>| match r {
+            Ok(r) => r.status(),
+            Err(ureq::Error::Status(c, _)) => c,
+            Err(e) => panic!("{e}"),
+        };
+
+        // Stats: admins see everything, other users only what they can open.
+        let st = get("/stats");
+        assert_eq!(st["libraries"], 1);
+        assert!(st["bytes"].as_i64().unwrap() > 0);
+        let kid_st: serde_json::Value = agent.get(&url("/stats")).set("X-Api-Key", &kid_key).call().unwrap().into_json().unwrap();
+        assert!(kid_st.get("bytes").is_none() && kid_st.get("wanted").is_none());
+        assert!(kid_st["books"].as_i64().unwrap() < st["books"].as_i64().unwrap(), "hidden books aren't counted");
+
+        // Next and previous books for the reader.
+        let sid = get("/series?q=starlight")["items"][0]["series"]["id"].as_i64().unwrap();
+        let books = get(&format!("/series/{sid}/books"));
+        let b0 = books["items"][0]["book"]["id"].as_i64().unwrap();
+        let b1 = books["items"][1]["book"]["id"].as_i64().unwrap();
+        let adj = get(&format!("/books/{b0}/adjacent"));
+        assert!(adj["previous"].is_null());
+        assert_eq!(adj["next"]["id"], b1);
+        assert_eq!(get(&format!("/books/{b1}/adjacent"))["previous"]["id"], b0);
+
+        // Read list order.
+        let rl = send("POST", "/readlists", json!({"name": "Order"})).unwrap().into_json::<serde_json::Value>().unwrap()["id"].as_i64().unwrap();
+        for b in [b0, b1] {
+            send("POST", &format!("/readlists/{rl}/books"), json!({"book_id": b})).unwrap();
+        }
+        send("POST", &format!("/readlists/{rl}/books/{b1}/move"), json!({"direction": "up"})).unwrap();
+        assert_eq!(get(&format!("/readlists/{rl}/books"))["items"][0]["book"]["id"], b1);
+        assert_eq!(status(send("POST", &format!("/readlists/{rl}/books/{b1}/move"), json!({}))), 400);
+
+        // A series' collections, cover and metadata tools.
+        let col = send("POST", "/collections", json!({"name": "Space"})).unwrap().into_json::<serde_json::Value>().unwrap()["id"].as_i64().unwrap();
+        send("POST", &format!("/collections/{col}/series"), json!({"series_id": sid})).unwrap();
+        assert_eq!(get(&format!("/series/{sid}/collections"))[0]["id"], col);
+        send("PATCH", &format!("/series/{sid}"), json!({"cover_book_id": b1})).unwrap();
+        assert_eq!(crate::repo::series(&core.db, sid).unwrap().unwrap().cover_book_id, Some(b1));
+        let other = get("/books?q=harbor")["items"][0]["book"]["id"].as_i64().unwrap();
+        assert_eq!(status(send("PATCH", &format!("/series/{sid}"), json!({"cover_book_id": other}))), 400, "the cover comes from the series");
+        assert_eq!(status(send("POST", &format!("/series/{sid}/rollup"), json!({}))), 200);
+        assert_eq!(status(send("POST", &format!("/series/{sid}/tag"), json!({}))), 400, "tagging every file needs ?confirm=true");
+        assert_eq!(status(send("POST", &format!("/series/{sid}/tag?confirm=true"), json!({}))), 400, "file changes are off");
+        send("PATCH", "/settings", json!({"gcd_enabled": false})).unwrap();
+        assert_eq!(status(send("POST", &format!("/series/{sid}/gcd"), json!({}))), 400);
+        assert_eq!(status(send("POST", &format!("/series/{sid}/thumbnails"), json!({}))), 202);
+
+        // Adding a file to a series from the phone.
+        let png = crate::imaging::encode_png(&image::RgbaImage::from_pixel(8, 8, image::Rgba([1, 2, 3, 255]))).unwrap();
+        let cbz = dir.path().join("upload.cbz");
+        crate::formats::write_cbz(&cbz, &[("1.png".into(), png)], None).unwrap();
+        let bytes = std::fs::read(&cbz).unwrap();
+        let before = books["total"].as_i64().unwrap();
+        let up = |name: &str, body: &[u8], k: &str| agent.post(&url(&format!("/series/{sid}/files?name={name}"))).set("X-Api-Key", k).send_bytes(body);
+        assert_eq!(status(up("Starlight%20Rangers%20007.cbz", &bytes, &kid_key)), 403);
+        assert_eq!(status(up("notes.txt", &bytes, &key)), 400);
+        assert_eq!(status(up("fake.cbz", b"not a comic", &key)), 400);
+        let msg: serde_json::Value = up("Starlight%20Rangers%20007.cbz", &bytes, &key).unwrap().into_json().unwrap();
+        assert!(msg["message"].as_str().unwrap().starts_with("Imported 1"));
+        assert_eq!(get(&format!("/series/{sid}/books"))["total"].as_i64().unwrap(), before + 1);
+        assert_eq!(status(up("Starlight%20Rangers%20007.cbz", &bytes, &key)), 400, "nothing is overwritten");
+        assert!(std::fs::read_dir(dir.path().join("tmp")).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().starts_with("upload-")), "the upload is cleaned up");
+
+        // Story arcs.
+        let aid = send("POST", "/arcs", json!({"name": "Nebula War"})).unwrap().into_json::<serde_json::Value>().unwrap()["id"].as_i64().unwrap();
+        send("PATCH", &format!("/arcs/{aid}"), json!({"use_arc_folder": true, "want_missing": false})).unwrap();
+        assert_eq!(get("/arcs")[0]["use_arc_folder"], true);
+        assert_eq!(status(send("POST", &format!("/arcs/{aid}/readlist"), json!({}))), 201);
+        send("DELETE", &format!("/arcs/{aid}"), json!({})).unwrap();
+        assert_eq!(get("/arcs").as_array().unwrap().len(), 0);
+        assert_eq!(status(send("PATCH", &format!("/arcs/{aid}"), json!({"name": "x"}))), 404);
+
+        // Downloader actions.
+        assert_eq!(status(send("POST", "/downloads/999/fail", json!({}))), 404);
+        for p in ["/downloads/poll", "/rss-check", "/watchlist/refresh"] {
+            assert_eq!(status(send("POST", p, json!({}))), 202, "{p}");
+        }
+
+        // Maintenance.
+        assert!(get("/maintenance/missing").as_array().unwrap().is_empty());
+        assert!(get("/maintenance/logs").is_array());
+        assert!(get("/maintenance/backups").as_array().unwrap().is_empty());
+        send("POST", "/maintenance/backup", json!({})).unwrap();
+        let backups = get("/maintenance/backups");
+        let name = backups[0]["name"].as_str().unwrap().to_string();
+        assert_eq!(status(send("POST", &format!("/maintenance/backups/{name}/restore"), json!({}))), 400);
+        assert_eq!(status(send("POST", "/maintenance/backups/..%2Ft.db/restore?confirm=true", json!({}))), 404);
+        assert_eq!(status(send("POST", "/maintenance/backups/nope.db/restore?confirm=true", json!({}))), 404);
+        assert_eq!(status(send("POST", &format!("/maintenance/backups/{name}/restore?confirm=true"), json!({}))), 200);
+        assert!(dir.path().join("restore-pending.db").exists());
+        let export = agent.get(&url("/maintenance/export")).set("X-Api-Key", &key).call().unwrap().into_string().unwrap();
+        let imported: serde_json::Value = agent.post(&url("/maintenance/import")).set("X-Api-Key", &key).send_string(&export).unwrap().into_json().unwrap();
+        assert!(imported["message"].is_string());
+        assert_eq!(status(agent.post(&url("/maintenance/import")).set("X-Api-Key", &key).send_string("nope")), 400);
+        assert!(get("/maintenance/duplicates/pages?min_books=2").is_array());
+        assert_eq!(status(send("POST", "/maintenance/duplicates/pages/abc/remove?confirm=true", json!({}))), 400);
+        assert!(get("/maintenance/duplicates/files")["finished_at"].is_null());
+        assert_eq!(status(send("POST", "/maintenance/duplicates/files", json!({}))), 202);
+        let t = std::time::Instant::now();
+        while get("/maintenance/duplicates/files")["finished_at"].is_null() {
+            assert!(t.elapsed().as_secs() < 20, "the duplicate search finishes");
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        assert!(get("/maintenance/duplicates/files")["groups"].is_array());
+
+        // Users who aren't admins can't use the management routes.
+        for (m, p) in [("POST", format!("/series/{sid}/rollup")), ("GET", "/maintenance/logs".to_string()), ("POST", "/rss-check".to_string()), ("PATCH", "/arcs/1".to_string())] {
+            assert_eq!(status(agent.request(m, &url(&p)).set("X-Api-Key", &kid_key).send_json(json!({}))), 403, "{m} {p}");
+        }
     }
 
     /// Groups and hide/allow rules, end to end: hidden comics vanish from every list and every
@@ -567,6 +716,13 @@ mod tests {
         assert!(cols.as_array().unwrap().iter().all(|c| c["id"] != cid), "a collection of only hidden series is hidden");
         let opds_cols = agent.get(&format!("{base}/opds/v1.2/collections")).set("X-Api-Key", &tween_key).call().unwrap().into_string().unwrap();
         assert!(!opds_cols.contains("Garden only"));
+        // A visible series' collections count only the series the reader can see.
+        as_admin("POST", &format!("/api/v2/collections/{cid}/series")).send_json(json!({"series_id": star})).unwrap();
+        let star_cols: serde_json::Value = as_tween(&format!("/api/v2/series/{star}/collections")).unwrap().into_json().unwrap();
+        assert_eq!(star_cols[0]["id"], cid);
+        assert_eq!(star_cols[0]["series_count"], 1, "the hidden series isn't counted");
+        let admin_cols: serde_json::Value = as_admin("GET", &format!("/api/v2/series/{star}/collections")).call().unwrap().into_json().unwrap();
+        assert_eq!(admin_cols[0]["series_count"], 2);
 
         // An allow rule turns on an allow list: only Starlight Rangers is left.
         let rid: serde_json::Value = as_admin("POST", &format!("/api/v2/users/{tween}/rules")).send_json(json!({"effect": "allow", "field": "series", "value": star})).unwrap().into_json().unwrap();

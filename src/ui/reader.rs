@@ -173,8 +173,9 @@ impl ReaderState {
                 _ => {}
             }
         }
-        if st.book.format == "epub" && st.book.is_text {
-            let mut epub = Epub::open(std::path::Path::new(&st.book.path))?;
+        if (st.book.format == "epub" || st.book.format == "mobi") && st.book.is_text {
+            let path = std::path::Path::new(&st.book.path);
+            let mut epub = if st.book.format == "mobi" { crate::formats::mobi::open(path)? } else { Epub::open(path)? };
             let chapter = start.min(epub.chapter_count().saturating_sub(1));
             let blocks = epub.chapter(chapter);
             st.count = epub.chapter_count();

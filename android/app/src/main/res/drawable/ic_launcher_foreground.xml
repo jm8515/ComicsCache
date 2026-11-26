@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A comic page with three panels and a speech bubble, in paper and ink. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#121212" android:pathData="M33,27h46v58h-46z" />
+    <path android:fillColor="#F7EFDC" android:pathData="M30,24h46v58h-46z" />
+    <path android:fillColor="#121212" android:pathData="M34,28h38v20h-38zM34,52h17v26h-17zM55,52h17v26h-17z" />
+    <path android:fillColor="#F7EFDC" android:pathData="M37,31h32v14h-32zM37,55h11v20h-11zM58,55h11v20h-11z" />
+    <path android:fillColor="#121212" android:pathData="M58,15c9,0 16,4.5 16,10s-7,10 -16,10c-1.5,0 -3,-0.1 -4.4,-0.4l-6.6,4.4l1.6,-6.8c-4,-1.8 -6.6,-4.6 -6.6,-7.2c0,-5.5 7,-10 16,-10z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M58,18c7.2,0 13,3.1 13,7s-5.8,7 -13,7c-1.6,0 -3.1,-0.2 -4.5,-0.5l-2.6,1.7l0.7,-2.6c-3.6,-1.3 -6.6,-3.3 -6.6,-5.6c0,-3.9 5.8,-7 13,-7z" />
+</vector>

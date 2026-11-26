@@ -78,7 +78,7 @@ flowchart LR
     end
     subgraph Library side
         SCAN[Scanner]
-        FMT[Formats<br/>CBZ CBR PDF EPUB]
+        FMT[Formats<br/>CBZ CBR PDF EPUB MOBI]
         META[Metadata<br/>ComicInfo, OPF, series.json,<br/>ComicVine, GCD]
         THUMB[Thumbnails & images]
         MAINT[Maintenance<br/>trash, dupes, CBR→CBZ, backup]
@@ -110,7 +110,7 @@ flowchart LR
 | `auth` | Users, roles, password hashing, API keys, sessions, access filters (library/age/labels). |
 | `settings`, `secrets` | Typed settings stored in the database; encrypted secrets. |
 | `jobs` | Job queue, workers, cancellation, scheduler and dashboard state. |
-| `formats` | One interface (`BookSource`) for CBZ, CBR, PDF and EPUB: list pages, read a page, read embedded metadata. |
+| `formats` | One interface (`BookSource`) for CBZ, CBR, PDF, EPUB and MOBI: list pages, read a page, read embedded metadata. MOBI books are unpacked into memory and read through the EPUB code. |
 | `imaging` | Decode any supported image, make thumbnails, convert WebP and others to JPEG/PNG. |
 | `scanner` | Walks library folders, detects series/books, imports metadata and artwork, fills the trash. |
 | `metadata` | ComicInfo.xml read/write, EPUB OPF, series.json, ComicRack `.cbl`, ComicVine and GCD clients. |

@@ -6,7 +6,7 @@ One self-hosted program that is both a **comic / manga / eBook library server an
 comic downloader and library manager**. It has one database, one user system and one API. Anything the downloader
 post-processes shows up in the library straight away.
 
-- Read CBZ, CBR (RAR4/RAR5), PDF and EPUB in a fast desktop reader, a phone-friendly web reader, or any
+- Read CBZ, CBR (RAR4/RAR5), PDF, EPUB and MOBI in a fast desktop reader, a phone-friendly web reader, or any
   OPDS / KOReader app. Both readers go full screen and have a book layout: a left and a right page side by side
   when the screen is wider than tall, for comics and for EPUB text.
 - Organise libraries, series, collections and read lists; edit metadata; import ComicInfo.xml, EPUB details,
@@ -80,10 +80,11 @@ client form links to the guide for the type you picked. The same guide is in the
 | From | How |
 |---|---|
 | The desktop window | Everything: reading, browsing, downloader, settings, maintenance. Books open in a reader window of their own, so the library window stays free to use while you read. |
+| The Android app | Reads CBZ, CBR, PDF, EPUB and MOBI from your server, saved offline, or straight from the phone, and has every management screen for admins. See [The Android app](#the-android-app). |
 | A phone or tablet browser | `http://<computer>:8585/`: browse, search, read and save progress. Admins also get **Settings** (every setting the desktop window has) and **Help**. In the desktop window, click **Open the web app** (bottom of the left-hand menu) to open it already signed in. |
 | OPDS apps (Panels, Chunky, KyBook, Moon+…) | `http://<computer>:8585/opds/v1.2/catalog` or `/opds/v2/catalog`, with your username and password. Page streaming (OPDS-PSE) is supported. |
 | KOReader | Progress sync → custom server `http://<computer>:8585/koreader/<API key>` (any username/password). |
-| Scripts | REST API at `/api/v2`, documented at `/api/docs` and in [docs/openapi.json](docs/openapi.json). Send `X-Api-Key: <key>`. |
+| Scripts and apps | REST API at `/api/v2`, documented at `/api/docs` and in [docs/openapi.json](docs/openapi.json). Send `X-Api-Key: <key>`, or sign in with `POST /api/v2/login` and send `Authorization: Bearer <token>`. Everything the desktop window can do has a route, including adding a file to a series (`POST /api/v2/series/{id}/files?name=<file>`, 64 MB at most). |
 
 Create API keys under **Settings › Users › Edit**.
 
@@ -114,6 +115,40 @@ newsprint paper, thick black ink borders, hard offset shadows and four-colour co
 Light, Noir, Steel, Bolt, Knight, Wildcard, Tycoon and Carnival. Pick the desktop theme under
 **Settings › Interface › Theme**. In the web app, use the **Theme** menu in the top bar (each browser
 remembers its own choice). The reader stays dark in every theme.
+
+## The Android app
+
+`android/` holds a native Android app (Kotlin and Jetpack Compose, Android 8.0 or newer). Its main job is reading:
+
+- **Reader:** CBZ, CBR, PDF, EPUB and MOBI. Comics turn by page (left to right or right to left, following the
+  series) or scroll as a long strip for webtoons, with pinch and double-tap zoom and fit-to-screen or fit-to-width.
+  EPUB and MOBI open in a text reader with a text size slider. Your place is saved to the server as you read, and
+  the next book in the series is offered at the end.
+- **Offline:** save a book, a series or a whole read list to the phone. Reading offline keeps your place and sends
+  it to the server the next time the app can reach it.
+- **Files on the phone:** open a CBZ, CBR, PDF, EPUB or MOBI from the phone itself (or with "Open with" from another
+  app), with no server at all. Phone CBR files use the junrar library, which reads RAR4 archives only. CBR books
+  from your server, RAR5 included, read normally and are saved offline as CBZ.
+- **Browsing:** home shelves, libraries, search with filters, series and book pages, collections, read lists and
+  story arcs, with all 8 ComiDex themes.
+- **Management (admins):** everything the web app's Settings has: libraries (scan, ComicVine matching, ISBN,
+  library settings), series and book editing, wanted issues and the download queue, the pull list, history,
+  download clients, indexers, notifications, users, API keys, jobs, every setting, maintenance (backups, export
+  and import, diagnostics, duplicates, missing files), the trash and the logs.
+
+Sign in with your server's address (for example `http://192.168.1.20:8585`), user name and password. The app keeps
+only the server's sign-in token, never your password, and stays signed in until you sign out.
+
+**Get the app:** each change to `android/` builds a debug APK on GitHub Actions (the **Android app** workflow). Open
+a run, download **comiccollect-android-debug** under Artifacts, unzip it and install the APK on your phone
+(Android asks you to allow installs from your browser or file manager). The APK isn't in any app store.
+
+**Build it yourself:** install Android Studio (or a JDK 17 and the Android SDK), then in `android/`:
+
+```sh
+./gradlew -p core test    # the reader, server client and offline store, on any JVM
+./gradlew assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
+```
 
 ## Configuration
 
@@ -159,10 +194,14 @@ start (`browse`, `series:<id>`, `read:<id>`, `downloader`, `settings`, …).
 ## Development
 
 ```sh
-cargo test        # 87 tests: formats, scanner, downloader hand-off, HTTP server end to end, 50k-book performance…
+cargo test        # 96 tests: formats, scanner, downloader hand-off, HTTP server end to end, 50k-book performance…
 cargo build       # desktop build
 cargo build --no-default-features   # server-only build
 ```
+
+The Android app is in `android/`: `core` (server client, CBZ and CBR pages, EPUB and MOBI text, offline store,
+settings forms, ComiDex tokens; plain Kotlin with its own tests) and `app` (the Compose screens, and Android's own
+PDF renderer).
 
 Source layout: `src/formats` (CBZ/CBR/PDF/EPUB), `src/scanner.rs`, `src/metadata` (ComicInfo, series.json, .cbl,
 ComicVine, GCD), `src/downloader` (indexers, clients, post-processing, watchlist, pull list, arcs),
@@ -174,3 +213,7 @@ ComicVine, GCD), `src/downloader` (indexers, clients, post-processing, watchlist
 MIT (see [LICENSE](LICENSE)). The code is original. CBR support compiles RARLAB's freeware **UnRAR** source
 through the `unrar` crate. Its licence allows free use for extracting archives (not for creating RAR files) and
 does not change ComicCollect's MIT licence. No code from Komga, Mylar3 or ComicTagger is included.
+
+The Android app uses Jetpack Compose, OkHttp, kotlinx.serialization, Coil (Apache 2.0) and junrar for phone CBR
+files. junrar is under the UnRAR licence, which like RARLAB's own allows extracting RAR files but not creating them,
+and doesn't change the app's MIT licence.

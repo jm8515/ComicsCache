@@ -126,6 +126,18 @@ pub fn create(dir: &Path) -> Result<PathBuf, String> {
         ];
         formats::epub::write_sample_epub(&ep, "The Quiet Orbit", "Ilse Varga", &chapters, &[("cover.png".to_string(), cover)])?;
     }
+    let mobi = novels.join("The Lighthouse Letters (2021).mobi");
+    if !mobi.exists() {
+        let cover = crate::imaging::encode_png(&generated_page(300, 450, 0.12, 11, true))?;
+        let html = concat!(
+            "<html><head><guide><reference type=\"toc\" title=\"Contents\" filepos=\"0\"/></guide></head><body>",
+            "<h2>Letter One</h2><p>Dear Tomas, the lamp burned all night again. The ships stayed far out, as if they knew.</p>",
+            "<p>I counted gulls instead of hours. There were eleven, then twelve, then none at all.</p>",
+            "<mbp:pagebreak/><h2>Letter Two</h2><p>The storm came in sideways. I wrote your name on the window and the rain wrote over it.</p>",
+            "<p>Come home before the fog does. Yours, M.</p></body></html>"
+        );
+        formats::mobi::write_sample_mobi(&mobi, "The Lighthouse Letters", "Mara Kestrel", html, &[cover], true)?;
+    }
     Ok(root)
 }
 

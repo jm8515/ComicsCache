@@ -71,7 +71,7 @@ async function libTab(box, sc) {
 }
 async function libForm(id) {
   const sc = await schema(); const l = (window._libs || []).find(x => x.id == id) || { name: '', root_path: '', settings: null };
-  const defaults = { scan_on_startup: true, scan_interval_minutes: 60, exclude_patterns: ['#recycle', '@eaDir', '.*'], file_types: ['cbz', 'zip', 'cbr', 'rar', 'pdf', 'epub'], oneshots_folder: '_oneshots', import_comicinfo: true, import_epub_metadata: true, import_local_artwork: true, import_series_json: true, hash_files: true };
+  const defaults = { scan_on_startup: true, scan_interval_minutes: 60, exclude_patterns: ['#recycle', '@eaDir', '.*'], file_types: ['cbz', 'zip', 'cbr', 'rar', 'pdf', 'epub', 'mobi'], oneshots_folder: '_oneshots', import_comicinfo: true, import_epub_metadata: true, import_local_artwork: true, import_series_json: true, hash_files: true };
   const s = l.settings || defaults;
   const f = $('#libform');
   f.innerHTML = `<div class=panel><h3>${id ? 'Edit ' + esc(l.name) : 'Add a library'}</h3>${field({ key: 'name', label: 'Name', kind: 'text' }, l.name, 'l_')}${field({ key: 'root_path', label: 'Folder', kind: 'text', help: 'A folder path on the computer running ComicCollect' }, l.root_path, 'l_')}

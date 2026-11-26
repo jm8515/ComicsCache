@@ -199,7 +199,6 @@ fn main() {
     };
     let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).clamp(2, 4);
     let core = ctx::Core::new(db, dir.clone(), workers);
-    tasks::init(&core);
     if let Some(p) = args.port {
         let mut st = core.settings();
         st.server_port = p;

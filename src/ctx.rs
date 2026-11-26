@@ -4,7 +4,7 @@ use crate::db::Db;
 use crate::jobs::JobManager;
 use crate::settings::AppSettings;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock, Weak};
 
 pub struct Core {
     pub db: Db,
@@ -15,6 +15,8 @@ pub struct Core {
     /// Address of the built-in web app (None when the server is off).
     pub server_url: Mutex<Option<String>>,
     pub update_available: Mutex<Option<String>>,
+    /// The core's own Arc, so a job queued from `&Core` can keep it alive.
+    me: Weak<Core>,
 }
 
 pub type CoreRef = Arc<Core>;
@@ -34,7 +36,12 @@ impl Core {
             });
             crate::db::bump_version();
         });
-        Arc::new(Core { db, jobs, data_dir, settings: RwLock::new(settings), server_status: Mutex::new(String::new()), server_url: Mutex::new(None), update_available: Mutex::new(None) })
+        Arc::new_cyclic(|me| Core { db, jobs, data_dir, settings: RwLock::new(settings), server_status: Mutex::new(String::new()), server_url: Mutex::new(None), update_available: Mutex::new(None), me: me.clone() })
+    }
+
+    /// An owned handle to this core (for work that outlives the caller's borrow).
+    pub fn arc(&self) -> CoreRef {
+        self.me.upgrade().expect("the core is alive while it is borrowed")
     }
 
     pub fn settings(&self) -> AppSettings {

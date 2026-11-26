@@ -132,7 +132,7 @@ function swipe(el,turn){let x0=null,y0=0;el.addEventListener('touchstart',e=>{if
 const swiped=el=>Date.now()-(+el.dataset.swiped||0)<400;
 addEventListener('resize',()=>{if(R&&R.mode!='webtoon')draw();if(E)elayout(true)});
 async function reader(id,qs){const c=await api('/api/v2/books/'+id);const b=c.book;
- if(b.format=='epub'&&b.is_text){return epub(c,+(qs.get('ch')||(c.progress?c.progress.page:0)),qs.get('at'))}
+ if((b.format=='epub'||b.format=='mobi')&&b.is_text){return epub(c,+(qs.get('ch')||(c.progress?c.progress.page:0)),qs.get('at'))}
  E=null;const dirKey='dir-'+b.series_id;R={b,page:Math.min(c.progress&&!c.progress.completed?c.progress.page:0,b.page_count-1),mode:localStorage.mode||(tablet()?'book':'single'),rtl:localStorage[dirKey]=='rtl',wide:{},seen:{}};
  app.innerHTML=`<div id=reader class="${bareOn?'bare':''}"><div id=rtools><a class=btn href="#/series/${b.series_id}">✕</a><span>${esc(c.series_name)} ${esc(b.number?'#'+b.number:'')}</span>
  <input type=range id=slider min=0 max=${b.page_count-1} oninput="go(+this.value)"><span id=pn></span>
