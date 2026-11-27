@@ -23,6 +23,14 @@ updates:
       timezone: "America/Chicago"
     open-pull-requests-limit: 5
     groups:
+      # egui and eframe have to move together: each one alone breaks the desktop build.
+      # This group comes first, so their updates (major ones too) always share one PR.
+      egui-and-eframe:
+        patterns:
+          - "egui"
+          - "egui_*"
+          - "egui-*"
+          - "eframe"
       cargo-minor-and-patch:
         update-types: ["minor", "patch"]
     ignore:
