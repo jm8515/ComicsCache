@@ -194,7 +194,7 @@ start (`browse`, `series:<id>`, `read:<id>`, `downloader`, `settings`, …).
 ## Development
 
 ```sh
-cargo test        # 96 tests: formats, scanner, downloader hand-off, HTTP server end to end, 50k-book performance…
+cargo test        # 97 tests: formats, scanner, downloader hand-off, HTTP server end to end, 50k-book performance…
 cargo build       # desktop build
 cargo build --no-default-features   # server-only build
 ```

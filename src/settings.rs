@@ -144,13 +144,19 @@ impl Default for AppSettings {
             ui_theme: "light".into(),
             language: "en".into(),
             update_check: true,
-            update_url: "https://api.github.com/repos/comiccollect/comiccollect/releases/latest".into(),
+            update_url: UPDATE_URL.into(),
             maintenance_mode: false,
             thumbnail_size: 300,
             page_hash_on_scan: false,
         }
     }
 }
+
+/// Where the update check looks for the newest release.
+pub const UPDATE_URL: &str = "https://api.github.com/repos/jm8515/ComicCollect/releases/latest";
+/// The address older versions saved as their default. It never existed, so it is swapped for
+/// UPDATE_URL when settings load; an address someone typed themselves is left alone.
+const OLD_UPDATE_URL: &str = "https://api.github.com/repos/comiccollect/comiccollect/releases/latest";
 
 const SECRET_FIELDS: [&str; 3] = ["comicvine_api_key", "oidc_client_secret", "prowlarr_api_key"];
 
@@ -164,7 +170,11 @@ impl AppSettings {
                 v[f] = serde_json::Value::String(plain);
             }
         }
-        serde_json::from_value(v).unwrap_or_default()
+        let mut s: AppSettings = serde_json::from_value(v).unwrap_or_default();
+        if s.update_url == OLD_UPDATE_URL {
+            s.update_url = UPDATE_URL.into();
+        }
+        s
     }
 
     pub fn save(&self, db: &Db) -> Result<(), String> {
@@ -193,6 +203,23 @@ impl AppSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_default_update_address_is_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open_temp(dir.path()).unwrap();
+        assert_eq!(AppSettings::default().update_url, UPDATE_URL);
+        let mut s = AppSettings::default();
+        s.update_url = OLD_UPDATE_URL.into();
+        s.save(&db).unwrap();
+        assert_eq!(AppSettings::load(&db).update_url, UPDATE_URL, "the old default moves to the new one");
+        s.update_url = "https://example.com/my-feed".into();
+        s.save(&db).unwrap();
+        assert_eq!(AppSettings::load(&db).update_url, "https://example.com/my-feed", "a typed address stays");
+        s.update_url = String::new();
+        s.save(&db).unwrap();
+        assert_eq!(AppSettings::load(&db).update_url, "", "an empty field keeps checks off");
+    }
 
     #[test]
     fn secrets_are_encrypted_at_rest() {
