@@ -25,6 +25,13 @@ outside service or device (no account, hardware or network was available) · ☐
   same. The window remembers its size (and whether it was maximized). `--screenshot` keeps drawing the reader
   inside the main window so screenshots still show it.
 - ☑ Left-to-right and right-to-left (automatic for manga tagged in ComicInfo.xml; switchable per series).
+- ☑ Page turns that look like paper in the desktop reader: dragging a page curls its corner over (shaded, with
+  the back of the paper showing and a shadow on the page below), and letting go finishes the turn or lays it back.
+  Clicks, arrow keys and the page buttons play the same curl. A "How pages turn" menu in the reader's top bar
+  picks Page curl (the default), Page flip (the page swings on its spine in perspective) or No page animation,
+  remembered per user. Works in Single, Double and Book layouts (in a spread only the leading page turns, with the
+  next spread's facing page on its back) and right to left. Checked in screenshots; EPUB Book pages and webtoon
+  scroll don't animate.
 - ☑ Dedicated EPUB/MOBI reader for text books (chapters, font size, light/dark page); image-only EPUBs and MOBIs open
   in the comic reader. Old or sloppy HTML that isn't valid XML is still read as paragraphs, headings and pictures.
   Two layouts: Scroll (one column per chapter) or Book pages (the chapter split into pages you turn
@@ -134,12 +141,14 @@ outside service or device (no account, hardware or network was available) · ☐
 - ◐ Android app (`android/`, Android 8.0+): reader for CBZ, CBR (RAR4 for files on the phone), PDF, EPUB and MOBI
   with paged, right-to-left and long-strip modes, zoom, fit options and a text reader; a tablet mode (automatic on
   tablets, switchable anywhere) with two-page spreads for comics and two pages of text side by side when the
-  screen is sideways, and text turned page by page when upright; reading progress synced
+  screen is sideways, and text turned page by page when upright; page turns that curl like paper (or flip, or
+  slide, under Page turn in the reader's settings) for single pages, two-page spreads and text book pages, right
+  to left too, with phones short of memory sliding unless a turn is picked; reading progress synced
   with the server; offline copies of books, series and read lists with progress sent later; files opened from
   the phone with no server; browsing, search and filters, collections, read lists and story arcs; and every
   admin screen the web app has (libraries, series and book editing, wanted, downloads, pull list, history,
   clients, indexers, notifications, users, API keys, jobs, settings, maintenance, trash, logs). The shared code
-  (server client, formats, offline store, settings forms, themes) has 39 tests; the app itself is built on
+  (server client, formats, offline store, settings forms, themes, page-turn maths) has 49 tests; the app itself is built on
   GitHub Actions and hasn't been tried on a phone yet.
 - ☑ Built-in Help & troubleshooting guide with step-by-step setup and screenshots for every download client,
   indexers, Prowlarr, ComicVine and the watch folder. Guide buttons sit next to each client in Settings, and the

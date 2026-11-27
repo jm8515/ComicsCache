@@ -1,8 +1,10 @@
 //! The comic reader (single page, double page, book, webtoon; fit modes; left-to-right or right-to-left)
 //! and the text EPUB reader (scrolling or book pages). Both can go full screen. Pages decode on a
 //! background thread and stay cached around the current position; progress is saved as you read.
+//! Comic pages turn with a paper curl or a card flip (a reader setting), by click, key or dragging a page.
 
 mod book;
+mod curl;
 
 use super::widgets::*;
 use super::App;
@@ -31,6 +33,24 @@ pub enum Fit {
     Width,
     Height,
     Original,
+}
+
+/// A page turning over (or being pulled back) between two spreads.
+struct Turn {
+    /// First page of the spread whose leading page lifts.
+    upper: usize,
+    /// First page of the spread underneath, shown once the page is over.
+    lower: usize,
+    /// 0 lies flat on `upper`, 1 is turned over onto `lower`.
+    progress: f32,
+    /// Where an animated turn is heading; None while the pointer holds the page.
+    target: Option<f32>,
+    /// Height the page is held at, as a share of the page (near the bottom for clicks and keys).
+    grab: f32,
+    /// The pointer took hold of the flat page (true) or of the page already over (false), at this x.
+    held: Option<(bool, f32)>,
+    /// Width of the turning page last frame, for turning drags into progress.
+    width: f32,
 }
 
 struct EpubView {
@@ -71,6 +91,8 @@ pub struct ReaderState {
     landscape: bool,
     /// The reader switched the window to full screen, so it switches back on close.
     fs_entered: bool,
+    turn_style: curl::Style,
+    turn: Option<Turn>,
 }
 
 fn decode_page(bytes: &[u8]) -> Result<egui::ColorImage, String> {
@@ -164,6 +186,8 @@ impl ReaderState {
             opened: Instant::now(),
             landscape: ctx.screen_rect().width() > ctx.screen_rect().height(),
             fs_entered: false,
+            turn_style: curl::Style::from_setting(pref(core, access.user_id, "turn").as_deref()),
+            turn: None,
             book,
         };
         if let Some(s) = &series {
@@ -276,23 +300,111 @@ impl ReaderState {
         spread_at(self.two(), page, self.count, |i| self.is_wide(i))
     }
 
+    /// First page of the spread after the one at `page`, if there is one.
+    fn next_start(&self, page: usize) -> Option<usize> {
+        let next = page + self.spread(page).len();
+        (next < self.count).then_some(next)
+    }
+
+    /// First page of the spread before the one at `page`, if there is one.
+    fn prev_start(&self, page: usize) -> Option<usize> {
+        let prev = page.checked_sub(1)?;
+        // Land on the start of the previous spread.
+        Some(if self.two() && prev > 1 && self.spread(prev - 1).len() == 2 { prev - 1 } else { prev })
+    }
+
     fn step_forward(&mut self) {
-        let shown = self.spread(self.page).len();
-        if self.page + shown >= self.count {
-            self.finished = true;
-        } else {
-            self.page += shown;
+        match self.next_start(self.page) {
+            Some(next) => {
+                self.animate_turn(self.page, next, true);
+                self.page = next;
+            }
+            None => {
+                self.turn = None;
+                self.finished = true;
+            }
         }
     }
 
     fn step_back(&mut self) {
         self.finished = false;
-        if self.page == 0 {
+        if let Some(prev) = self.prev_start(self.page) {
+            self.animate_turn(prev, self.page, false);
+            self.page = prev;
+        }
+    }
+
+    /// Starts the page-turn animation from the spread at `upper` to the one at `lower` (turning forward),
+    /// or back from `lower` to `upper`. A turn still running is finished first.
+    fn animate_turn(&mut self, upper: usize, lower: usize, forward: bool) {
+        if self.turn_style == curl::Style::Off || self.mode == Mode::Webtoon {
+            self.turn = None;
             return;
         }
-        let prev = self.page - 1;
-        // Land on the start of the previous spread.
-        self.page = if self.two() && prev > 1 && self.spread(prev - 1).len() == 2 { prev - 1 } else { prev };
+        let width = self.turn.as_ref().map(|t| t.width).unwrap_or(0.0);
+        let (progress, target) = if forward { (0.0, 1.0) } else { (1.0, 0.0) };
+        self.turn = Some(Turn { upper, lower, progress, target: Some(target), grab: 0.92, held: None, width });
+    }
+
+    /// Takes hold of a page with the pointer at `pos` (a share of the reading area's width, 0 left … 1
+    /// right, and of its height): the leading half turns the page forward, the other half pulls the
+    /// previous one back.
+    fn take_hold(&mut self, x: f32, across: f32, down: f32) {
+        if self.turn_style == curl::Style::Off || self.finished {
+            return;
+        }
+        let ahead = if self.rtl { across < 0.5 } else { across > 0.5 };
+        let grab = down.clamp(0.0, 1.0);
+        let width = self.turn.as_ref().map(|t| t.width).unwrap_or(0.0);
+        let turn = if ahead {
+            self.next_start(self.page).map(|next| Turn { upper: self.page, lower: next, progress: 0.0, target: None, grab, held: Some((true, x)), width })
+        } else {
+            self.prev_start(self.page).map(|prev| Turn { upper: prev, lower: self.page, progress: 1.0, target: None, grab, held: Some((false, x)), width })
+        };
+        if turn.is_some() {
+            self.turn = turn;
+        }
+    }
+
+    /// Moves a held page to follow the pointer.
+    fn drag_to(&mut self, x: f32, down: f32) {
+        let rtl = self.rtl;
+        if let Some(t) = self.turn.as_mut() {
+            if let Some((forward, start)) = t.held {
+                // Towards the spine is leftwards for left-to-right books.
+                let along = if rtl { x - start } else { start - x };
+                t.progress = curl::held_progress(along, t.width, forward);
+                if forward {
+                    t.grab = down.clamp(0.0, 1.0);
+                }
+            }
+        }
+    }
+
+    /// Lets go of a held page: it settles over or back, and the reader lands on that spread.
+    fn let_go(&mut self) {
+        if let Some(t) = self.turn.as_mut() {
+            if let Some((forward, _)) = t.held.take() {
+                t.target = Some(curl::settle(t.progress, forward));
+            }
+        }
+    }
+
+    /// Moves an animated turn on by `dt` seconds; true while it's still moving.
+    fn advance_turn(&mut self, dt: f32) -> bool {
+        let Some(t) = self.turn.as_mut() else { return false };
+        let Some(target) = t.target else { return true };
+        t.progress = curl::step_towards(t.progress, target, dt);
+        if t.progress == target {
+            let land = if target >= 0.5 { t.lower } else { t.upper };
+            self.turn = None;
+            if self.page != land {
+                self.page = land;
+                self.finished = false;
+            }
+            return false;
+        }
+        true
     }
 
     fn save_progress(&mut self, core: &CoreRef) {
@@ -354,11 +466,17 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         }
     }
     if first {
+        r.turn = None;
         r.page = 0;
         r.finished = false;
     }
     if last {
+        r.turn = None;
         r.page = r.count - 1;
+    }
+    let dt = ctx.input(|i| i.stable_dt).min(0.05);
+    if r.advance_turn(dt) {
+        ctx.request_repaint();
     }
     if toggle {
         r.show_bar = !r.show_bar;
@@ -366,7 +484,8 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     // Prefetch around the current page.
     let spread = r.spread(r.page);
     let around: Vec<usize> = spread.iter().copied().chain((1..=4).map(|d| r.page + d)).chain(r.page.checked_sub(1)).collect();
-    for i in around {
+    let turning: Vec<usize> = r.turn.as_ref().map(|t| [t.upper, t.lower].iter().flat_map(|&s| r.spread(s)).collect()).unwrap_or_default();
+    for i in around.into_iter().chain(turning) {
         r.want(i);
     }
     let (p0, p1) = (r.page, r.page + 6);
@@ -414,6 +533,23 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                     if before_mode != r.mode {
                         let _ = core.db.set_setting(&format!("reader.{}.mode", r.user_id), &format!("{:?}", r.mode).to_lowercase());
                     }
+                    if r.mode != Mode::Webtoon {
+                        let turns = [(curl::Style::Curl, t("reader.turn_curl")), (curl::Style::Flip, t("reader.turn_flip")), (curl::Style::Off, t("reader.turn_off"))];
+                        let before_turn = r.turn_style;
+                        egui::ComboBox::from_id_salt("turn")
+                            .selected_text(turns.iter().find(|s| s.0 == r.turn_style).unwrap().1)
+                            .show_ui(ui, |ui| {
+                                for (v, l) in turns {
+                                    ui.selectable_value(&mut r.turn_style, v, l);
+                                }
+                            })
+                            .response
+                            .on_hover_text(t("reader.page_turn"));
+                        if before_turn != r.turn_style {
+                            r.turn = None;
+                            let _ = core.db.set_setting(&format!("reader.{}.turn", r.user_id), r.turn_style.setting());
+                        }
+                    }
                 });
             });
         });
@@ -427,6 +563,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                 let w = ui.available_width() - 20.0;
                 ui.spacing_mut().slider_width = w.max(100.0);
                 if ui.add(egui::Slider::new(&mut p, 0..=r.count.saturating_sub(1)).show_value(false)).changed() {
+                    r.turn = None;
                     r.page = p;
                     r.finished = false;
                 }
@@ -489,39 +626,75 @@ fn draw_page(ui: &egui::Ui, r: &ReaderState, i: usize, rect: Rect) {
     }
 }
 
-fn draw_paged(ui: &mut egui::Ui, r: &mut ReaderState, full: Rect) {
-    let pages = r.spread(r.page);
-    let avail = full.size();
+/// Where the pages of the spread starting at `start` go, left to right on screen, relative to the spread's
+/// top-left corner, and the spread's size, for a reading area of `avail`.
+fn layout(r: &ReaderState, start: usize, avail: Vec2) -> (Vec<(usize, Rect)>, Vec2) {
+    let pages = r.spread(start);
     let sizes: Vec<Vec2> = pages.iter().map(|&i| r.tex.get(&i).map(|t| Vec2::new(t.size()[0] as f32, t.size()[1] as f32)).unwrap_or(Vec2::new(avail.y * 0.66, avail.y))).collect();
     // Fit the whole spread as one picture.
     let total = Vec2::new(sizes.iter().map(|s| s.x / s.y).sum::<f32>(), 1.0);
-    let spread_size = fitted_size(r.fit, total * 1000.0, avail, r.zoom);
+    let size = fitted_size(r.fit, total * 1000.0, avail, r.zoom);
+    let order: Vec<usize> = if r.rtl { (0..pages.len()).rev().collect() } else { (0..pages.len()).collect() };
+    let mut x = 0.0;
+    let mut out = Vec::with_capacity(pages.len());
+    for k in order {
+        let w = size.y * sizes[k].x / sizes[k].y;
+        out.push((pages[k], Rect::from_min_size(Pos2::new(x, 0.0), Vec2::new(w, size.y))));
+        x += w;
+    }
+    (out, size)
+}
+
+/// The spread at `start`, centred in `full`, in screen coordinates.
+fn placed(r: &ReaderState, start: usize, full: Rect) -> Vec<(usize, Rect)> {
+    let (rel, size) = layout(r, start, full.size());
+    let origin = full.center() - size / 2.0;
+    rel.into_iter().map(|(i, rect)| (i, rect.translate(origin.to_vec2()))).collect()
+}
+
+fn draw_paged(ui: &mut egui::Ui, r: &mut ReaderState, full: Rect) {
+    let (rel, spread_size) = layout(r, r.page, full.size());
+    let avail = full.size();
     let scroll_needed = spread_size.x > avail.x + 1.0 || spread_size.y > avail.y + 1.0;
-    let order: Vec<usize> = if r.rtl { pages.iter().rev().copied().collect() } else { pages.clone() };
     let mut clicked_at: Option<Pos2> = None;
-    let paint = |ui: &mut egui::Ui, origin: Pos2| {
-        let mut x = origin.x;
-        for &i in &order {
-            let idx = pages.iter().position(|p| *p == i).unwrap();
-            let w = spread_size.y * sizes[idx].x / sizes[idx].y;
-            let rect = Rect::from_min_size(Pos2::new(x, origin.y), Vec2::new(w, spread_size.y));
-            draw_page(ui, r, i, rect);
-            x += w;
-        }
-    };
     if scroll_needed {
+        // Zoomed in: pages change at once, and dragging moves around the page.
+        r.turn = None;
         egui::ScrollArea::both().id_salt(("pg", r.page)).auto_shrink([false, false]).show(ui, |ui| {
             let (rect, resp) = ui.allocate_exact_size(spread_size.max(avail), egui::Sense::click());
             let origin = Pos2::new(rect.left() + ((rect.width() - spread_size.x) / 2.0).max(0.0), rect.top() + ((rect.height() - spread_size.y) / 2.0).max(0.0));
-            paint(ui, origin);
+            for &(i, rc) in &rel {
+                draw_page(ui, r, i, rc.translate(origin.to_vec2()));
+            }
             if resp.clicked() {
                 clicked_at = resp.interact_pointer_pos().map(|p| p - rect.min.to_vec2() + full.min.to_vec2());
             }
         });
     } else {
-        let resp = ui.allocate_rect(full, egui::Sense::click());
+        let sense = if r.turn_style == curl::Style::Off { egui::Sense::click() } else { egui::Sense::click_and_drag() };
+        let resp = ui.allocate_rect(full, sense);
         let origin = full.center() - spread_size / 2.0;
-        paint(ui, origin);
+        if !draw_turn(ui, r, full) {
+            for &(i, rc) in &rel {
+                draw_page(ui, r, i, rc.translate(origin.to_vec2()));
+            }
+        }
+        // Dragging a page turns it, following the pointer.
+        let down = |p: Pos2| (p.y - origin.y) / spread_size.y.max(1.0);
+        if resp.drag_started() {
+            if let Some(p) = ui.input(|i| i.pointer.press_origin()) {
+                r.take_hold(p.x, (p.x - full.left()) / full.width().max(1.0), down(p));
+            }
+        }
+        if resp.dragged() {
+            if let Some(p) = resp.interact_pointer_pos() {
+                r.drag_to(p.x, down(p));
+            }
+        }
+        if resp.drag_stopped() {
+            r.let_go();
+            ui.ctx().request_repaint();
+        }
         if resp.clicked() {
             clicked_at = resp.interact_pointer_pos();
         }
@@ -545,6 +718,147 @@ fn draw_paged(ui: &mut egui::Ui, r: &mut ReaderState, full: Rect) {
             r.show_bar = !r.show_bar;
         }
     }
+}
+
+/// Grid cells across a turning page; enough for a smooth bend at any window size.
+const TURN_COLS: usize = 24;
+const TURN_ROWS: usize = 32;
+
+/// Draws a page turn in progress: the spread underneath, then the turning page curled or flipped over it.
+/// In a two-page spread only the leading page turns, on the spine, and its back is the facing page of the
+/// next spread, as in a printed book. Returns false (drawing nothing) when there's no turn to show or its
+/// pages haven't loaded yet.
+fn draw_turn(ui: &egui::Ui, r: &mut ReaderState, full: Rect) -> bool {
+    let Some(t) = r.turn.as_ref() else { return false };
+    let (upper, lower, progress, grab) = (t.upper, t.lower, t.progress, t.grab);
+    let up = placed(r, upper, full);
+    let low = placed(r, lower, full);
+    if up.is_empty() || low.is_empty() || up.iter().chain(low.iter()).any(|(i, _)| !r.tex.contains_key(i)) {
+        return false;
+    }
+    let rtl = r.rtl;
+    let dir = if rtl { -1.0 } else { 1.0 };
+    // Screen order is left to right; reading leads with the right page left to right, the left one right to left.
+    let lead = |v: &[(usize, Rect)]| if rtl { v[0] } else { v[v.len() - 1] };
+    let trail = |v: &[(usize, Rect)]| if rtl { v[v.len() - 1] } else { v[0] };
+    let book = up.len() == 2 && low.len() == 2;
+    let (sheet_parts, back_page) = if book {
+        let (lead_page, lead_rect) = lead(&up);
+        let (trail_page, trail_rect) = trail(&up);
+        draw_page(ui, r, trail_page, trail_rect);
+        draw_page(ui, r, lead(&low).0, lead_rect);
+        (vec![(lead_page, lead_rect)], Some((trail(&low).0, trail_rect)))
+    } else {
+        for &(i, rc) in &low {
+            draw_page(ui, r, i, rc);
+        }
+        (up.clone(), None)
+    };
+    let sheet = sheet_parts.iter().fold(Rect::NOTHING, |a, (_, rc)| a.union(*rc));
+    let (w, h) = (sheet.width(), sheet.height());
+    if let Some(t) = r.turn.as_mut() {
+        t.width = w;
+    }
+    let spine = if rtl { sheet.right() } else { sheet.left() };
+    let x_range = if book { up.iter().fold(Rect::NOTHING, |a, (_, rc)| a.union(*rc)).x_range() } else { sheet.x_range() };
+    let painter = ui.painter().with_clip_rect(Rect::from_x_y_ranges(x_range, full.y_range()).intersect(ui.clip_rect()));
+    let to_screen = |x: f32, y: f32| Pos2::new(spine + dir * x, sheet.top() + y);
+    let fold = curl::fold(progress, w, h, grab * h);
+    let style = r.turn_style;
+    let geom = |x: f32, y: f32| match (style, &fold) {
+        (curl::Style::Curl, Some(f)) => curl::curl_point(f, x, y),
+        (curl::Style::Flip, _) => curl::flip_point(progress, w, h, x, y),
+        _ => curl::Point { x, y, z: 0.0, back: false, light: 1.0 },
+    };
+
+    // A soft shadow on the page underneath, just past the turning paper.
+    let fade = (4.0 * progress).min(4.0 * (1.0 - progress)).min(1.0);
+    let under = painter.with_clip_rect(sheet.intersect(painter.clip_rect()));
+    match (style, &fold) {
+        (curl::Style::Curl, Some(f)) => {
+            let reach = w * 0.16 * fade;
+            let (ex, ey) = (-f.dy * (w + h), f.dx * (w + h));
+            let (qx, qy) = (f.px + f.dx * f.r, f.py + f.dy * f.r);
+            let (ox, oy) = (qx + f.dx * reach, qy + f.dy * reach);
+            let dark = pal().shadow.gamma_multiply(0.45 * fade);
+            let clear = pal().shadow.gamma_multiply(0.0);
+            let mut m = egui::Mesh::default();
+            m.colored_vertex(to_screen(qx - ex, qy - ey), dark);
+            m.colored_vertex(to_screen(qx + ex, qy + ey), dark);
+            m.colored_vertex(to_screen(ox + ex, oy + ey), clear);
+            m.colored_vertex(to_screen(ox - ex, oy - ey), clear);
+            m.add_triangle(0, 1, 2);
+            m.add_triangle(0, 2, 3);
+            under.add(egui::Shape::mesh(m));
+        }
+        (curl::Style::Flip, _) => {
+            under.rect_filled(sheet, 0, pal().shadow.gamma_multiply(0.3 * (std::f32::consts::PI * progress).sin()));
+        }
+        _ => {}
+    }
+
+    // The turning page: textured grid cells, the front first and then the back, which always lies on top.
+    let paper = pal().reader_text;
+    let mut fronts = Vec::new();
+    let mut backs = Vec::new();
+    let mut wash = egui::Mesh::default();
+    for &(page, rc) in &sheet_parts {
+        let mut front = egui::Mesh::with_texture(r.tex[&page].id());
+        let back_tex = back_page.map(|(p, _)| r.tex[&p].id()).unwrap_or(r.tex[&page].id());
+        let mut back = egui::Mesh::with_texture(back_tex);
+        let mut pts = Vec::with_capacity((TURN_COLS + 1) * (TURN_ROWS + 1));
+        for j in 0..=TURN_ROWS {
+            for i in 0..=TURN_COLS {
+                let sx = rc.left() + rc.width() * i as f32 / TURN_COLS as f32;
+                let sy = rc.top() + rc.height() * j as f32 / TURN_ROWS as f32;
+                pts.push((sx, sy, geom(dir * (sx - spine), sy - sheet.top())));
+            }
+        }
+        let at = |i: usize, j: usize| pts[j * (TURN_COLS + 1) + i];
+        for j in 0..TURN_ROWS {
+            for i in 0..TURN_COLS {
+                let cell = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+                let is_back = cell.iter().filter(|c| c.2.back).count() >= 2;
+                let mesh = if is_back { &mut back } else { &mut front };
+                let base = mesh.vertices.len() as u32;
+                for &(sx, sy, pt) in &cell {
+                    let uv = match (is_back, back_page) {
+                        // The facing page of the next spread, the right way round once the page is over.
+                        (true, Some((_, br))) => {
+                            let mx = 2.0 * spine - sx;
+                            egui::pos2(((mx - br.left()) / br.width()).clamp(0.0, 1.0), ((sy - br.top()) / br.height()).clamp(0.0, 1.0))
+                        }
+                        _ => egui::pos2((sx - rc.left()) / rc.width(), (sy - rc.top()) / rc.height()),
+                    };
+                    // A grey tint darkens the picture where the paper bends away from the light.
+                    let tint = egui::Color32::from_gray((pt.light * 255.0) as u8);
+                    mesh.vertices.push(egui::epaint::Vertex { pos: to_screen(pt.x, pt.y), uv, color: tint });
+                    if is_back && back_page.is_none() {
+                        // A single page's back: the picture shows faintly through the paper.
+                        wash.colored_vertex(to_screen(pt.x, pt.y), paper.gamma_multiply(0.82 * pt.light));
+                    }
+                }
+                mesh.add_triangle(base, base + 1, base + 2);
+                mesh.add_triangle(base, base + 2, base + 3);
+                if is_back && back_page.is_none() {
+                    let wb = wash.vertices.len() as u32 - 4;
+                    wash.add_triangle(wb, wb + 1, wb + 2);
+                    wash.add_triangle(wb, wb + 2, wb + 3);
+                }
+            }
+        }
+        fronts.push(front);
+        backs.push(back);
+    }
+    for m in fronts.into_iter().chain(backs) {
+        if !m.is_empty() {
+            painter.add(egui::Shape::mesh(m));
+        }
+    }
+    if !wash.is_empty() {
+        painter.add(egui::Shape::mesh(wash));
+    }
+    true
 }
 
 fn draw_webtoon(ui: &mut egui::Ui, r: &mut ReaderState) {
