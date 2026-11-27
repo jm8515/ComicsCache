@@ -1,4 +1,4 @@
-# ComicCollect
+# ComicsCache
 
 Source code: https://github.com/jm8515/ComicCollect
 
@@ -14,7 +14,7 @@ post-processes shows up in the library straight away.
 - Watch series on ComicVine, follow the weekly pull list and story arcs, search Newznab/Torznab indexers and
   send releases to SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent or a blackhole folder.
 - Direct downloads (DDL) from MediaFire, Pixeldrain and other file hosts, in the host order you choose, fetched
-  by ComicCollect itself or handed to JDownloader 2.
+  by ComicsCache itself or handed to JDownloader 2.
 - Finished downloads are renamed, tagged, converted to CBZ and filed into the right series folder automatically.
 
 | Home | Reader | Series |
@@ -35,7 +35,7 @@ design, data model and build phases.
 2. Build: `cargo build --release`
 3. Run: `target/release/comiccollect` (`comiccollect.exe` on Windows).
 
-On first start ComicCollect creates an **admin** account and a small generated **Sample Library**. The home page
+On first start ComicsCache creates an **admin** account and a small generated **Sample Library**. The home page
 shows the admin password once, for signing in from phones, e-readers and browsers. Add your own folders under
 **Settings › Libraries**.
 
@@ -69,7 +69,7 @@ for a quick start.
 
 ## Help & troubleshooting
 
-ComicCollect has a built-in guide: **Help & troubleshooting** in the left-hand menu (and the ❓ button in the top
+ComicsCache has a built-in guide: **Help & troubleshooting** in the left-hand menu (and the ❓ button in the top
 bar). It has step-by-step setup instructions with screenshots for SABnzbd, NZBGet, qBittorrent, Transmission,
 Deluge, rTorrent, blackhole folders and JDownloader 2, plus indexers, Prowlarr, ComicVine and the watch folder. Each section ends
 with common problems and fixes. **Settings › Download clients** shows a guide button for every client type, and the
@@ -145,7 +145,7 @@ Sign in with your server's address (for example `http://192.168.1.20:8585`), use
 only the server's sign-in token, never your password, and stays signed in until you sign out.
 
 **Get the app:** each change to `android/` builds a debug APK on GitHub Actions (the **Android app** workflow). Open
-a run, download **comiccollect-android-debug** under Artifacts, unzip it and install the APK on your phone
+a run, download **comicscache-android-debug** under Artifacts, unzip it and install the APK on your phone
 (Android asks you to allow installs from your browser or file manager). The APK isn't in any app store.
 
 **Build it yourself:** install Android Studio (or a JDK 17 and the Android SDK), then in `android/`:
@@ -162,15 +162,15 @@ database, and secrets (API keys, passwords) are encrypted with a key kept in `se
 
 | Where | What |
 |---|---|
-| Data folder | Windows `%APPDATA%\ComicCollect`, macOS `~/Library/Application Support/ComicCollect`, Linux `~/.local/share/ComicCollect`; override with `--data-dir` or `COMICCOLLECT_DATA`. Holds `comiccollect.db`, `thumbnails/`, `logs/`, `backups/`, `i18n/`. |
+| Data folder | Windows `%APPDATA%\ComicsCache`, macOS `~/Library/Application Support/ComicsCache`, Linux `~/.local/share/ComicsCache`; override with `--data-dir` or `COMICCOLLECT_DATA`. Holds `comiccollect.db`, `thumbnails/`, `logs/`, `backups/`, `i18n/`. |
 | `COMICCOLLECT_ADMIN_PASSWORD` | Password for the first admin account. |
 | `COMICCOLLECT_LIBRARIES` | First start: `Name=/path;Other=/path2` libraries to create. |
 | `COMICCOLLECT_COMICVINE_KEY` | Your ComicVine API key (used until a key is saved in Settings). |
 | `TZ` | Time zone in containers. Full details of every variable: [deploy/ENVIRONMENT.md](deploy/ENVIRONMENT.md). |
 | `--port` | Network server port (default 8585). |
 
-**Safety:** ComicCollect never renames, tags, converts or deletes files in your libraries unless **Settings ›
-Safety › Allow ComicCollect to change my files** is on, or you confirm a delete. Deleted files go to a trash bin
+**Safety:** ComicsCache never renames, tags, converts or deletes files in your libraries unless **Settings ›
+Safety › Allow ComicsCache to change my files** is on, or you confirm a delete. Deleted files go to a trash bin
 you can restore from.
 
 **Renaming tokens:** `$Series $Issue $Year $Volume $VolumeN $Publisher $Title $Month $Type $Arc`. For example
@@ -178,7 +178,7 @@ folder `$Series ($Year)` and file `$Series $Issue ($Year)` give `Saga (2012)/Sag
 
 **Direct downloads:** a DDL provider (Settings › Indexers, type “ddl”) returns direct file links. When several
 links match, **Settings › Downloader › Direct-download host order** decides which host is tried first (default
-`pixeldrain, mediafire, direct`; hosts you leave out are used last). ComicCollect turns MediaFire and Pixeldrain
+`pixeldrain, mediafire, direct`; hosts you leave out are used last). ComicsCache turns MediaFire and Pixeldrain
 share pages into the file itself and refuses links that return a web page. To use a download manager instead,
 add **JDownloader 2** (its local API, port 3128) or **JDownloader 2 (folder watch)** under Settings › Download
 clients; the built-in guide shows the JDownloader settings to turn on.
@@ -217,7 +217,7 @@ ComicVine, GCD), `src/downloader` (indexers, clients, post-processing, watchlist
 
 MIT (see [LICENSE](LICENSE)). The code is original. CBR support compiles RARLAB's freeware **UnRAR** source
 through the `unrar` crate. Its licence allows free use for extracting archives (not for creating RAR files) and
-does not change ComicCollect's MIT licence. No code from Komga, Mylar3 or ComicTagger is included.
+does not change ComicsCache's MIT licence. No code from Komga, Mylar3 or ComicTagger is included.
 
 The Android app uses Jetpack Compose, OkHttp, kotlinx.serialization, Coil (Apache 2.0) and junrar for phone CBR
 files. junrar is under the UnRAR licence, which like RARLAB's own allows extracting RAR files but not creating them,

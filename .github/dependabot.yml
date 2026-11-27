@@ -1,4 +1,4 @@
-# Dependabot watches every place ComicCollect pulls in outside code and opens PRs when
+# Dependabot watches every place ComicsCache pulls in outside code and opens PRs when
 # something has a newer version. Docs:
 # https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 #

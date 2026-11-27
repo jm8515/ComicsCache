@@ -281,7 +281,7 @@ impl App {
     /// Shows the open book in the reader's own window.
     fn reader_window(&mut self, ctx: &egui::Context) {
         let Some(r) = &self.reader else { return };
-        let title = format!("{} · ComicCollect", r.title());
+        let title = format!("{} · ComicsCache", r.title());
         let size = match self.reader_win.open_with {
             Some(s) => s,
             None => {

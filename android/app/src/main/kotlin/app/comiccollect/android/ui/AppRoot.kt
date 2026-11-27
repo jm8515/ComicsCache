@@ -241,7 +241,7 @@ private fun SignedOutApp(graph: AppGraph) {
     }
 }
 
-/** A file shared from another app ("Open with ComicCollect") opens in the reader. */
+/** A file shared from another app ("Open with ComicsCache") opens in the reader. */
 @Composable
 private fun OpenPendingFile(graph: AppGraph, nav: Nav) {
     val pending by graph.pendingOpen.collectAsStateWithLifecycle()

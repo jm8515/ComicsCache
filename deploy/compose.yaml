@@ -1,4 +1,4 @@
-# ComicCollect with Docker Compose or Podman Compose.
+# ComicsCache with Docker Compose or Podman Compose.
 # Set your values in ".env" (copy ".env.example"), then run from this folder:
 #   docker compose up -d --build        (or: podman compose up -d --build)
 # Step-by-step instructions: README.md. Every variable: ENVIRONMENT.md.
@@ -8,8 +8,8 @@ services:
     build:
       context: ..            # the repository root, where the Dockerfile is
       dockerfile: Dockerfile
-    image: localhost/comiccollect:latest
-    container_name: comiccollect
+    image: localhost/comicscache:latest
+    container_name: comicscache
     ports:
       - "${HOST_PORT:-8585}:8585"
     environment:

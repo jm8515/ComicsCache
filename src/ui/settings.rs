@@ -1171,7 +1171,7 @@ fn notifications_tab(app: &mut App, ui: &mut egui::Ui) {
             muted(ui, format!("{} · {}", n.kind, evs.join(", ")));
             if ui.small_button(t("action.test")).clicked() && app.settings_ui.test.is_none() {
                 let n2 = n.clone();
-                app.settings_ui.test = Some(Pending::spawn(ui.ctx(), move || crate::notify::deliver(&n2, crate::notify::Event::Test, "This is a test notification from ComicCollect").map(|_| "Test sent".to_string())));
+                app.settings_ui.test = Some(Pending::spawn(ui.ctx(), move || crate::notify::deliver(&n2, crate::notify::Event::Test, "This is a test notification from ComicsCache").map(|_| "Test sent".to_string())));
             }
             if ui.small_button(t("action.edit")).clicked() {
                 app.settings_ui.n_edit = Some(n.clone());

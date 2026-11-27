@@ -1,5 +1,5 @@
 //! The built-in Help & troubleshooting guide. The same content is shown in the desktop window
-//! (Help page) and in the web app (`#/help`). Pictures are screenshots of ComicCollect's own screens.
+//! (Help page) and in the web app (`#/help`). Pictures are screenshots of ComicsCache's own screens.
 
 pub struct Step {
     pub text: &'static str,
@@ -33,14 +33,14 @@ pub const SECTIONS: &[Section] = &[
         id: "overview",
         title: "How downloading works",
         group: "Start here",
-        summary: "ComicCollect finds wanted issues on indexers, hands them to a download client, then files the finished comic into your library by itself.",
+        summary: "ComicsCache finds wanted issues on indexers, hands them to a download client, then files the finished comic into your library by itself.",
         steps: &[
-            s("Add a library (Settings › Libraries) so ComicCollect knows where your comics live. New series are created inside the library chosen under Settings › Downloader › “Put new series in”."),
-            s("Add your ComicVine API key (Settings › Metadata). It lets ComicCollect know which issues exist, so it can watch series and fill the wanted list. See “ComicVine API key” below."),
+            s("Add a library (Settings › Libraries) so ComicsCache knows where your comics live. New series are created inside the library chosen under Settings › Downloader › “Put new series in”."),
+            s("Add your ComicVine API key (Settings › Metadata). It lets ComicsCache know which issues exist, so it can watch series and fill the wanted list. See “ComicVine API key” below."),
             s("Add at least one indexer (Settings › Indexers): a Newznab site for Usenet or a Torznab feed for torrents, or sync them from Prowlarr."),
             s("Add a download client (Settings › Download clients): SABnzbd or NZBGet for Usenet, qBittorrent, Transmission, Deluge or rTorrent for torrents, or a blackhole folder. Each client has its own step-by-step guide in this help."),
-            s("Watch a series (Downloader › Add series). Missing or new issues become Wanted; ComicCollect searches for them on a schedule, or straight away with “Search now”."),
-            s("When the client reports a finished download, ComicCollect renames it, tags it, converts CBR to CBZ (if you allow it), moves it into the series folder and scans that folder. The book shows up in the library and the issue turns Downloaded."),
+            s("Watch a series (Downloader › Add series). Missing or new issues become Wanted; ComicsCache searches for them on a schedule, or straight away with “Search now”."),
+            s("When the client reports a finished download, ComicsCache renames it, tags it, converts CBR to CBZ (if you allow it), moves it into the series folder and scans that folder. The book shows up in the library and the issue turns Downloaded."),
         ],
         trouble: &[
             ("Nothing ever gets downloaded", "Open Downloader › Wanted: if it's empty, nothing is wanted yet (watch a series and choose “Want every issue I'm missing”). Then press “Search now” on one issue and look at Jobs: the finished job says why nothing matched."),
@@ -51,27 +51,27 @@ pub const SECTIONS: &[Section] = &[
         id: "comicvine",
         title: "ComicVine API key",
         group: "Start here",
-        summary: "ComicVine is the free comic database ComicCollect uses to list every issue of a series and the weekly releases.",
+        summary: "ComicVine is the free comic database ComicsCache uses to list every issue of a series and the weekly releases.",
         steps: &[
             s("Create a free account at comicvine.gamespot.com and open comicvine.gamespot.com/api while signed in. Your API key is shown on that page."),
-            s("In ComicCollect open Settings › Metadata, paste the key into “ComicVine API key” and press Save. The key is stored encrypted."),
+            s("In ComicsCache open Settings › Metadata, paste the key into “ComicVine API key” and press Save. The key is stored encrypted."),
             s("Leave “Time between ComicVine requests” at 1100 ms or more: ComicVine blocks keys that ask too quickly. Answers are kept for the hours you choose, so repeated look-ups are free."),
         ],
         trouble: &[
             ("“ComicVine error: Invalid API Key”", "Copy the key again from comicvine.gamespot.com/api without spaces, save it, and try again."),
-            ("Searches are slow or answer 420/429", "ComicVine is rate-limiting you. ComicCollect waits and retries by itself; raise the time between requests if it keeps happening."),
+            ("Searches are slow or answer 420/429", "ComicVine is rate-limiting you. ComicsCache waits and retries by itself; raise the time between requests if it keeps happening."),
         ],
     },
     Section {
         id: "indexers",
         title: "Indexers (Newznab and Torznab)",
         group: "Finding comics",
-        summary: "Indexers are the search engines ComicCollect asks for releases.",
+        summary: "Indexers are the search engines ComicsCache asks for releases.",
         steps: &[
             s("Open your indexer's website, sign in and find your API key (usually under Profile, My Account or API)."),
-            si("In ComicCollect open Settings › Indexers › “Add an indexer”. Choose Newznab (Usenet) or Torznab (torrents), give it a name, paste the site's address (for example https://indexer.example) and the API key.", "indexer.png"),
+            si("In ComicsCache open Settings › Indexers › “Add an indexer”. Choose Newznab (Usenet) or Torznab (torrents), give it a name, paste the site's address (for example https://indexer.example) and the API key.", "indexer.png"),
             s("Keep the category 7030 (Comics) unless your indexer uses a different comics category. Several categories can be separated with commas."),
-            s("Press Save, then Test. “answered correctly” means ComicCollect can search it."),
+            s("Press Save, then Test. “answered correctly” means ComicsCache can search it."),
             s("For a plain RSS feed or a direct-download site choose “Raw RSS feed” or “Direct download”, and put {query} in the address where the search words go."),
         ],
         trouble: &[
@@ -83,11 +83,11 @@ pub const SECTIONS: &[Section] = &[
         id: "prowlarr",
         title: "Sync indexers from Prowlarr",
         group: "Finding comics",
-        summary: "If you already manage indexers in Prowlarr, ComicCollect can copy them in.",
+        summary: "If you already manage indexers in Prowlarr, ComicsCache can copy them in.",
         steps: &[
             s("In Prowlarr open Settings › General and copy the API key."),
-            s("In ComicCollect open Settings › Indexers, fill in the Prowlarr address (for example http://localhost:9696) and the API key, press Save, then “Sync indexers from Prowlarr”."),
-            s("Synced indexers are marked “from Prowlarr”. Syncing again replaces them, so change them in Prowlarr rather than in ComicCollect."),
+            s("In ComicsCache open Settings › Indexers, fill in the Prowlarr address (for example http://localhost:9696) and the API key, press Save, then “Sync indexers from Prowlarr”."),
+            s("Synced indexers are marked “from Prowlarr”. Syncing again replaces them, so change them in Prowlarr rather than in ComicsCache."),
         ],
         trouble: &[("Sync fails with “Couldn't reach Prowlarr”", "Open the Prowlarr address in a browser on this computer. If it doesn't load, fix the address or port first.")],
     },
@@ -99,13 +99,13 @@ pub const SECTIONS: &[Section] = &[
         steps: &[
             s("In SABnzbd open the settings (gear icon) › General. Copy the “API Key” from the Security section."),
             s("Still in SABnzbd, open Categories and add a category called “comics”. This keeps comics apart from your other downloads."),
-            si("In ComicCollect open Settings › Download clients › “Add a download client”. Choose SABnzbd, enter the address you use to open SABnzbd (for example http://localhost:8080), paste the API key and type the category “comics”.", "client-sabnzbd.png"),
+            si("In ComicsCache open Settings › Download clients › “Add a download client”. Choose SABnzbd, enter the address you use to open SABnzbd (for example http://localhost:8080), paste the API key and type the category “comics”.", "client-sabnzbd.png"),
             s("Press Save, then Test. You should see “Connected to SABnzbd” and the version."),
-            s("Finished downloads are post-processed from the folder SABnzbd reports. ComicCollect must be able to open that folder (same computer, or the same path inside Docker)."),
+            s("Finished downloads are post-processed from the folder SABnzbd reports. ComicsCache must be able to open that folder (same computer, or the same path inside Docker)."),
         ],
         trouble: &[
             ("Test fails with error 403 or “API Key Incorrect”", "Use the full “API Key”, not the “NZB Key”. Copy it again from SABnzbd › General."),
-            ("Downloads finish but never reach the library", "Check Downloader › Activity. If the message says no comic files were found, the folder SABnzbd reports isn't visible to ComicCollect: run both on the same computer or mount the folder at the same path."),
+            ("Downloads finish but never reach the library", "Check Downloader › Activity. If the message says no comic files were found, the folder SABnzbd reports isn't visible to ComicsCache: run both on the same computer or mount the folder at the same path."),
         ],
     },
     Section {
@@ -116,24 +116,24 @@ pub const SECTIONS: &[Section] = &[
         steps: &[
             s("In NZBGet open Settings › Security. Note ControlUsername and ControlPassword (they start as nzbget / tegbzn6789; change them)."),
             s("Open Settings › Categories and add a category named “comics”."),
-            si("In ComicCollect open Settings › Download clients › “Add a download client”. Choose NZBGet, enter its address (for example http://localhost:6789), the control username and password, and the category “comics”.", "client-nzbget.png"),
+            si("In ComicsCache open Settings › Download clients › “Add a download client”. Choose NZBGet, enter its address (for example http://localhost:6789), the control username and password, and the category “comics”.", "client-nzbget.png"),
             s("Press Save, then Test. You should see “Connected to NZBGet”."),
         ],
         trouble: &[
             ("Test fails with error 401", "The username or password is wrong. Use the Control username and password from NZBGet › Settings › Security."),
-            ("Downloads finish but never reach the library", "ComicCollect post-processes from NZBGet's destination folder; it must be readable from this computer."),
+            ("Downloads finish but never reach the library", "ComicsCache post-processes from NZBGet's destination folder; it must be readable from this computer."),
         ],
     },
     Section {
         id: "qbittorrent",
         title: "qBittorrent",
         group: "Download clients",
-        summary: "qBittorrent downloads torrents. ComicCollect talks to its Web UI.",
+        summary: "qBittorrent downloads torrents. ComicsCache talks to its Web UI.",
         steps: &[
             s("In qBittorrent open Tools › Options › Web UI and tick “Web User Interface (Remote control)”. Note the port (8080 by default)."),
             s("Under Authentication set a username and password, or, if your qBittorrent version offers an API key on that page, create one and copy it."),
-            si("In ComicCollect open Settings › Download clients › “Add a download client”. Choose qBittorrent, enter the Web UI address (for example http://localhost:8080) and either the API key or the username and password. If you fill in an API key, the username and password are ignored.", "client-qbittorrent.png"),
-            s("Optional: type a category (for example “comics”) and a save path. ComicCollect tags each torrent so it can follow it."),
+            si("In ComicsCache open Settings › Download clients › “Add a download client”. Choose qBittorrent, enter the Web UI address (for example http://localhost:8080) and either the API key or the username and password. If you fill in an API key, the username and password are ignored.", "client-qbittorrent.png"),
+            s("Optional: type a category (for example “comics”) and a save path. ComicsCache tags each torrent so it can follow it."),
             s("Press Save, then Test. You should see “Connected to qBittorrent” and the version."),
         ],
         trouble: &[
@@ -146,27 +146,27 @@ pub const SECTIONS: &[Section] = &[
         id: "transmission",
         title: "Transmission",
         group: "Download clients",
-        summary: "Transmission downloads torrents. ComicCollect uses its remote-control (RPC) interface.",
+        summary: "Transmission downloads torrents. ComicsCache uses its remote-control (RPC) interface.",
         steps: &[
             s("In Transmission open Preferences › Remote and tick “Allow remote access”. Note the port (9091 by default)."),
-            s("Tick “Use authentication” and set a username and password. If ComicCollect runs on another computer, add its address under “Only allow these IP addresses”."),
-            si("In ComicCollect open Settings › Download clients › “Add a download client”. Choose Transmission and enter its address (for example http://localhost:9091), plus the username and password. Transmission has no API keys of its own; fill one in only if Transmission sits behind a proxy that checks an API key.", "client-transmission.png"),
+            s("Tick “Use authentication” and set a username and password. If ComicsCache runs on another computer, add its address under “Only allow these IP addresses”."),
+            si("In ComicsCache open Settings › Download clients › “Add a download client”. Choose Transmission and enter its address (for example http://localhost:9091), plus the username and password. Transmission has no API keys of its own; fill one in only if Transmission sits behind a proxy that checks an API key.", "client-transmission.png"),
             s("Press Save, then Test. You should see “Connected to Transmission”."),
         ],
         trouble: &[
-            ("Test fails with error 403", "Transmission's address allow-list is blocking ComicCollect. Add this computer's address under Preferences › Remote, or turn the list off."),
-            ("Error 409", "That is normal on the first request; ComicCollect retries with the session id automatically. If it persists, check a proxy isn't removing the X-Transmission-Session-Id header."),
+            ("Test fails with error 403", "Transmission's address allow-list is blocking ComicsCache. Add this computer's address under Preferences › Remote, or turn the list off."),
+            ("Error 409", "That is normal on the first request; ComicsCache retries with the session id automatically. If it persists, check a proxy isn't removing the X-Transmission-Session-Id header."),
         ],
     },
     Section {
         id: "deluge",
         title: "Deluge",
         group: "Download clients",
-        summary: "Deluge downloads torrents. ComicCollect uses the Deluge Web UI.",
+        summary: "Deluge downloads torrents. ComicsCache uses the Deluge Web UI.",
         steps: &[
             s("Make sure the Deluge Web UI is running: in the desktop app open Preferences › Plugins and enable “WebUi”. It listens on port 8112."),
             s("Open the Web UI in a browser, sign in (the first password is “deluge”; change it), and in Connection Manager connect it to your Deluge daemon and tick “always connect”."),
-            si("In ComicCollect open Settings › Download clients › “Add a download client”. Choose Deluge, enter the Web UI address (for example http://localhost:8112) and the Web UI password. Fill in an API key only if Deluge sits behind a proxy that checks one; it then replaces the password.", "client-deluge.png"),
+            si("In ComicsCache open Settings › Download clients › “Add a download client”. Choose Deluge, enter the Web UI address (for example http://localhost:8112) and the Web UI password. Fill in an API key only if Deluge sits behind a proxy that checks one; it then replaces the password.", "client-deluge.png"),
             s("Press Save, then Test. You should see “Connected to Deluge”."),
         ],
         trouble: &[
@@ -181,9 +181,9 @@ pub const SECTIONS: &[Section] = &[
         summary: "rTorrent is controlled over XML-RPC, usually through ruTorrent or a web server.",
         steps: &[
             s("rTorrent itself only speaks SCGI. Use the XML-RPC address your setup exposes over HTTP: with ruTorrent it is usually http://<host>/RPC2, or the path your web server forwards to rTorrent."),
-            si("In ComicCollect open Settings › Download clients › “Add a download client”. Choose rTorrent and paste the full XML-RPC address, plus the username and password your web server asks for (or an API key if your proxy uses one).", "client-rtorrent.png"),
+            si("In ComicsCache open Settings › Download clients › “Add a download client”. Choose rTorrent and paste the full XML-RPC address, plus the username and password your web server asks for (or an API key if your proxy uses one).", "client-rtorrent.png"),
             s("Press Save, then Test. You should see “Connected to rTorrent”."),
-            s("rTorrent doesn't report finished downloads back, so point rTorrent's completed folder at ComicCollect's watch folder (see “Watch folder”)."),
+            s("rTorrent doesn't report finished downloads back, so point rTorrent's completed folder at ComicsCache's watch folder (see “Watch folder”)."),
         ],
         trouble: &[("Test fails with error 404", "The address isn't the XML-RPC endpoint. Try adding /RPC2, or check your web server's rTorrent location.")],
     },
@@ -191,11 +191,11 @@ pub const SECTIONS: &[Section] = &[
         id: "blackhole",
         title: "Blackhole folder",
         group: "Download clients",
-        summary: "The simplest option: ComicCollect drops .nzb/.torrent files into a folder your download program watches.",
+        summary: "The simplest option: ComicsCache drops .nzb/.torrent files into a folder your download program watches.",
         steps: &[
             s("In your download program, find its “watched folder” option (SABnzbd: Settings › Folders › Watched Folder; qBittorrent: Options › Downloads › “Automatically add torrents from”; Transmission: “Automatically add .torrent files from”)."),
-            si("In ComicCollect open Settings › Download clients › “Add a download client”, choose “Blackhole folder” and pick that same folder.", "client-blackhole.png"),
-            s("Set your download program to save finished downloads into ComicCollect's watch folder, and turn on folder monitoring (Settings › Downloader). Finished comics are then post-processed automatically."),
+            si("In ComicsCache open Settings › Download clients › “Add a download client”, choose “Blackhole folder” and pick that same folder.", "client-blackhole.png"),
+            s("Set your download program to save finished downloads into ComicsCache's watch folder, and turn on folder monitoring (Settings › Downloader). Finished comics are then post-processed automatically."),
             s("Press Test: it checks that the folder exists."),
         ],
         trouble: &[("Files appear in the folder but nothing downloads", "The download program isn't watching that folder. Check the path in its settings matches exactly.")],
@@ -204,14 +204,14 @@ pub const SECTIONS: &[Section] = &[
         id: "jdownloader",
         title: "JDownloader 2",
         group: "Download clients",
-        summary: "Send direct downloads (MediaFire, Pixeldrain and other file hosts) to JDownloader 2 instead of letting ComicCollect fetch them itself.",
+        summary: "Send direct downloads (MediaFire, Pixeldrain and other file hosts) to JDownloader 2 instead of letting ComicsCache fetch them itself.",
         steps: &[
             s("In JDownloader open Settings › Advanced Settings and type RemoteAPI in the search box."),
-            s("Tick “RemoteAPI: Deprecated Api Enabled”. If ComicCollect runs on another computer or in a Docker container, also untick “RemoteAPI: Deprecated Api Localhost Only”. The port is “Deprecated Api Port” (3128 unless you changed it). Restart JDownloader."),
+            s("Tick “RemoteAPI: Deprecated Api Enabled”. If ComicsCache runs on another computer or in a Docker container, also untick “RemoteAPI: Deprecated Api Localhost Only”. The port is “Deprecated Api Port” (3128 unless you changed it). Restart JDownloader."),
             s("If JDownloader runs in Docker, publish port 3128 from its container."),
-            s("In ComicCollect open Settings › Download clients › “Add a download client”, choose “JDownloader 2” and enter its address, for example http://localhost:3128. Leave “Save path” empty to use JDownloader's own download folder."),
+            s("In ComicsCache open Settings › Download clients › “Add a download client”, choose “JDownloader 2” and enter its address, for example http://localhost:3128. Leave “Save path” empty to use JDownloader's own download folder."),
             s("Press Test: it shows JDownloader's version when it can connect."),
-            s("Set JDownloader to save into ComicCollect's watch folder (or the same folder as “Save path”), and turn on folder monitoring under Settings › Downloader, so finished comics are filed into your library."),
+            s("Set JDownloader to save into ComicsCache's watch folder (or the same folder as “Save path”), and turn on folder monitoring under Settings › Downloader, so finished comics are filed into your library."),
             s("Choose which file hosts to try first under Settings › Downloader › Direct-download host order."),
         ],
         trouble: &[
@@ -224,17 +224,17 @@ pub const SECTIONS: &[Section] = &[
         id: "jdownloader_folder",
         title: "JDownloader 2 (folder watch)",
         group: "Download clients",
-        summary: "No network settings needed: ComicCollect drops a small .crawljob file into JDownloader's watched folder and JDownloader starts the download.",
+        summary: "No network settings needed: ComicsCache drops a small .crawljob file into JDownloader's watched folder and JDownloader starts the download.",
         steps: &[
             s("In JDownloader open Settings › Extension Modules (Plugins), find Folder Watch and turn it on."),
             s("Note the folder it watches. By default that's the folderwatch folder inside JDownloader's install folder."),
-            s("In ComicCollect open Settings › Download clients › “Add a download client”, choose “JDownloader 2 (folder watch)” and pick that folder."),
-            s("Set JDownloader to save into ComicCollect's watch folder, and turn on folder monitoring (Settings › Downloader). Finished comics are then post-processed automatically."),
+            s("In ComicsCache open Settings › Download clients › “Add a download client”, choose “JDownloader 2 (folder watch)” and pick that folder."),
+            s("Set JDownloader to save into ComicsCache's watch folder, and turn on folder monitoring (Settings › Downloader). Finished comics are then post-processed automatically."),
             s("Press Test: it checks that the folder exists."),
         ],
         trouble: &[
             ("The .crawljob file stays in the folder", "Folder Watch is off, or JDownloader watches a different folder. Check the path in its Folder Watch settings."),
-            ("ComicCollect shows the download as snatched but never finished", "Folder watch can't report progress. ComicCollect sees the comic only when it lands in the watch folder, so check where JDownloader saves finished files."),
+            ("ComicsCache shows the download as snatched but never finished", "Folder watch can't report progress. ComicsCache sees the comic only when it lands in the watch folder, so check where JDownloader saves finished files."),
         ],
     },
     Section {
@@ -256,13 +256,13 @@ pub const SECTIONS: &[Section] = &[
         summary: "Everything in the desktop window is also available in a browser, on this computer or on your phone.",
         steps: &[
             s("Click the “Open the web app” link at the bottom of the left-hand menu, or open http://localhost:8585 in a browser on this computer."),
-            s("On a phone or tablet on the same network, open http://<this computer's name or address>:8585 and sign in with your ComicCollect username and password."),
+            s("On a phone or tablet on the same network, open http://<this computer's name or address>:8585 and sign in with your ComicsCache username and password."),
             s("Admins find every setting under Settings in the web app, plus Help (this guide)."),
             s("Reader apps can use OPDS at /opds/v1.2/catalog, and KOReader can sync progress at /koreader/<your API key>."),
         ],
         trouble: &[
-            ("The page doesn't open from another device", "Allow ComicCollect through this computer's firewall on port 8585, and check Settings › Server & sign-in: “Listen on address” should be 0.0.0.0."),
-            ("I forgot the admin password", "Another admin can set a new one under Settings › Users. If you're the only admin, start ComicCollect on this computer: the desktop window is always signed in as an admin."),
+            ("The page doesn't open from another device", "Allow ComicsCache through this computer's firewall on port 8585, and check Settings › Server & sign-in: “Listen on address” should be 0.0.0.0."),
+            ("I forgot the admin password", "Another admin can set a new one under Settings › Users. If you're the only admin, start ComicsCache on this computer: the desktop window is always signed in as an admin."),
         ],
     },
     Section {
@@ -277,7 +277,7 @@ pub const SECTIONS: &[Section] = &[
             s("For a support request, use Maintenance › “Save diagnostic bundle”: it collects settings without secrets, system details and logs into one zip."),
         ],
         trouble: &[
-            ("Files aren't renamed, tagged or converted", "Changing files in your libraries is off by default. Turn on Settings › Safety › “Allow ComicCollect to change my files”."),
+            ("Files aren't renamed, tagged or converted", "Changing files in your libraries is off by default. Turn on Settings › Safety › “Allow ComicsCache to change my files”."),
             ("A library shows no books", "Check the folder under Settings › Libraries, then press “Scan now” and look at the scan job in Jobs."),
         ],
     },

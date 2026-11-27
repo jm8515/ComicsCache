@@ -94,7 +94,7 @@ fun ManageScreen() {
         ),
         "Tools" to listOf(
             Triple("Maintenance", "Backups, duplicates, missing files and repair tools", "manage/maintenance"),
-            Triple("Trash", "Files ComicCollect removed, ready to restore", "manage/trash"),
+            Triple("Trash", "Files ComicsCache removed, ready to restore", "manage/trash"),
             Triple("Logs", "Recent log lines", "manage/logs"),
         ),
         "You" to listOf(
@@ -197,7 +197,7 @@ fun AccountScreen() {
                         colors = ButtonDefaults.buttonColors(containerColor = LocalComiDex.current.danger, contentColor = LocalComiDex.current.textOnAccent),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("SIGN OUT") }
-                    if (version.isNotBlank()) Label("ComicCollect for Android $version")
+                    if (version.isNotBlank()) Label("ComicsCache for Android $version")
                 }
             }
         }
@@ -287,7 +287,7 @@ fun ApiKeysScreen() {
                     Text(key, fontFamily = FontFamily.Monospace)
                 }
             },
-            confirmButton = { Button(onClick = { context.copy("ComicCollect API key", key); g.say("Copied the key") }) { Text("COPY") } },
+            confirmButton = { Button(onClick = { context.copy("ComicsCache API key", key); g.say("Copied the key") }) { Text("COPY") } },
             dismissButton = { TextButton(onClick = { shown = null }) { Text("DONE") } },
         )
     }

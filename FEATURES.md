@@ -1,4 +1,4 @@
-# ComicCollect feature checklist
+# ComicsCache feature checklist
 
 ☑ = built and covered by an automated test or checked on screen · ◐ = built, but not yet tried against the real
 outside service or device (no account, hardware or network was available) · ☐ = not built yet
@@ -82,7 +82,7 @@ outside service or device (no account, hardware or network was available) · ☐
 - ◐ Direct-download (DDL) providers: a search URL template returning direct file links. A host order setting
   (Pixeldrain, MediaFire, other links) picks which link wins; MediaFire and Pixeldrain share pages are resolved
   to the file, and web pages are refused instead of filed (link parsing is tested; not run against the live
-  hosts). DDL releases go to JDownloader 2 when one is set up, otherwise ComicCollect downloads and
+  hosts). DDL releases go to JDownloader 2 when one is set up, otherwise ComicsCache downloads and
   post-processes the file itself.
 - ☑ RSS checks, scheduled searches and manual "search now".
 - ☑ Failed downloads: the release is blocklisted and a replacement search starts automatically.
@@ -166,7 +166,7 @@ outside service or device (no account, hardware or network was available) · ☐
   series page 167 ms, filtered list 5 ms, search 6 ms, On Deck 34 ms (debug build).
 - ☑ Long jobs run on worker threads, never block the window, and can be cancelled.
 - ☑ ComicVine rate limiting, caching (with stale fallback) and back-off.
-- ☑ Files are never changed without "Allow ComicCollect to change my files" (Settings › Safety) or an explicit
+- ☑ Files are never changed without "Allow ComicsCache to change my files" (Settings › Safety) or an explicit
   confirmation; removals go to the trash.
 - ☑ Secrets encrypted at rest (ChaCha20-Poly1305), passwords and API keys hashed, logs redacted.
 - ☑ Clear error messages and structured JSON-lines logs with rotation.

@@ -2,7 +2,7 @@
 // Several helpers exist for the REST API and future screens before every caller does.
 #![allow(dead_code)]
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
-//! ComicCollect: comic/manga/eBook library server + reader + automated downloader in one program.
+//! ComicsCache: comic/manga/eBook library server + reader + automated downloader in one program.
 
 mod auth;
 mod barcode;
@@ -63,7 +63,7 @@ fn parse_args() -> Args {
             }
             "--help" | "-h" => {
                 println!(
-                    "ComicCollect {}\n\nUsage: comiccollect [options]\n  --server-only        run without a window (Docker, NAS, Raspberry Pi)\n  --data-dir <folder>  where the database, thumbnails and logs live\n  --port <n>           network server port (default 8585)\n  --no-sample          don't create the sample library on first start\n  --screenshot <png>   draw ~120 frames, save a picture of the window, exit
+                    "ComicsCache {}\n\nUsage: comiccollect [options]\n  --server-only        run without a window (Docker, NAS, Raspberry Pi)\n  --data-dir <folder>  where the database, thumbnails and logs live\n  --port <n>           network server port (default 8585)\n  --no-sample          don't create the sample library on first start\n  --screenshot <png>   draw ~120 frames, save a picture of the window, exit
   --openapi <file>     write the REST API description (OpenAPI 3) and exit
   --page <name>        start on a page: home, browse, series:<id>, book:<id>, read:<id>,
                        collections, readlists, downloader, jobs, settings, maintenance,\n                       user-form:<id>, group-form:<id>\n\nEnvironment: COMICCOLLECT_DATA (data folder), COMICCOLLECT_ADMIN_PASSWORD (first admin password)",
@@ -81,7 +81,7 @@ fn data_dir(a: &Args) -> PathBuf {
     a.data_dir
         .clone()
         .or_else(|| std::env::var_os("COMICCOLLECT_DATA").map(PathBuf::from))
-        .unwrap_or_else(|| dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("ComicCollect"))
+        .unwrap_or_else(|| dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("ComicsCache"))
 }
 
 /// Creates the generated sample library and registers it.
@@ -107,7 +107,7 @@ fn first_run(core: &ctx::CoreRef, args: &Args) {
                 // Shown once in the window (and printed for headless installs) so other devices can sign in.
                 let _ = core.db.set_setting("first_run_password", &secrets::encrypt(&pw));
                 if args.server_only || !cfg!(feature = "desktop") {
-                    println!("ComicCollect admin account: username \"admin\", password \"{pw}\" (change it after signing in)");
+                    println!("ComicsCache admin account: username \"admin\", password \"{pw}\" (change it after signing in)");
                 }
             }
             Err(e) => log::warn!(target: "comiccollect", "Couldn't create the admin account: {e}"),
@@ -183,7 +183,7 @@ fn main() {
         std::process::exit(1);
     }
     logging::init(&dir.join("logs"));
-    log::info!(target: "comiccollect", "ComicCollect {} starting; data folder {}", env!("CARGO_PKG_VERSION"), dir.display());
+    log::info!(target: "comiccollect", "ComicsCache {} starting; data folder {}", env!("CARGO_PKG_VERSION"), dir.display());
     if let Some(msg) = maintenance::apply_pending_restore(&dir) {
         log::info!(target: "comiccollect", "{msg}");
     }
@@ -228,12 +228,12 @@ fn run_window(core: ctx::CoreRef, args: &Args, status: String) {
     let shot = args.screenshot.clone();
     let start_page = args.page.clone();
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1360.0, 860.0]).with_min_inner_size([900.0, 600.0]).with_title("ComicCollect"),
+        viewport: egui::ViewportBuilder::default().with_inner_size([1360.0, 860.0]).with_min_inner_size([900.0, 600.0]).with_title("ComicsCache"),
         persist_window: shot.is_none(),
         ..Default::default()
     };
     let c2 = core.clone();
-    let result = eframe::run_native("ComicCollect", options, Box::new(move |cc| {
+    let result = eframe::run_native("ComicsCache", options, Box::new(move |cc| {
         let mut app = ui::App::new(cc, c2, shot, status);
         if let Some(p) = start_page {
             app.start_on(&cc.egui_ctx, &p);

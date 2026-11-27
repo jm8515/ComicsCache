@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
         handle(intent)
     }
 
-    /** "Open with ComicCollect": copy the file onto the phone, then open it in the reader. */
+    /** "Open with ComicsCache": copy the file onto the phone, then open it in the reader. */
     private fun handle(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
         val uri = intent.data ?: return

@@ -1,5 +1,5 @@
-# ComicCollect server image (no window). Multi-arch:
-#   docker buildx build --platform linux/amd64,linux/arm64 -t comiccollect:latest .
+# ComicsCache server image (no window). Multi-arch:
+#   docker buildx build --platform linux/amd64,linux/arm64 -t comicscache:latest .
 FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./

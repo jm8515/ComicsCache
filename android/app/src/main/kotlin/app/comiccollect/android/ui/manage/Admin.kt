@@ -170,7 +170,7 @@ fun LibrariesScreen() {
     ) { padding ->
         Loaded(load, Modifier.padding(padding)) { data ->
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp)) {
-                if (data.libraries.isEmpty()) item { Note("No libraries yet. Add the folder your comics are in, on the computer running ComicCollect.") }
+                if (data.libraries.isEmpty()) item { Note("No libraries yet. Add the folder your comics are in, on the computer running ComicsCache.") }
                 items(data.libraries, key = { it.id }) { lib ->
                     ItemRow(
                         lib.name,
@@ -201,7 +201,7 @@ fun LibrariesScreen() {
             "Add a library",
             listOf(
                 Field("name", "Name", help = "For example: Comics"),
-                Field("root_path", "Folder", help = "A folder path on the computer running ComicCollect. It's scanned once added."),
+                Field("root_path", "Folder", help = "A folder path on the computer running ComicsCache. It's scanned once added."),
             ),
             submit = "Add",
             onDismiss = { adding = false },
@@ -249,7 +249,7 @@ fun LibrariesScreen() {
     deleting?.let { lib ->
         ConfirmDialog(
             "Delete ${lib.name}?",
-            "The library and its books leave ComicCollect, with their reading progress. The files in ${lib.rootPath} aren't touched.",
+            "The library and its books leave ComicsCache, with their reading progress. The files in ${lib.rootPath} aren't touched.",
             "Delete",
             danger = true,
             onConfirm = { scope.act(g, done = "Deleted ${lib.name}", after = { load.reload() }) { c.api.json("DELETE", "libraries/${lib.id}") } },
@@ -505,7 +505,7 @@ private class MaintenanceData(val system: JsonObject, val modeOn: Boolean, val b
 private data class Tool(val action: String, val title: String, val detail: String, val confirm: String? = null)
 
 private val tools = listOf(
-    Tool("update-check", "Check for updates", "Asks whether a newer ComicCollect is out"),
+    Tool("update-check", "Check for updates", "Asks whether a newer ComicsCache is out"),
     Tool("thumbnails", "Rebuild thumbnails", "Makes every cover picture again"),
     Tool("hash-pages", "Fingerprint pages", "Needed to find pages repeated across books"),
     Tool("reindex", "Rebuild the search index", "Fixes search results that look wrong"),
@@ -567,7 +567,7 @@ fun MaintenanceScreen() {
                 item { SectionTitle("Server") }
                 item {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("ComicCollect ${s.str("version").orEmpty()} on ${s.str("os").orEmpty()} ${s.str("arch").orEmpty()}", style = MaterialTheme.typography.bodyLarge)
+                        Text("ComicsCache ${s.str("version").orEmpty()} on ${s.str("os").orEmpty()} ${s.str("arch").orEmpty()}", style = MaterialTheme.typography.bodyLarge)
                         Label(
                             listOf(
                                 "${s.long("books") ?: 0} books in ${s.long("series") ?: 0} series",
@@ -605,10 +605,10 @@ fun MaintenanceScreen() {
                 item { ItemRow("Repeated pages", "Pages, like scanner credits, found in many books", Modifier.clickable { showDupePages = true }) }
                 item { SectionTitle("Backups") }
                 item { ItemRow("Back up now", "Saves a copy of the database in the server's backups folder", Modifier.clickable { scope.act(g, after = { load.reload() }) { c.api.json("POST", "maintenance/backup") } }) }
-                item { ItemRow("Download a backup", "Saves a copy of the database to this phone", Modifier.clickable { download("maintenance/backup", "comiccollect-backup.db") }) }
-                item { ItemRow("Export as JSON", "Your library, progress and lists in a readable file", Modifier.clickable { download("maintenance/export", "comiccollect-export.json") }) }
-                item { ItemRow("Import a JSON export", "Adds what's in an export from ComicCollect", Modifier.clickable { pickImport.launch(arrayOf("application/json", "*/*")) }) }
-                item { ItemRow("Diagnostics", "A zip of settings, system details and logs with secrets removed, for a bug report", Modifier.clickable { download("maintenance/diagnostics", "comiccollect-diagnostics.zip") }) }
+                item { ItemRow("Download a backup", "Saves a copy of the database to this phone", Modifier.clickable { download("maintenance/backup", "comicscache-backup.db") }) }
+                item { ItemRow("Export as JSON", "Your library, progress and lists in a readable file", Modifier.clickable { download("maintenance/export", "comicscache-export.json") }) }
+                item { ItemRow("Import a JSON export", "Adds what's in an export from ComicsCache", Modifier.clickable { pickImport.launch(arrayOf("application/json", "*/*")) }) }
+                item { ItemRow("Diagnostics", "A zip of settings, system details and logs with secrets removed, for a bug report", Modifier.clickable { download("maintenance/diagnostics", "comicscache-diagnostics.zip") }) }
                 if (data.backups.isNotEmpty()) {
                     item { SectionTitle("Saved backups") }
                     items(data.backups, key = { it.str("name").orEmpty() }) { b ->
@@ -630,7 +630,7 @@ fun MaintenanceScreen() {
     restore?.let { name ->
         ConfirmDialog(
             "Restore $name?",
-            "The whole database is replaced with this backup the next time ComicCollect starts. Anything changed since the backup is lost.",
+            "The whole database is replaced with this backup the next time ComicsCache starts. Anything changed since the backup is lost.",
             "Restore",
             danger = true,
             onConfirm = { scope.act(g) { c.api.json("POST", "maintenance/backups/$name/restore", mapOf("confirm" to "true")) } },
@@ -670,7 +670,7 @@ private fun MissingDialog(onDismiss: () -> Unit) {
         title = { Text("Missing files") },
         text = {
             Loaded(load, Modifier.heightIn(max = 200.dp)) { rows ->
-                if (rows.isEmpty()) Text("Every book's file is where ComicCollect expects it.")
+                if (rows.isEmpty()) Text("Every book's file is where ComicsCache expects it.")
                 else LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     item { Text("${rows.size} books point at files that aren't there. A library scan removes them, or finds them if they moved.", Modifier.padding(bottom = 8.dp)) }
                     items(rows, key = { it.long("id") ?: 0L }) { r -> Text(r.str("path").orEmpty(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 4.dp)) }

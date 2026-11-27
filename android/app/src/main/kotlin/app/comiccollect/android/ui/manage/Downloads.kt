@@ -166,7 +166,7 @@ fun WantedScreen() {
     if (postprocess) {
         FormDialog(
             "Import a finished download",
-            listOf(Field("path", "Folder or file", help = "A path on the computer running ComicCollect. It's renamed, tagged and filed like any download.")),
+            listOf(Field("path", "Folder or file", help = "A path on the computer running ComicsCache. It's renamed, tagged and filed like any download.")),
             submit = "Import",
             onDismiss = { postprocess = false },
         ) { v ->
@@ -367,7 +367,7 @@ fun ClientsScreen() {
     ) { padding ->
         Loaded(load, Modifier.padding(padding)) { data ->
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp)) {
-                item { Note(data.schema.clientHelpNote.ifBlank { "Where ComicCollect sends what it finds." }) }
+                item { Note(data.schema.clientHelpNote.ifBlank { "Where ComicsCache sends what it finds." }) }
                 items(data.rows, key = { it.long("id") ?: 0L }) { row ->
                     val kind = data.schema.clientKinds.firstOrNull { it.kind == row.str("kind") }
                     ItemRow(
@@ -412,7 +412,7 @@ fun ClientsScreen() {
     }
     deleting?.let { row ->
         ConfirmDialog(
-            "Delete ${row.str("name").orEmpty()}?", "ComicCollect stops sending downloads to it. The client itself isn't touched.", "Delete", danger = true,
+            "Delete ${row.str("name").orEmpty()}?", "ComicsCache stops sending downloads to it. The client itself isn't touched.", "Delete", danger = true,
             onConfirm = { scope.act(g, done = "Deleted", after = { load.reload() }) { c.api.json("DELETE", "clients/${row.long("id")}") } },
             onDismiss = { deleting = null },
         )
@@ -458,7 +458,7 @@ fun IndexersScreen() {
         Loaded(load, Modifier.padding(padding)) { data ->
             val kinds = data.schema.indexerKinds.mapNotNull { p -> p.firstOrNull()?.let { it to (p.getOrNull(1) ?: it) } }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp)) {
-                item { Note(data.schema.indexerHelpNote.ifBlank { "Where ComicCollect looks for releases." }) }
+                item { Note(data.schema.indexerHelpNote.ifBlank { "Where ComicsCache looks for releases." }) }
                 items(data.rows, key = { it.long("id") ?: 0L }) { row ->
                     ItemRow(
                         row.str("name").orEmpty(),
@@ -497,7 +497,7 @@ fun IndexersScreen() {
     }
     deleting?.let { row ->
         ConfirmDialog(
-            "Delete ${row.str("name").orEmpty()}?", "ComicCollect stops searching it.", "Delete", danger = true,
+            "Delete ${row.str("name").orEmpty()}?", "ComicsCache stops searching it.", "Delete", danger = true,
             onConfirm = { scope.act(g, done = "Deleted", after = { load.reload() }) { c.api.json("DELETE", "indexers/${row.long("id")}") } },
             onDismiss = { deleting = null },
         )
@@ -603,7 +603,7 @@ fun NotificationsScreen() {
     }
     deleting?.let { row ->
         ConfirmDialog(
-            "Delete ${row.str("name").orEmpty()}?", "You stop hearing from ComicCollect this way.", "Delete", danger = true,
+            "Delete ${row.str("name").orEmpty()}?", "You stop hearing from ComicsCache this way.", "Delete", danger = true,
             onConfirm = { scope.act(g, done = "Deleted", after = { load.reload() }) { c.api.json("DELETE", "notifications/${row.long("id")}") } },
             onDismiss = { deleting = null },
         )

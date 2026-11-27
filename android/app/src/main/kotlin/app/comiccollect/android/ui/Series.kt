@@ -280,7 +280,7 @@ fun SeriesScreen(id: Long) {
     )
     if (confirmUnwatch) ConfirmDialog(
         "Stop watching?",
-        "ComicCollect stops looking for new issues of ${s?.name ?: "this series"}. Its files stay as they are.",
+        "ComicsCache stops looking for new issues of ${s?.name ?: "this series"}. Its files stay as they are.",
         "Stop watching",
         onConfirm = { scope.act(g, "Not watching any more", after = { series.reload() }) { c.api.seriesAction(id, "unwatch") } },
         onDismiss = { confirmUnwatch = false },
@@ -411,7 +411,7 @@ private fun ComicVineDialog(s: Series, onDismiss: () -> Unit, onPick: (ComicVine
             title = { Text("Watch ${chosen.name}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("ComicCollect links the series to this ComicVine volume and watches it. Which issues should it want?")
+                    Text("ComicsCache links the series to this ComicVine volume and watches it. Which issues should it want?")
                     for ((mode, label) in listOf("keep" to "Only what I pick", "future" to "New issues from now on", "all" to "Every issue I'm missing")) {
                         OutlinedButton(onClick = { onDismiss(); onPick(chosen, mode) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
                     }

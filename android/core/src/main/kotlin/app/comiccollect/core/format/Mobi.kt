@@ -138,7 +138,7 @@ object Mobi {
         val textCount = u16(r0, 8) ?: 0
         val encryption = u16(r0, 12) ?: 0
         if (encryption != 0) throw IOException("This MOBI book is DRM-protected, so it can't be opened")
-        if (compression == 17480) throw IOException("This MOBI book uses Huffman compression, which ComicCollect can't read yet")
+        if (compression == 17480) throw IOException("This MOBI book uses Huffman compression, which ComicsCache can't read yet")
         if (compression != 1 && compression != 2) throw IOException("This MOBI book uses an unknown compression ($compression)")
 
         var title = ""
