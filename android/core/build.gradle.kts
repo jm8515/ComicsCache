@@ -27,7 +27,7 @@ dependencies {
     implementation("com.github.junrar:junrar:8.1.2")
 
     testImplementation(kotlin("test"))
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
 }
 
 tasks.test {
