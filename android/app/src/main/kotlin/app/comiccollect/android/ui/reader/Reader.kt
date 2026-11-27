@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,10 +61,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -106,6 +109,9 @@ import app.comiccollect.android.ui.common.AppIcons
 import app.comiccollect.android.ui.common.graph
 import app.comiccollect.android.ui.theme.LocalComiDex
 import app.comiccollect.core.api.Block
+import app.comiccollect.core.reading.Spreads
+import app.comiccollect.core.reading.isWide
+import app.comiccollect.core.reading.tabletMode
 import coil.ImageLoader
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
@@ -286,6 +292,10 @@ private fun Reading(o: Opened, c: Connection?) {
         else -> o.rtl
     }
     val vertical = o.webtoon || prefs.layout == "vertical"
+    val config = LocalConfiguration.current
+    // Tablet mode: two pages side by side when the screen is sideways, and books turned page by page.
+    val tablet = tabletMode(prefs.tablet, config.smallestScreenWidthDp)
+    val landscape = config.screenWidthDp > config.screenHeightDp
     val toggle = { chrome = !chrome }
     val end: @Composable (Modifier) -> Unit = { m ->
         EndCard(o, next, m, onNext = { n -> nav.readInstead(n.source, n.key) }, onClose = { nav.back() })
@@ -294,7 +304,7 @@ private fun Reading(o: Opened, c: Connection?) {
     Box(Modifier.fillMaxSize()) {
         when (val content = o.content) {
             is Content.Text -> TextView(
-                content, spot, prefs.textScale, loader, jump,
+                content, spot, prefs.textScale, loader, jump, book = tablet, landscape = landscape,
                 onJumped = { jump = null },
                 onSpot = { spot = it; page = it.chapter },
                 onEnd = { atEnd = it },
@@ -305,7 +315,7 @@ private fun Reading(o: Opened, c: Connection?) {
                 if (vertical) {
                     StripView(content, page, loader, jump, onJumped = { jump = null }, onPage = { page = it }, onEnd = { atEnd = it }, onTap = toggle, end = end)
                 } else {
-                    PagedView(content, rtl, prefs.fit == "width", page, loader, jump, onJumped = { jump = null }, onPage = { page = it }, onEnd = { atEnd = it }, onTap = toggle, end = end)
+                    PagedView(content, rtl, prefs.fit == "width", tablet && landscape, page, loader, jump, onJumped = { jump = null }, onPage = { page = it }, onEnd = { atEnd = it }, onTap = toggle, end = end)
                 }
             }
         }
@@ -352,7 +362,7 @@ private fun Reading(o: Opened, c: Connection?) {
     }
 
     if (settings) {
-        ReaderSettings(prefs, isText, o.webtoon, o.rtl, onChange = { p -> scope.launch { g.session.setReader(p) } }, onDismiss = { settings = false })
+        ReaderSettings(prefs, isText, o.webtoon, o.rtl, tablet, onChange = { p -> scope.launch { g.session.setReader(p) } }, onDismiss = { settings = false })
     }
 }
 
@@ -363,6 +373,7 @@ private fun PagedView(
     content: Content,
     rtl: Boolean,
     fitWidth: Boolean,
+    two: Boolean,
     start: Int,
     loader: ImageLoader,
     jump: Int?,
@@ -373,47 +384,71 @@ private fun PagedView(
     end: @Composable (Modifier) -> Unit,
 ) {
     val count = content.count
-    val pager = rememberPagerState(initialPage = start.coerceIn(0, count)) { count + 1 }
-    val scope = rememberCoroutineScope()
     val pageNow by rememberUpdatedState(onPage)
     val endNow by rememberUpdatedState(onEnd)
-    LaunchedEffect(pager) {
-        snapshotFlow { pager.currentPage }.collect { i ->
-            if (i < count) pageNow(i)
-            endNow(i >= count)
+    // Pages seen to be wider than tall (double-page scans), which are shown alone in two-page spreads.
+    val wide = remember(content) { mutableStateMapOf<Int, Boolean>() }
+    val wideSeen by remember(wide) { derivedStateOf { wide.keys.toSet() } }
+    val spreadKey = if (two) wideSeen else emptySet()
+    // The pager starts again on the current page when the spreads change (the screen turned, or a
+    // wide page turned up), so the same page stays in view.
+    key(two, spreadKey) {
+        val spreads = remember { Spreads.build(count, two) { wide[it] == true } }
+        val pager = rememberPagerState(initialPage = if (start >= count) spreads.size else Spreads.indexOf(spreads, start)) { spreads.size + 1 }
+        val scope = rememberCoroutineScope()
+        LaunchedEffect(pager) {
+            snapshotFlow { pager.currentPage }.collect { i ->
+                spreads.getOrNull(i)?.let { pageNow(it.first()) }
+                endNow(i >= spreads.size)
+            }
         }
-    }
-    LaunchedEffect(jump) {
-        if (jump != null) {
-            pager.scrollToPage(jump.coerceIn(0, count))
-            onJumped()
+        LaunchedEffect(jump) {
+            if (jump != null) {
+                pager.scrollToPage(if (jump >= count) spreads.size else Spreads.indexOf(spreads, jump))
+                onJumped()
+            }
         }
-    }
-    HorizontalPager(
-        state = pager,
-        reverseLayout = rtl,
-        beyondViewportPageCount = 1,
-        key = { it },
-        modifier = Modifier.fillMaxSize(),
-    ) { i ->
-        if (i >= count) {
-            end(Modifier.fillMaxSize())
-        } else {
-            Zoomable(onTap = { x, width ->
-                val edge = width / 3f
-                val target = when {
-                    x < edge -> if (rtl) i + 1 else i - 1
-                    x > width - edge -> if (rtl) i - 1 else i + 1
-                    else -> null
+        val sized: (Int) -> (Int, Int) -> Unit = { i ->
+            { w, h ->
+                if (isWide(w, h) && wide[i] != true) {
+                    wide[i] = true
                 }
-                if (target == null) onTap() else scope.launch { pager.animateScrollToPage(target.coerceIn(0, count)) }
-            }) {
-                if (fitWidth) {
-                    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        PageImage(content, i, loader, ContentScale.FillWidth, Modifier.fillMaxWidth())
+            }
+        }
+        HorizontalPager(
+            state = pager,
+            reverseLayout = rtl,
+            beyondViewportPageCount = 1,
+            key = { it },
+            modifier = Modifier.fillMaxSize(),
+        ) { i ->
+            val shown = spreads.getOrNull(i)
+            if (shown == null) {
+                end(Modifier.fillMaxSize())
+            } else {
+                Zoomable(onTap = { x, width ->
+                    val edge = width / 3f
+                    val target = when {
+                        x < edge -> if (rtl) i + 1 else i - 1
+                        x > width - edge -> if (rtl) i - 1 else i + 1
+                        else -> null
                     }
-                } else {
-                    PageImage(content, i, loader, ContentScale.Fit, Modifier.fillMaxSize())
+                    if (target == null) onTap() else scope.launch { pager.animateScrollToPage(target.coerceIn(0, spreads.size)) }
+                }) {
+                    if (shown.size == 2) {
+                        // A left and a right page meeting in the middle, like an open book.
+                        val (left, right) = if (rtl) shown[1] to shown[0] else shown[0] to shown[1]
+                        Row(Modifier.fillMaxSize()) {
+                            PageImage(content, left, loader, ContentScale.Fit, Modifier.weight(1f).fillMaxHeight(), alignment = Alignment.CenterEnd, onSize = sized(left))
+                            PageImage(content, right, loader, ContentScale.Fit, Modifier.weight(1f).fillMaxHeight(), alignment = Alignment.CenterStart, onSize = sized(right))
+                        }
+                    } else if (fitWidth) {
+                        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                            PageImage(content, shown[0], loader, ContentScale.FillWidth, Modifier.fillMaxWidth(), onSize = sized(shown[0]))
+                        }
+                    } else {
+                        PageImage(content, shown[0], loader, ContentScale.Fit, Modifier.fillMaxSize(), onSize = sized(shown[0]))
+                    }
                 }
             }
         }
@@ -465,7 +500,16 @@ private sealed interface PageBitmap {
 }
 
 @Composable
-private fun PageImage(content: Content, index: Int, loader: ImageLoader, scale: ContentScale, modifier: Modifier, strip: Boolean = false) {
+private fun PageImage(
+    content: Content,
+    index: Int,
+    loader: ImageLoader,
+    scale: ContentScale,
+    modifier: Modifier,
+    strip: Boolean = false,
+    alignment: Alignment = Alignment.Center,
+    onSize: ((width: Int, height: Int) -> Unit)? = null,
+) {
     val dex = LocalComiDex.current
     val config = LocalConfiguration.current
     val density = LocalDensity.current
@@ -487,9 +531,11 @@ private fun PageImage(content: Content, index: Int, loader: ImageLoader, scale: 
             contentDescription = "Page ${index + 1}",
             imageLoader = loader,
             contentScale = scale,
+            alignment = alignment,
             modifier = modifier,
             loading = { Waiting() },
             error = { Broken("couldn't load from the server") },
+            onSuccess = { state -> onSize?.invoke(state.result.drawable.intrinsicWidth, state.result.drawable.intrinsicHeight) },
         )
         is Content.LocalPages, is Content.Pdf -> {
             val bmp by produceState<PageBitmap>(PageBitmap.Loading, content, index) {
@@ -513,10 +559,12 @@ private fun PageImage(content: Content, index: Int, loader: ImageLoader, scale: 
                 is PageBitmap.Failed -> Broken(b.message)
                 is PageBitmap.Ready -> {
                     val ratio = b.bitmap.width.toFloat() / b.bitmap.height.coerceAtLeast(1)
+                    LaunchedEffect(b) { onSize?.invoke(b.bitmap.width, b.bitmap.height) }
                     Image(
                         bitmap = b.bitmap.asImageBitmap(),
                         contentDescription = "Page ${index + 1}",
                         contentScale = scale,
+                        alignment = alignment,
                         modifier = if (scale == ContentScale.FillWidth) modifier.aspectRatio(ratio) else modifier,
                     )
                 }
@@ -600,6 +648,8 @@ private fun TextView(
     textScale: Float,
     loader: ImageLoader,
     jump: Int?,
+    book: Boolean,
+    landscape: Boolean,
     onJumped: () -> Unit,
     onSpot: (TextSpot) -> Unit,
     onEnd: (Boolean) -> Unit,
@@ -634,6 +684,18 @@ private fun TextView(
         val b = blocks
         if (b == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = dex.readerTextMuted) }
+        } else if (book) {
+            BookPagesView(
+                b, chapter, count, textScale, content, loader, landscape, restore,
+                onSpot = { progression, atEnd ->
+                    spotNow(TextSpot(chapter, progression))
+                    endNow(atEnd)
+                },
+                onPrevChapter = { if (chapter > 0) { chapter -= 1; restore = 1f } },
+                onNextChapter = { if (chapter < count - 1) { chapter += 1; restore = 0f } },
+                onTap = onTap,
+                end = end,
+            )
         } else {
             val list = rememberLazyListState()
             LaunchedEffect(b) {
@@ -732,6 +794,7 @@ private fun ReaderSettings(
     isText: Boolean,
     webtoon: Boolean,
     seriesRtl: Boolean,
+    tablet: Boolean,
     onChange: (ReaderPrefs) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -774,6 +837,16 @@ private fun ReaderSettings(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Keep the screen on", modifier = Modifier.weight(1f))
                 Switch(checked = prefs.keepScreenOn, onCheckedChange = { onChange(prefs.copy(keepScreenOn = it)) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Tablet mode")
+                    Text(
+                        if (isText) "Turn pages like a book, two side by side when the screen is sideways" else "Two pages side by side when the screen is sideways",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(checked = tablet, onCheckedChange = { onChange(prefs.copy(tablet = if (it) "on" else "off")) })
             }
         }
     }

@@ -32,6 +32,11 @@ data class ReaderPrefs(
     val direction: String = "series",
     val textScale: Float = 1f,
     val keepScreenOn: Boolean = true,
+    /**
+     * Tablet mode: two pages side by side when the screen is sideways, and text books turned page by
+     * page. "auto" follows the device (on for tablets), "on" or "off" is the reader's own choice.
+     */
+    val tablet: String = "auto",
 )
 
 class Session(private val context: Context) {
@@ -48,6 +53,7 @@ class Session(private val context: Context) {
         val direction = stringPreferencesKey("reader_direction")
         val textScale = floatPreferencesKey("text_scale")
         val keepOn = booleanPreferencesKey("keep_screen_on")
+        val tablet = stringPreferencesKey("reader_tablet")
     }
 
     val account: Flow<Account?> = context.store.data.map { p ->
@@ -70,6 +76,7 @@ class Session(private val context: Context) {
             direction = p[Keys.direction] ?: "series",
             textScale = p[Keys.textScale] ?: 1f,
             keepScreenOn = p[Keys.keepOn] ?: true,
+            tablet = p[Keys.tablet] ?: "auto",
         )
     }
 
@@ -109,6 +116,7 @@ class Session(private val context: Context) {
             it[Keys.direction] = prefs.direction
             it[Keys.textScale] = prefs.textScale
             it[Keys.keepOn] = prefs.keepScreenOn
+            it[Keys.tablet] = prefs.tablet
         }
     }
 }
