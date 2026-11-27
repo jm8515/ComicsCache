@@ -1,15 +1,73 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
+# Dependabot watches every place ComicCollect pulls in outside code and opens PRs when
+# something has a newer version. Docs:
 # https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+#
+# How it's set up:
+# - Everything is checked once a week, Monday morning (Central time).
+# - Minor and patch updates for each ecosystem arrive together in one PR, to cut the noise.
+# - Major updates (the ones most likely to break things) each get their own PR.
+#
+# Not covered, because Dependabot can't read them or there's nothing outside to update:
+# - deploy/podman/comiccollect.container (Podman quadlet; uses the locally built image)
+# - docker-compose.yml and deploy/compose.yaml (they only build and run the local image)
 
 version: 2
 updates:
-  - package-ecosystem: "cargo" # See documentation for possible values
-    directory: "/" # Location of package manifests
+  # Rust: the server and desktop app (Cargo.toml / Cargo.lock at the repo root).
+  - package-ecosystem: "cargo"
+    directory: "/"
     schedule:
-      interval: "daily"
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Chicago"
+    open-pull-requests-limit: 5
+    groups:
+      cargo-minor-and-patch:
+        update-types: ["minor", "patch"]
     ignore:
       # ureq 3 rewrote its API and broke the build (see PR #12); move to it by hand.
       - dependency-name: "ureq"
         update-types: ["version-update:semver-major"]
+
+  # Android: the app build in android/ (plugins, libraries and the Gradle wrapper)
+  # and the separate pure-Kotlin core build in android/core/.
+  - package-ecosystem: "gradle"
+    directories:
+      - "/android"
+      - "/android/core"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Chicago"
+    open-pull-requests-limit: 5
+    groups:
+      gradle-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # Docker: the base images in the root Dockerfile (Rust build image and Debian runtime).
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Chicago"
+    open-pull-requests-limit: 5
+    groups:
+      docker-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # GitHub Actions: the actions used in .github/workflows/.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Chicago"
+    open-pull-requests-limit: 5
+    groups:
+      actions-minor-and-patch:
+        update-types: ["minor", "patch"]
