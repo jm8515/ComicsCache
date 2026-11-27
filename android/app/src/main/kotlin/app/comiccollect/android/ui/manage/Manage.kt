@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -64,6 +65,7 @@ import app.comiccollect.android.ui.common.rememberLoad
 import app.comiccollect.android.ui.common.str
 import app.comiccollect.android.ui.theme.LocalComiDex
 import app.comiccollect.core.api.Job
+import app.comiccollect.core.reading.tabletMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -165,6 +167,17 @@ fun AccountScreen() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Keep the screen on while reading", Modifier.weight(1f))
                         Switch(checked = reader.keepScreenOn, onCheckedChange = { set(reader.copy(keepScreenOn = it)) })
+                    }
+                    val smallest = LocalConfiguration.current.smallestScreenWidthDp
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Tablet mode")
+                            Label("Two pages side by side when the screen is sideways, and books turned page by page")
+                        }
+                        Switch(
+                            checked = tabletMode(reader.tablet, smallest),
+                            onCheckedChange = { set(reader.copy(tablet = if (it) "on" else "off")) },
+                        )
                     }
                 }
             }
