@@ -16,7 +16,7 @@ const ADMIN_JS: &str = include_str!("web_admin.js");
 const PAGE: &str = r##"<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ComicCollect</title>
+<title>ComicsCache</title>
 <link rel="stylesheet" href="/design-system/css/index.css">
 <style>
 /* All styling uses ComiDex tokens (src/design-system). No raw colours, fonts, radii or shadows. */
@@ -92,14 +92,14 @@ initTheme();window.cdx={setTheme,getTheme,THEMES};window.dispatchEvent(new Event
 const $=s=>document.querySelector(s);const app=$('#app');let me=null;
 async function api(p,o={}){const r=await fetch(p,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},o));if(r.status==401){location.hash='#/login';throw 'auth'}if(!r.ok){let e=await r.json().catch(()=>({error:r.statusText}));throw e.error}return r.status==204?null:r.json()}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function header(q=''){const h=location.hash;const on=p=>h.startsWith(p)?'class=on':'';return `<header><a href="#/"><b>ComicCollect</b></a><input id=q placeholder="Search" value="${esc(q)}" onkeydown="if(event.key=='Enter')location.hash='#/browse?q='+encodeURIComponent(this.value)"><nav><a ${on('#/browse')} href="#/browse">Browse</a>${me&&me.is_admin?`<a ${on('#/settings')} href="#/settings">Settings</a>`:''}<a ${on('#/help')} href="#/help">Help</a><a href="javascript:logout()">Sign out</a></nav>${themePicker()}</header>`}
+function header(q=''){const h=location.hash;const on=p=>h.startsWith(p)?'class=on':'';return `<header><a href="#/"><b>ComicsCache</b></a><input id=q placeholder="Search" value="${esc(q)}" onkeydown="if(event.key=='Enter')location.hash='#/browse?q='+encodeURIComponent(this.value)"><nav><a ${on('#/browse')} href="#/browse">Browse</a>${me&&me.is_admin?`<a ${on('#/settings')} href="#/settings">Settings</a>`:''}<a ${on('#/help')} href="#/help">Help</a><a href="javascript:logout()">Sign out</a></nav>${themePicker()}</header>`}
 function themePicker(){const c=window.cdx;if(!c)return '';return `<label class=cdx-theme>Theme <select onchange="cdx.setTheme(this.value)">${c.THEMES.map(t=>`<option value="${t.id}" ${t.id==c.getTheme()?'selected':''}>${t.name}</option>`).join('')}</select></label>`}
 window.addEventListener('cdx-ready',()=>{const h=document.querySelector('header');if(h&&!h.querySelector('.cdx-theme'))h.insertAdjacentHTML('beforeend',themePicker())});
 function bookCard(c){const b=c.book,p=c.progress;const pct=p?(p.completed?100:Math.round(100*(p.page+1)/Math.max(1,b.page_count))):0;
  return `<a class=card href="#/read/${b.id}"><img loading=lazy src="/api/v2/books/${b.id}/thumbnail"><div class=t>${esc(c.series_name)}</div><div class=s>${esc(b.number?'#'+b.number:'')} ${esc(b.title)}</div>${p?`<div class=bar><i style="width:${pct}%"></i></div>`:''}</a>`}
 function seriesCard(c){const s=c.series;return `<a class=card href="#/series/${s.id}"><img loading=lazy src="/api/v2/series/${s.id}/thumbnail"><div class=t>${esc(s.name)}</div><div class=s>${s.book_count} books${c.read_count? ' · '+c.read_count+' read':''}</div></a>`}
 async function logout(){await fetch('/api/v2/logout',{method:'POST'});location.hash='#/login'}
-function loginView(){app.innerHTML=`<form class=login onsubmit="doLogin(event)"><h2>Sign in to ComicCollect</h2><input id=u placeholder="Username" autocomplete=username><input id=p type=password placeholder="Password" autocomplete=current-password><label><input type=checkbox id=rm> Remember me</label><button class=primary>Sign in</button><a class=btn href="/auth/oidc/login" style="text-align:center">Single sign-on</a><div id=err class=muted></div></form>`}
+function loginView(){app.innerHTML=`<form class=login onsubmit="doLogin(event)"><h2>Sign in to ComicsCache</h2><input id=u placeholder="Username" autocomplete=username><input id=p type=password placeholder="Password" autocomplete=current-password><label><input type=checkbox id=rm> Remember me</label><button class=primary>Sign in</button><a class=btn href="/auth/oidc/login" style="text-align:center">Single sign-on</a><div id=err class=muted></div></form>`}
 async function doLogin(e){e.preventDefault();try{await api('/api/v2/login',{method:'POST',body:JSON.stringify({username:$('#u').value,password:$('#p').value,remember:$('#rm').checked})});location.hash='#/'}catch(x){$('#err').textContent=x}}
 async function home(){const s=await api('/api/v2/shelves');const libs=await api('/api/v2/libraries');
  let h=header()+'<main>';const shelf=(t,items,f)=>items.length?`<h2>${t}</h2><div class=row>${items.map(f).join('')}</div>`:'';

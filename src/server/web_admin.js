@@ -1,4 +1,4 @@
-// ComicCollect web app: Settings (every setting the desktop window has) and Help & troubleshooting.
+// ComicsCache web app: Settings (every setting the desktop window has) and Help & troubleshooting.
 // Loaded after the reader script; uses its helpers ($, app, api, esc, header, me, route).
 
 let SCHEMA = null;
@@ -65,7 +65,7 @@ async function libTab(box, sc) {
     <button onclick="act(()=>send('POST','/api/v2/libraries/${l.id}/isbn'),'Reading barcodes')">Read barcodes</button>
     <button onclick="act(()=>send('POST','/api/v2/libraries/${l.id}/match?want_missing=true'),'Matching to ComicVine')">Match to ComicVine</button>
     <button onclick="libForm(${l.id})">Edit</button>
-    <button class=danger onclick="if(confirm('Remove this library from ComicCollect? Your files stay where they are.'))act(()=>send('DELETE','/api/v2/libraries/${l.id}'),'Removed').then(()=>route())">Remove</button></div>`).join('') || '<p class=muted>No libraries yet.</p>'}
+    <button class=danger onclick="if(confirm('Remove this library from ComicsCache? Your files stay where they are.'))act(()=>send('DELETE','/api/v2/libraries/${l.id}'),'Removed').then(()=>route())">Remove</button></div>`).join('') || '<p class=muted>No libraries yet.</p>'}
     <div class=acts><button class=primary onclick="libForm(0)">Add a library</button></div></div><div id=libform></div>`;
   window._libs = libs;
 }
@@ -74,7 +74,7 @@ async function libForm(id) {
   const defaults = { scan_on_startup: true, scan_interval_minutes: 60, exclude_patterns: ['#recycle', '@eaDir', '.*'], file_types: ['cbz', 'zip', 'cbr', 'rar', 'pdf', 'epub', 'mobi'], oneshots_folder: '_oneshots', import_comicinfo: true, import_epub_metadata: true, import_local_artwork: true, import_series_json: true, hash_files: true };
   const s = l.settings || defaults;
   const f = $('#libform');
-  f.innerHTML = `<div class=panel><h3>${id ? 'Edit ' + esc(l.name) : 'Add a library'}</h3>${field({ key: 'name', label: 'Name', kind: 'text' }, l.name, 'l_')}${field({ key: 'root_path', label: 'Folder', kind: 'text', help: 'A folder path on the computer running ComicCollect' }, l.root_path, 'l_')}
+  f.innerHTML = `<div class=panel><h3>${id ? 'Edit ' + esc(l.name) : 'Add a library'}</h3>${field({ key: 'name', label: 'Name', kind: 'text' }, l.name, 'l_')}${field({ key: 'root_path', label: 'Folder', kind: 'text', help: 'A folder path on the computer running ComicsCache' }, l.root_path, 'l_')}
     ${sc.library_fields.map(x => field(x, s[x.key], 'ls_')).join('')}<div class=acts><button class=primary>Save</button><button onclick="$('#libform').innerHTML=''">Cancel</button></div></div>`;
   f.querySelector('button.primary').onclick = async () => {
     const body = { name: $('#l_name').value, root_path: $('#l_root_path').value, settings: Object.assign({}, s, readFields(sc.library_fields, 'ls_')) };
@@ -255,7 +255,7 @@ async function clForm(id, kindOverride) {
   if (k.password) fields.push({ key: 'password', label: 'Password', kind: 'secret' });
   if (k.api_key) fields.push({ key: 'api_key', label: 'API key', kind: 'secret', help: k.key_help });
   if (k.category) fields.push({ key: 'category', label: 'Category', kind: 'text' });
-  fields.push({ key: 'directory', label: k.directory_label, kind: 'text', help: 'A folder path on the computer running ComicCollect' }, { key: 'priority', label: 'Priority', kind: 'number', min: -100, max: 100 }, { key: 'enabled', label: 'Enabled', kind: 'bool' });
+  fields.push({ key: 'directory', label: k.directory_label, kind: 'text', help: 'A folder path on the computer running ComicsCache' }, { key: 'priority', label: 'Priority', kind: 'number', min: -100, max: 100 }, { key: 'enabled', label: 'Enabled', kind: 'bool' });
   const vals = Object.assign({}, c, { kind, password: c.has_password, api_key: c.has_api_key });
   $('#clform').innerHTML = `<div class=panel><h3>${id ? 'Edit ' + esc(c.name) : 'Add a download client'}</h3><p>${helpBtn(kind, 'Step-by-step: how to set up ' + k.label)}</p>${fields.map(f => field(f, vals[f.key], 'cl_')).join('')}${k.note ? `<p class=muted>${esc(k.note)}</p>` : ''}
     <div class=acts><button class=primary id=savecl>Save</button>${id ? `<button onclick="act(()=>send('POST','/api/v2/clients/${id}/test'))">Test</button>` : ''}<button onclick="$('#clform').innerHTML=''">Cancel</button></div></div>`;
@@ -308,7 +308,7 @@ async function helpPage(id) {
   const cur = HELP.find(s => s.id == id) || HELP[0];
   let toc = '', group = '';
   for (const s of HELP) { if (s.group != group) { group = s.group; toc += `<h4>${esc(group)}</h4>`; } toc += `<a class="${s.id == cur.id ? 'on' : ''}" href="#/help/${s.id}">${esc(s.title)}</a>`; }
-  const steps = cur.steps.map(st => `<li>${esc(st.text)}${st.image ? `<img src="${st.image}" alt="Screenshot"><span class=muted>Screenshot of ComicCollect with example values; your addresses and keys will differ.</span>` : ''}</li>`).join('');
+  const steps = cur.steps.map(st => `<li>${esc(st.text)}${st.image ? `<img src="${st.image}" alt="Screenshot"><span class=muted>Screenshot of ComicsCache with example values; your addresses and keys will differ.</span>` : ''}</li>`).join('');
   const trouble = cur.trouble.map(t => `<div class=panel><b class=danger>⚠ ${esc(t.problem)}</b><p>${esc(t.fix)}</p></div>`).join('');
   const goto = me && me.is_admin && ['sabnzbd', 'nzbget', 'qbittorrent', 'transmission', 'deluge', 'rtorrent', 'blackhole', 'jdownloader', 'jdownloader_folder'].includes(cur.id) ? `<p><a class=helpbtn href="#/settings/clients">Go to Settings › Download clients ›</a></p>` : '';
   app.innerHTML = header() + `<main><h2>Help &amp; troubleshooting</h2><div class=help><nav class=toc>${toc}</nav><article><h2 style="margin-top:0">${esc(cur.title)}</h2><p class=muted>${esc(cur.summary)}</p><ol class=steps>${steps}</ol>${goto}${trouble ? '<h3>Troubleshooting</h3>' + trouble : ''}</article></div></main>`;

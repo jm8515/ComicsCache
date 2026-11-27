@@ -1,4 +1,4 @@
-# Podman Quadlet unit: runs ComicCollect as a systemd service that starts at boot.
+# Podman Quadlet unit: runs ComicsCache as a systemd service that starts at boot.
 # See ../README.md, "Podman as a systemd service", for how to install it.
 #
 # Rootless install: copy to ~/.config/containers/systemd/comiccollect.container
@@ -6,13 +6,13 @@
 # Change the folders on the left of each ":" to yours. %h is your home folder.
 
 [Unit]
-Description=ComicCollect comic library server and downloader
+Description=ComicsCache comic library server and downloader
 Wants=network-online.target
 After=network-online.target
 
 [Container]
-Image=localhost/comiccollect:latest
-ContainerName=comiccollect
+Image=localhost/comicscache:latest
+ContainerName=comicscache
 PublishPort=8585:8585
 Environment=TZ=America/Chicago
 # First start only. Remove these two lines after the first start if you like.

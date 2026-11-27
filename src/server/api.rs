@@ -1239,7 +1239,7 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             req.admin()?;
             let nid = id(nid)?;
             let n = crate::notify::list(core).into_iter().find(|n| n.id == nid).ok_or_else(Reply::not_found)?;
-            crate::notify::deliver(&n, crate::notify::Event::Test, "This is a test notification from ComicCollect").map_err(bad)?;
+            crate::notify::deliver(&n, crate::notify::Event::Test, "This is a test notification from ComicsCache").map_err(bad)?;
             Ok(Reply::ok())
         }
 
@@ -1255,21 +1255,21 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let p = core.data_dir.join("tmp").join("download-backup.db");
             std::fs::create_dir_all(p.parent().unwrap()).map_err(db_err)?;
             crate::maintenance::backup_database(core, &p).map_err(db_err)?;
-            Ok(Reply::file(&p, "application/vnd.sqlite3", Some("comiccollect-backup.db")))
+            Ok(Reply::file(&p, "application/vnd.sqlite3", Some("comicscache-backup.db")))
         }
         ("GET", ["maintenance", "export"]) => {
             req.admin()?;
             let p = core.data_dir.join("tmp").join("export.json");
             std::fs::create_dir_all(p.parent().unwrap()).map_err(db_err)?;
             crate::maintenance::export_json(core, &p).map_err(db_err)?;
-            Ok(Reply::file(&p, "application/json", Some("comiccollect-export.json")))
+            Ok(Reply::file(&p, "application/json", Some("comicscache-export.json")))
         }
         ("GET", ["maintenance", "diagnostics"]) => {
             req.admin()?;
             let p = core.data_dir.join("tmp").join("diagnostics.zip");
             std::fs::create_dir_all(p.parent().unwrap()).map_err(db_err)?;
             crate::maintenance::diagnostic_bundle(core, &p).map_err(db_err)?;
-            Ok(Reply::file(&p, "application/zip", Some("comiccollect-diagnostics.zip")))
+            Ok(Reply::file(&p, "application/zip", Some("comicscache-diagnostics.zip")))
         }
         ("GET", ["maintenance", "system"]) => {
             req.admin()?;
@@ -1337,7 +1337,7 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("POST", ["maintenance", "import"]) => {
             req.admin()?;
-            serde_json::from_slice::<Value>(&req.body).map_err(|_| bad("Send a ComicCollect JSON export as the body"))?;
+            serde_json::from_slice::<Value>(&req.body).map_err(|_| bad("Send a ComicsCache JSON export as the body"))?;
             let tmp = core.data_dir.join("tmp");
             std::fs::create_dir_all(&tmp).map_err(db_err)?;
             let p = tmp.join(format!("import-{}.json", chrono::Utc::now().timestamp_millis()));
@@ -1353,7 +1353,7 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("POST", ["maintenance", "backups", name, "restore"]) => {
             req.admin()?;
             if req.q("confirm") != Some("true") {
-                return Err(bad("Add ?confirm=true: the whole database is replaced the next time ComicCollect starts"));
+                return Err(bad("Add ?confirm=true: the whole database is replaced the next time ComicsCache starts"));
             }
             let dir = core.data_dir.join("backups");
             // Only plain file names from the backups folder (no folders, drive letters or hidden files).
@@ -1457,7 +1457,7 @@ fn upload_into_series(req: &Req, series_id: i64) -> Result<String, Reply> {
     let result = (|| {
         std::fs::write(&tmp, &req.body).map_err(|e| e.to_string())?;
         if crate::formats::sniff(&tmp).is_none() {
-            return Err("That file isn't a comic or book ComicCollect can read".to_string());
+            return Err("That file isn't a comic or book ComicsCache can read".to_string());
         }
         crate::downloader::postprocess::import_into_series(core, &[tmp.clone()], series_id, req.q("rename") != Some("false"), true)
     })();

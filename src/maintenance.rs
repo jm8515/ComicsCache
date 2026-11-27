@@ -16,7 +16,7 @@ pub fn require_file_changes(core: &Core) -> Result<(), String> {
     if core.settings().allow_file_changes {
         Ok(())
     } else {
-        Err("Changing files in your libraries is switched off. Turn on \"Allow ComicCollect to change my files\" in Settings → Safety first.".into())
+        Err("Changing files in your libraries is switched off. Turn on \"Allow ComicsCache to change my files\" in Settings → Safety first.".into())
     }
 }
 
@@ -165,14 +165,14 @@ pub fn default_backup_path(core: &Core) -> PathBuf {
 
 /// Stages a backup to replace the current database on the next start.
 pub fn stage_restore(core: &Core, backup: &Path) -> Result<String, String> {
-    let c = rusqlite::Connection::open(backup).map_err(|e| format!("That file isn't a ComicCollect backup: {e}"))?;
+    let c = rusqlite::Connection::open(backup).map_err(|e| format!("That file isn't a ComicsCache backup: {e}"))?;
     let ok: Result<i64, _> = c.query_row("SELECT COUNT(*) FROM libraries", [], |r| r.get(0));
     if ok.is_err() {
-        return Err("That file isn't a ComicCollect backup".into());
+        return Err("That file isn't a ComicsCache backup".into());
     }
     drop(c);
     std::fs::copy(backup, core.data_dir.join("restore-pending.db")).map_err(|e| e.to_string())?;
-    Ok("The backup will be restored the next time ComicCollect starts".into())
+    Ok("The backup will be restored the next time ComicsCache starts".into())
 }
 
 /// Applies a staged restore (called at start-up, before the database opens).
@@ -246,7 +246,7 @@ pub fn export_json(core: &Core, dest: &Path) -> Result<String, String> {
 /// Imports reading progress, collections and read lists from an export, matching books by path.
 pub fn import_json(core: &Core, src: &Path) -> Result<String, String> {
     let raw = std::fs::read_to_string(src).map_err(|e| e.to_string())?;
-    let v: serde_json::Value = serde_json::from_str(&raw).map_err(|e| format!("That isn't a ComicCollect export: {e}"))?;
+    let v: serde_json::Value = serde_json::from_str(&raw).map_err(|e| format!("That isn't a ComicsCache export: {e}"))?;
     let book_by_path: HashMap<String, i64> = core
         .db
         .with(|c| {
@@ -616,7 +616,7 @@ pub fn comicinfo_for_book(core: &Core, book_id: i64) -> Option<ComicInfo> {
         });
     }
     if let Some(cv) = &b.comicvine_id {
-        ci.set("Notes", format!("Tagged with ComicCollect [Issue ID {cv}]"));
+        ci.set("Notes", format!("Tagged with ComicsCache [Issue ID {cv}]"));
     }
     Some(ci)
 }

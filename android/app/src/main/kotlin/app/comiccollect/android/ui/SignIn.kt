@@ -94,7 +94,7 @@ fun SignInScreen() {
     ) {
         Spacer(Modifier.height(24.dp))
         Text("COMICCOLLECT", style = MaterialTheme.typography.displaySmall, color = dex.accentPrimary)
-        Text("Sign in to your ComicCollect server to read and manage your library.", style = MaterialTheme.typography.bodyLarge)
+        Text("Sign in to your ComicsCache server to read and manage your library.", style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = server,

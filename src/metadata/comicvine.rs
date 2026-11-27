@@ -236,7 +236,7 @@ pub fn issue_to_comicinfo(ci: &mut super::comicinfo::ComicInfo, series: &str, vo
     ci.set("Locations", names("location_credits"));
     ci.set("StoryArc", names("story_arc_credits"));
     ci.set("Web", s(issue, "site_detail_url"));
-    ci.set("Notes", format!("Tagged with ComicCollect using ComicVine data [Issue ID {}]", s(issue, "id")));
+    ci.set("Notes", format!("Tagged with ComicsCache using ComicVine data [Issue ID {}]", s(issue, "id")));
 }
 
 #[cfg(test)]

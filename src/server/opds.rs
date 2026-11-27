@@ -21,7 +21,7 @@ fn feed(id: &str, title: &str, self_href: &str, kind: &str, entries: &str, extra
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xmlns:opds="http://opds-spec.org/2010/catalog" xmlns:pse="http://vaemendis.net/opds-pse/ns" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">
 <id>{id}</id><title>{t}</title><updated>{u}</updated>
-<author><name>ComicCollect</name></author>
+<author><name>ComicsCache</name></author>
 <link rel="self" href="{s}" type="{kind}"/>
 <link rel="start" href="/opds/v1.2/catalog" type="{ATOM}"/>
 <link rel="search" href="/opds/v1.2/search" type="application/opensearchdescription+xml"/>
@@ -113,12 +113,12 @@ fn v1(req: &Req, rest: &[&str]) -> Handled {
             e.push_str(&nav_entry("libraries", "Libraries", "/opds/v1.2/libraries", "Browse by library", ATOM));
             e.push_str(&nav_entry("collections", "Collections", "/opds/v1.2/collections", "Groups of series", ATOM));
             e.push_str(&nav_entry("readlists", "Read Lists", "/opds/v1.2/readlists", "Ordered lists of books", ATOM));
-            Ok(feed("urn:comiccollect:catalog", "ComicCollect", "/opds/v1.2/catalog", ATOM, &e, ""))
+            Ok(feed("urn:comiccollect:catalog", "ComicsCache", "/opds/v1.2/catalog", ATOM, &e, ""))
         }
         ["search"] => Ok(Reply::text(
             200,
             "application/opensearchdescription+xml",
-            r#"<?xml version="1.0" encoding="UTF-8"?><OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/"><ShortName>ComicCollect</ShortName><Description>Search series and books</Description><InputEncoding>UTF-8</InputEncoding><OutputEncoding>UTF-8</OutputEncoding><Url type="application/atom+xml;profile=opds-catalog;kind=navigation" template="/opds/v1.2/series?search={searchTerms}"/></OpenSearchDescription>"#.into(),
+            r#"<?xml version="1.0" encoding="UTF-8"?><OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/"><ShortName>ComicsCache</ShortName><Description>Search series and books</Description><InputEncoding>UTF-8</InputEncoding><OutputEncoding>UTF-8</OutputEncoding><Url type="application/atom+xml;profile=opds-catalog;kind=navigation" template="/opds/v1.2/series?search={searchTerms}"/></OpenSearchDescription>"#.into(),
         )),
         ["series"] => {
             let q = req.q("search").unwrap_or("").to_string();
@@ -249,7 +249,7 @@ fn v2(req: &Req, rest: &[&str]) -> Handled {
                 json!({"metadata": {"title": "On Deck"}, "publications": repo::on_deck(db, &access, 20).iter().map(publication).collect::<Vec<_>>()}),
                 json!({"metadata": {"title": "Recently Added"}, "publications": repo::recently_added_books(db, &access, 20).iter().map(publication).collect::<Vec<_>>()}),
             ];
-            Ok(v2_feed("ComicCollect", "/opds/v2/catalog", navigation, vec![], groups))
+            Ok(v2_feed("ComicsCache", "/opds/v2/catalog", navigation, vec![], groups))
         }
         ["series"] => {
             let f = SeriesFilter { query: req.q("query").unwrap_or("").into(), library_id: req.q_i64("library_id"), collection_id: req.q_i64("collection_id"), sort: SeriesSort::Name, ..Default::default() };
@@ -305,7 +305,7 @@ fn v2(req: &Req, rest: &[&str]) -> Handled {
             let Some(p) = repo::progress(db, u.id, c.book.id) else { return Ok(Reply::no_content()) };
             let v = json!({
                 "modified": p.updated_at,
-                "device": {"id": "comiccollect", "name": "ComicCollect"},
+                "device": {"id": "comiccollect", "name": "ComicsCache"},
                 "locator": {"href": format!("/api/v2/books/{}/pages/{}", c.book.id, p.page), "type": "image/jpeg", "locations": {"position": p.page + 1, "progression": 0.0, "totalProgression": if p.completed { 1.0 } else { (p.page as f64 + 1.0) / total }}}
             });
             Ok(Reply::bytes(200, "application/vnd.readium.progression+json", serde_json::to_vec(&v).unwrap()))
@@ -317,7 +317,7 @@ fn v2(req: &Req, rest: &[&str]) -> Handled {
 pub fn handle(req: &Req, rest: &[&str]) -> Handled {
     if req.user.is_none() {
         // OPDS clients expect a Basic-auth challenge.
-        return Err(Reply::error(401, "Sign in with your ComicCollect username and password (or an API key as the password)").with_header("WWW-Authenticate", "Basic realm=\"ComicCollect\""));
+        return Err(Reply::error(401, "Sign in with your ComicsCache username and password (or an API key as the password)").with_header("WWW-Authenticate", "Basic realm=\"ComicCollect\""));
     }
     match rest {
         ["v1.2", r @ ..] => v1(req, r),

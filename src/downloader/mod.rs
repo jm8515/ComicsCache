@@ -141,7 +141,7 @@ pub fn snatch(core: &Core, issue: &Issue, series: &Series, r: &Release) -> Resul
         .map_err(|e| e.to_string())?;
     let tag = format!("comiccollect-{did}");
     let clients: Vec<_> = clients::list(db).into_iter().filter(|c| c.enabled && clients::handles(&c.kind, &r.kind)).collect();
-    // Direct downloads go to a download manager (JDownloader) when one is set up; otherwise ComicCollect
+    // Direct downloads go to a download manager (JDownloader) when one is set up; otherwise ComicsCache
     // fetches the file itself and post-processes it straight away.
     let fetch_here = r.kind == "ddl" && clients.is_empty();
     let result: Result<(Option<i64>, String), String> = if fetch_here {

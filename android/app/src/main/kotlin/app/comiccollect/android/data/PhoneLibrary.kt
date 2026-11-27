@@ -58,7 +58,7 @@ class PhoneLibrary(context: Context) {
             if (same != null) return@withContext PhoneFile(same, BookFormat.sniff(same) ?: BookFormat.fromName(same.name))
             // A file without a known extension is named by what it really is.
             val fmt = BookFormat.sniff(part) ?: BookFormat.fromName(target.name)
-                ?: throw IOException("ComicCollect can't read this kind of file")
+                ?: throw IOException("ComicsCache can't read this kind of file")
             if (BookFormat.fromName(target.name) == null) {
                 target = File(dir, "${target.name}.${fmt.extension}")
             }

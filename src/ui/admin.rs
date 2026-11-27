@@ -116,7 +116,7 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
                         app.report(r);
                     }
                     if ui.button(t("maint.backup_to")).clicked() {
-                        if let Some(p) = rfd::FileDialog::new().set_file_name("comiccollect-backup.db").save_file() {
+                        if let Some(p) = rfd::FileDialog::new().set_file_name("comicscache-backup.db").save_file() {
                             let r = crate::maintenance::backup_database(&core, &p);
                             app.report(r);
                         }
@@ -129,7 +129,7 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
                 });
                 ui.horizontal_wrapped(|ui| {
                     if ui.button(t("maint.export")).clicked() {
-                        if let Some(p) = rfd::FileDialog::new().set_file_name("comiccollect-export.json").save_file() {
+                        if let Some(p) = rfd::FileDialog::new().set_file_name("comicscache-export.json").save_file() {
                             let r = crate::maintenance::export_json(&core, &p);
                             app.report(r);
                         }
@@ -176,7 +176,7 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
                 ui.label(RichText::new(t("maint.support")).strong().size(16.0));
                 ui.horizontal_wrapped(|ui| {
                     if ui.button(t("maint.diag")).clicked() {
-                        if let Some(p) = rfd::FileDialog::new().set_file_name("comiccollect-diagnostics.zip").save_file() {
+                        if let Some(p) = rfd::FileDialog::new().set_file_name("comicscache-diagnostics.zip").save_file() {
                             let r = crate::maintenance::diagnostic_bundle(&core, &p);
                             app.report(r);
                         }

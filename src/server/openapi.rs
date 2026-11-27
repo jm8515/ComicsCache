@@ -14,7 +14,7 @@ pub const ROUTES: &[(&str, &str, &str, &str, bool)] = &[
     ("GET", "/api/v2/libraries", "Libraries", "Libraries you can see.", false),
     ("POST", "/api/v2/libraries", "Libraries", "Add a library; body {name, root_path, settings?}.", true),
     ("PATCH", "/api/v2/libraries/{id}", "Libraries", "Change a library's name, folder or settings.", true),
-    ("DELETE", "/api/v2/libraries/{id}", "Libraries", "Remove a library from ComicCollect (files are not touched).", true),
+    ("DELETE", "/api/v2/libraries/{id}", "Libraries", "Remove a library from ComicsCache (files are not touched).", true),
     ("POST", "/api/v2/libraries/{id}/scan", "Libraries", "Queue a scan.", true),
     ("POST", "/api/v2/libraries/{id}/match", "Libraries", "Match series to ComicVine; ?want_missing=true wants missing issues.", true),
     ("GET", "/api/v2/series", "Series", "List series. Query: q, library_id, publisher, genre, tag, author, language, age_rating_max, read_status (unread|in_progress|read), type, watched, collection_id, sort (name|added|updated|year|books), page, size.", false),
@@ -151,7 +151,7 @@ pub const ROUTES: &[(&str, &str, &str, &str, bool)] = &[
     ("GET", "/api/v2/maintenance/missing", "Maintenance", "Books whose files are missing from disk.", true),
     ("POST", "/api/v2/maintenance/import", "Maintenance", "Import a JSON export (send it as the body): reading progress and read lists.", true),
     ("GET", "/api/v2/maintenance/backups", "Maintenance", "Database backups saved in the data folder, newest first.", true),
-    ("POST", "/api/v2/maintenance/backups/{name}/restore", "Maintenance", "Restore a saved backup the next time ComicCollect starts; requires ?confirm=true.", true),
+    ("POST", "/api/v2/maintenance/backups/{name}/restore", "Maintenance", "Restore a saved backup the next time ComicsCache starts; requires ?confirm=true.", true),
     ("POST", "/api/v2/maintenance/duplicates/files", "Maintenance", "Look for identical files. Returns a job; read the result with GET.", true),
     ("GET", "/api/v2/maintenance/duplicates/files", "Maintenance", "The last duplicate-file search: {finished_at, groups: [{hash, size, book_ids, paths}]}.", true),
     ("GET", "/api/v2/maintenance/duplicates/pages", "Maintenance", "Pages found in several books (after Hash pages); ?min_books= (default 3).", true),
@@ -184,7 +184,7 @@ pub fn spec() -> Value {
     }
     json!({
         "openapi": "3.0.3",
-        "info": {"title": "ComicCollect API", "version": env!("CARGO_PKG_VERSION"), "description": "REST API for the ComicCollect library server, reader and downloader. Authenticate with an API key (X-Api-Key header or api_key query), a session (cookie or Bearer token from /api/v2/login), or HTTP Basic auth. Also available: OPDS at /opds/v1.2/catalog and /opds/v2/catalog, and KOReader sync at /koreader/{api_key}."},
+        "info": {"title": "ComicsCache API", "version": env!("CARGO_PKG_VERSION"), "description": "REST API for the ComicsCache library server, reader and downloader. Authenticate with an API key (X-Api-Key header or api_key query), a session (cookie or Bearer token from /api/v2/login), or HTTP Basic auth. Also available: OPDS at /opds/v1.2/catalog and /opds/v2/catalog, and KOReader sync at /koreader/{api_key}."},
         "servers": [{"url": "/"}],
         "components": {"securitySchemes": {
             "apiKey": {"type": "apiKey", "in": "header", "name": "X-Api-Key"},
@@ -215,7 +215,7 @@ pub fn docs_page() -> Reply {
         200,
         "text/html; charset=utf-8",
         format!(
-            "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>ComicCollect API</title><style>body{{font-family:system-ui;background:#14161c;color:#e8e8ee;margin:2em}}table{{border-collapse:collapse;width:100%}}td,th{{padding:6px;border-bottom:1px solid #333;text-align:left}}th{{color:#f0a33a;padding-top:18px}}.m{{font-weight:bold;width:70px}}code{{color:#9fd3ff}}a{{color:#f0a33a}}</style><h1>ComicCollect API</h1><p>Machine-readable spec: <a href='/api/v2/openapi.json'>/api/v2/openapi.json</a></p><table>{rows}</table>"
+            "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>ComicsCache API</title><style>body{{font-family:system-ui;background:#14161c;color:#e8e8ee;margin:2em}}table{{border-collapse:collapse;width:100%}}td,th{{padding:6px;border-bottom:1px solid #333;text-align:left}}th{{color:#f0a33a;padding-top:18px}}.m{{font-weight:bold;width:70px}}code{{color:#9fd3ff}}a{{color:#f0a33a}}</style><h1>ComicsCache API</h1><p>Machine-readable spec: <a href='/api/v2/openapi.json'>/api/v2/openapi.json</a></p><table>{rows}</table>"
         ),
     )
 }

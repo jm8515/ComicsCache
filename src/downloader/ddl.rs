@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-/// File hosts ComicCollect knows, as (id, display name). "direct" is any other link to a file.
+/// File hosts ComicsCache knows, as (id, display name). "direct" is any other link to a file.
 pub const HOSTS: [(&str, &str); 3] = [("pixeldrain", "Pixeldrain"), ("mediafire", "MediaFire"), ("direct", "Other direct links")];
 
 /// The default host order (Settings › Downloader › Direct-download host order).

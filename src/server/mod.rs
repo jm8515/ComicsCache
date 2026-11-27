@@ -206,7 +206,7 @@ fn parse_query(q: &str) -> HashMap<String, String> {
 fn route(req: &Req) -> Handled {
     let core = req.core;
     if core.settings().maintenance_mode && !req.path.starts_with("/api/v2/login") && !req.user.as_ref().map(|u| u.is_admin).unwrap_or(false) && req.path != "/" && !req.path.starts_with("/design-system/") {
-        return Err(Reply::error(503, "ComicCollect is in maintenance mode; try again soon"));
+        return Err(Reply::error(503, "ComicsCache is in maintenance mode; try again soon"));
     }
     let s: Vec<&str> = req.segs.iter().map(|s| s.as_str()).collect();
     match s.as_slice() {
@@ -496,7 +496,7 @@ mod tests {
         assert!(crate::auth::user_for_session(&core.db, tok).is_some(), "the new session works");
 
         // The web reader page.
-        assert!(agent.get(&format!("{base}/")).call().unwrap().into_string().unwrap().contains("ComicCollect"));
+        assert!(agent.get(&format!("{base}/")).call().unwrap().into_string().unwrap().contains("ComicsCache"));
     }
 
     /// The management routes that phone and tablet clients need (everything the desktop window offers).

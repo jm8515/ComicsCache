@@ -1,10 +1,10 @@
-# CLAUDE.md — ComicCollect
+# CLAUDE.md — ComicsCache
 
 Guidance for Claude Code when working on this project. Read this first, then `ARCHITECTURE.md`
 (proposal, stack, data model, phases) and `FEATURES.md` (feature checklist with ☐ / ☑).
 
 ## What this is
-ComicCollect is one Rust program that combines a comic/manga/eBook library server and reader
+ComicsCache is one Rust program that combines a comic/manga/eBook library server and reader
 (Komga-like) with an automated comic downloader and library manager (Mylar3-like). It has one SQLite
 database, one user system and one API, and two front ends: a native egui desktop window and a
 built-in HTTP server (REST API, OPDS v1/v2 + PSE, KOReader sync, and a small web reader/admin page).

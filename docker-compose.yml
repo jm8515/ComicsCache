@@ -2,8 +2,8 @@
 services:
   comiccollect:
     build: .
-    image: comiccollect:latest
-    container_name: comiccollect
+    image: comicscache:latest
+    container_name: comicscache
     ports:
       - "8585:8585"
     environment:

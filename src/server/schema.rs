@@ -12,7 +12,7 @@ fn txt(key: &str, label: &str) -> Value {
     json!({"key": key, "label": t(label), "kind": "text"})
 }
 fn folder(key: &str, label: &str) -> Value {
-    json!({"key": key, "label": t(label), "kind": "text", "help": "A folder path on the computer running ComicCollect"})
+    json!({"key": key, "label": t(label), "kind": "text", "help": "A folder path on the computer running ComicsCache"})
 }
 fn secret(key: &str, label: &str) -> Value {
     json!({"key": key, "label": t(label), "kind": "secret"})

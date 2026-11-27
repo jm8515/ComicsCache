@@ -42,7 +42,7 @@ pub const KINDS: [(&str, &str, &str); 9] = [
 ];
 
 /// Whether a client can take a release of this kind. Direct downloads only go to download managers
-/// built for them (a blackhole folder can't hold a DDL link); without one, ComicCollect fetches them itself.
+/// built for them (a blackhole folder can't hold a DDL link); without one, ComicsCache fetches them itself.
 pub fn handles(kind: &str, release_kind: &str) -> bool {
     KINDS.iter().find(|k| k.0 == kind).map(|k| if release_kind == "ddl" { k.2 == "ddl" } else { k.2 == "any" || k.2 == release_kind }).unwrap_or(false)
 }
@@ -283,7 +283,7 @@ fn basic(cl: &Client) -> String {
 pub fn jd_package_name(title: &str) -> String {
     let t: String = title.chars().map(|c| if c.is_control() || matches!(c, '/' | '\\') { ' ' } else { c }).collect();
     let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
-    if t.is_empty() { "ComicCollect download".into() } else { t }
+    if t.is_empty() { "ComicsCache download".into() } else { t }
 }
 
 /// A JDownloader folder-watch file: one link, started straight away without confirmation.
@@ -305,7 +305,7 @@ fn jd_call(cl: &Client, path: &str, param: &Value) -> Result<Value, String> {
     serde_json::from_str(&text).map_err(|_| err(cl, "answered, but not like JDownloader's API (is the Deprecated API turned on?)"))
 }
 
-/// Reads JDownloader's download list for the package ComicCollect added.
+/// Reads JDownloader's download list for the package ComicsCache added.
 pub fn jd_package_status(packages: &Value, package: &str) -> RemoteStatus {
     let Some(p) = packages["data"].as_array().and_then(|a| a.iter().rev().find(|p| p["name"].as_str() == Some(package))) else {
         return RemoteStatus::Unknown;

@@ -59,7 +59,7 @@ pub fn handle(req: &Req, key: &str, rest: &[&str]) -> Handled {
         ("PUT", ["syncs", "progress"]) => {
             let b = req.json()?;
             let document = b["document"].as_str().unwrap_or("").to_string();
-            let book = find_book(req, &access, &document).ok_or_else(|| Reply::error(404, "This book isn't in the ComicCollect library"))?;
+            let book = find_book(req, &access, &document).ok_or_else(|| Reply::error(404, "This book isn't in the ComicsCache library"))?;
             let pct = b["percentage"].as_f64().unwrap_or(0.0);
             let page = ((book.page_count.max(1) as f64) * pct).floor() as i64;
             let locator = json!({"koreader": b["progress"], "percentage": pct, "device_id": b["device_id"]}).to_string();
@@ -73,7 +73,7 @@ pub fn handle(req: &Req, key: &str, rest: &[&str]) -> Handled {
             let pct = loc["percentage"].as_f64().unwrap_or(if p.completed { 1.0 } else { (p.page as f64 + 1.0) / book.page_count.max(1) as f64 });
             let progress = loc.get("koreader").cloned().filter(|v| !v.is_null()).unwrap_or(json!((p.page + 1).to_string()));
             let ts = chrono::DateTime::parse_from_rfc3339(&p.updated_at).map(|d| d.timestamp()).unwrap_or(0);
-            Ok(Reply::json(&json!({"document": document, "percentage": pct, "progress": progress, "device": "ComicCollect", "device_id": loc["device_id"].as_str().unwrap_or("comiccollect"), "timestamp": ts})))
+            Ok(Reply::json(&json!({"document": document, "percentage": pct, "progress": progress, "device": "ComicsCache", "device_id": loc["device_id"].as_str().unwrap_or("comiccollect"), "timestamp": ts})))
         }
         _ => Err(Reply::not_found()),
     }

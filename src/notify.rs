@@ -130,10 +130,10 @@ pub fn send(core: &Core, event: Event, message: &str) {
 
 fn title_for(event: Event) -> &'static str {
     match event {
-        Event::Snatch => "ComicCollect: snatched",
-        Event::Download => "ComicCollect: downloaded",
-        Event::Fail => "ComicCollect: download failed",
-        Event::Test => "ComicCollect: test",
+        Event::Snatch => "ComicsCache: snatched",
+        Event::Download => "ComicsCache: downloaded",
+        Event::Fail => "ComicsCache: download failed",
+        Event::Test => "ComicsCache: test",
     }
 }
 

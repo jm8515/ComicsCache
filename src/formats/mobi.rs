@@ -210,7 +210,7 @@ pub fn parse(data: &[u8]) -> Result<MobiBook, String> {
         return Err("This MOBI book is DRM-protected, so it can't be opened".into());
     }
     if compression == 17480 {
-        return Err("This MOBI book uses Huffman compression, which ComicCollect can't read yet".into());
+        return Err("This MOBI book uses Huffman compression, which ComicsCache can't read yet".into());
     }
     if compression != 1 && compression != 2 {
         return Err(format!("This MOBI book uses an unknown compression ({compression})"));

@@ -33,7 +33,7 @@ class ApiException(val status: Int, message: String) : IOException(message) {
 }
 
 /**
- * The ComicCollect server's REST API (/api/v2). One instance per signed-in server; the token is
+ * The ComicsCache server's REST API (/api/v2). One instance per signed-in server; the token is
  * the session token from [login] and is sent as `Authorization: Bearer`.
  *
  * Every call runs on [Dispatchers.IO] and throws [ApiException] with the server's own message.

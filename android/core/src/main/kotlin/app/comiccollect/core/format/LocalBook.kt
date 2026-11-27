@@ -59,7 +59,7 @@ sealed class LocalBook : Closeable {
         /** Opens [file], trusting its contents over its name. Image-only EPUBs open as pages. */
         fun open(file: File, nameHint: String = file.name): LocalBook {
             val fmt = BookFormat.sniff(file) ?: BookFormat.fromName(nameHint)
-                ?: throw IOException("ComicCollect can't read this kind of file")
+                ?: throw IOException("ComicsCache can't read this kind of file")
             return when (fmt) {
                 BookFormat.CBZ -> Pages(file, ZipPages(file))
                 BookFormat.CBR -> Pages(file, RarPages(file))

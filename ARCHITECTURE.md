@@ -1,6 +1,6 @@
-# ComicCollect — Proposal, Architecture and Build Plan
+# ComicsCache — Proposal, Architecture and Build Plan
 
-ComicCollect is one program that combines a comic/manga/eBook **library server and reader** with an
+ComicsCache is one program that combines a comic/manga/eBook **library server and reader** with an
 **automated comic downloader and library manager**. It has one database, one user system, one API, and
 two front doors: a native desktop window and a built-in network server (REST API, OPDS, KOReader sync,
 and a small responsive web reader for phones and tablets).
@@ -18,7 +18,7 @@ and a small responsive web reader for phones and tablets).
 **Licence note (please read):** RAR/CBR support uses the `unrar` crate, which compiles RARLAB's freeware
 UnRAR source. Its licence allows free use and redistribution for *extraction*, but forbids using it to
 build a RAR *compressor*. It does **not** turn this project into GPL, and the rest stays MIT. If you'd rather
-avoid it, CBR support can be switched off at build time, and ComicCollect can convert CBR to CBZ once on a
+avoid it, CBR support can be switched off at build time, and ComicsCache can convert CBR to CBZ once on a
 machine that has it.
 
 ## 2. Tech stack
