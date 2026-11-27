@@ -9,3 +9,7 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "daily"
+    ignore:
+      # ureq 3 rewrote its API and broke the build (see PR #12); move to it by hand.
+      - dependency-name: "ureq"
+        update-types: ["version-update:semver-major"]
