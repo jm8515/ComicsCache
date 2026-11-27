@@ -51,6 +51,11 @@ updates:
       timezone: "America/Chicago"
     open-pull-requests-limit: 5
     groups:
+      # okhttp and mockwebserver (its test server) have to stay on the same version.
+      # This group comes first, so their updates (major ones too) always share one PR.
+      okhttp:
+        patterns:
+          - "com.squareup.okhttp3:*"
       gradle-minor-and-patch:
         update-types: ["minor", "patch"]
 
