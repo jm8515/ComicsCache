@@ -53,7 +53,7 @@ jobs:
 
       - name: Keep the APK
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: comicscache-android-debug
           path: android/app/build/outputs/apk/debug/*.apk
@@ -61,7 +61,7 @@ jobs:
 
       - name: Keep the test and lint reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: android-reports
           path: |
