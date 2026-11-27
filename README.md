@@ -204,6 +204,10 @@ cargo build       # desktop build
 cargo build --no-default-features   # server-only build
 ```
 
+Every pull request and push to `main` runs the **Rust** workflow on GitHub Actions: it builds and tests the
+desktop and server-only builds on Linux and builds the desktop window on Windows, so a change that stops the
+program compiling (such as a breaking dependency update) shows up as a failed check before it is merged.
+
 The Android app is in `android/`: `core` (server client, CBZ and CBR pages, EPUB and MOBI text, offline store,
 settings forms, ComiDex tokens; plain Kotlin with its own tests) and `app` (the Compose screens, and Android's own
 PDF renderer).

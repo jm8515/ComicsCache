@@ -147,7 +147,8 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ Every setting in the desktop window is also editable in the web app (Settings), including libraries, users and
   API keys, indexers, download clients, notifications and maintenance. A test checks no setting is missing.
 - ☑ “Open the web app” link in the desktop window, which opens the browser already signed in.
-- ◐ Windows (built and run), Linux, macOS, Raspberry Pi/ARM (portable Rust; not yet built on those systems).
+- ◐ Windows (built and run), Linux, macOS, Raspberry Pi/ARM (portable Rust). GitHub Actions builds and tests it on
+  Linux and builds it on Windows for every change; macOS and ARM not yet built.
 - ◐ Docker image (amd64 + arm64 via `docker buildx`) and sample `docker-compose.yml` (not built here: no Docker
   on this machine). The build context now includes the `help/` pictures the program embeds.
 - ☑ `deploy/` folder: step-by-step Docker, Docker Compose, Podman and Podman Quadlet (systemd) instructions, a
