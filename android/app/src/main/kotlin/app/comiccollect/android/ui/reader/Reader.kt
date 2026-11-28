@@ -110,6 +110,7 @@ import app.comiccollect.android.ui.common.graph
 import app.comiccollect.android.ui.theme.LocalComiDex
 import app.comiccollect.core.api.Block
 import app.comiccollect.core.reading.Spreads
+import app.comiccollect.core.reading.TurnStyle
 import app.comiccollect.core.reading.isWide
 import app.comiccollect.core.reading.tabletMode
 import coil.ImageLoader
@@ -293,9 +294,12 @@ private fun Reading(o: Opened, c: Connection?) {
     }
     val vertical = o.webtoon || prefs.layout == "vertical"
     val config = LocalConfiguration.current
+    val context = LocalContext.current
     // Tablet mode: two pages side by side when the screen is sideways, and books turned page by page.
     val tablet = tabletMode(prefs.tablet, config.smallestScreenWidthDp)
     val landscape = config.screenWidthDp > config.screenHeightDp
+    val lowRam = remember { context.lowRam() }
+    val turn = TurnStyle.fromSetting(prefs.turn, lowRam)
     val toggle = { chrome = !chrome }
     val end: @Composable (Modifier) -> Unit = { m ->
         EndCard(o, next, m, onNext = { n -> nav.readInstead(n.source, n.key) }, onClose = { nav.back() })
@@ -304,7 +308,7 @@ private fun Reading(o: Opened, c: Connection?) {
     Box(Modifier.fillMaxSize()) {
         when (val content = o.content) {
             is Content.Text -> TextView(
-                content, spot, prefs.textScale, loader, jump, book = tablet, landscape = landscape,
+                content, spot, prefs.textScale, loader, jump, book = tablet, landscape = landscape, turn = turn, lowRam = lowRam,
                 onJumped = { jump = null },
                 onSpot = { spot = it; page = it.chapter },
                 onEnd = { atEnd = it },
@@ -315,7 +319,7 @@ private fun Reading(o: Opened, c: Connection?) {
                 if (vertical) {
                     StripView(content, page, loader, jump, onJumped = { jump = null }, onPage = { page = it }, onEnd = { atEnd = it }, onTap = toggle, end = end)
                 } else {
-                    PagedView(content, rtl, prefs.fit == "width", tablet && landscape, page, loader, jump, onJumped = { jump = null }, onPage = { page = it }, onEnd = { atEnd = it }, onTap = toggle, end = end)
+                    PagedView(content, rtl, prefs.fit == "width", tablet && landscape, turn, lowRam, page, loader, jump, onJumped = { jump = null }, onPage = { page = it }, onEnd = { atEnd = it }, onTap = toggle, end = end)
                 }
             }
         }
@@ -362,7 +366,7 @@ private fun Reading(o: Opened, c: Connection?) {
     }
 
     if (settings) {
-        ReaderSettings(prefs, isText, o.webtoon, o.rtl, tablet, onChange = { p -> scope.launch { g.session.setReader(p) } }, onDismiss = { settings = false })
+        ReaderSettings(prefs, isText, o.webtoon, o.rtl, tablet, turn, onChange = { p -> scope.launch { g.session.setReader(p) } }, onDismiss = { settings = false })
     }
 }
 
@@ -374,6 +378,8 @@ private fun PagedView(
     rtl: Boolean,
     fitWidth: Boolean,
     two: Boolean,
+    turn: TurnStyle,
+    lowRam: Boolean,
     start: Int,
     loader: ImageLoader,
     jump: Int?,
@@ -408,6 +414,9 @@ private fun PagedView(
                 onJumped()
             }
         }
+        val dex = LocalComiDex.current
+        val look = TurnLook(turn, rtl, if (lowRam) 6 else 14, dex.readerText, dex.shadow)
+        val grab = remember { TurnGrab() }
         val sized: (Int) -> (Int, Int) -> Unit = { i ->
             { w, h ->
                 if (isWide(w, h) && wide[i] != true) {
@@ -420,34 +429,37 @@ private fun PagedView(
             reverseLayout = rtl,
             beyondViewportPageCount = 1,
             key = { it },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().trackGrab(grab),
         ) { i ->
             val shown = spreads.getOrNull(i)
-            if (shown == null) {
-                end(Modifier.fillMaxSize())
-            } else {
-                Zoomable(onTap = { x, width ->
-                    val edge = width / 3f
-                    val target = when {
-                        x < edge -> if (rtl) i + 1 else i - 1
-                        x > width - edge -> if (rtl) i - 1 else i + 1
-                        else -> null
-                    }
-                    if (target == null) onTap() else scope.launch { pager.animateScrollToPage(target.coerceIn(0, spreads.size)) }
-                }) {
-                    if (shown.size == 2) {
-                        // A left and a right page meeting in the middle, like an open book.
-                        val (left, right) = if (rtl) shown[1] to shown[0] else shown[0] to shown[1]
-                        Row(Modifier.fillMaxSize()) {
-                            PageImage(content, left, loader, ContentScale.Fit, Modifier.weight(1f).fillMaxHeight(), alignment = Alignment.CenterEnd, onSize = sized(left))
-                            PageImage(content, right, loader, ContentScale.Fit, Modifier.weight(1f).fillMaxHeight(), alignment = Alignment.CenterStart, onSize = sized(right))
+            // Each page draws itself turning like paper (or flipping) as the pager moves.
+            Box(Modifier.fillMaxSize().pageTurn(pager, i, look, grab) { spreads.getOrNull(it)?.size == 2 }) {
+                if (shown == null) {
+                    end(Modifier.fillMaxSize())
+                } else {
+                    Zoomable(onTap = { x, width ->
+                        val edge = width / 3f
+                        val target = when {
+                            x < edge -> if (rtl) i + 1 else i - 1
+                            x > width - edge -> if (rtl) i - 1 else i + 1
+                            else -> null
                         }
-                    } else if (fitWidth) {
-                        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                            PageImage(content, shown[0], loader, ContentScale.FillWidth, Modifier.fillMaxWidth(), onSize = sized(shown[0]))
+                        if (target == null) onTap() else scope.launch { pager.animateScrollToPage(target.coerceIn(0, spreads.size)) }
+                    }) {
+                        if (shown.size == 2) {
+                            // A left and a right page meeting in the middle, like an open book.
+                            val (left, right) = if (rtl) shown[1] to shown[0] else shown[0] to shown[1]
+                            Row(Modifier.fillMaxSize()) {
+                                PageImage(content, left, loader, ContentScale.Fit, Modifier.weight(1f).fillMaxHeight(), alignment = Alignment.CenterEnd, onSize = sized(left))
+                                PageImage(content, right, loader, ContentScale.Fit, Modifier.weight(1f).fillMaxHeight(), alignment = Alignment.CenterStart, onSize = sized(right))
+                            }
+                        } else if (fitWidth) {
+                            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                PageImage(content, shown[0], loader, ContentScale.FillWidth, Modifier.fillMaxWidth(), onSize = sized(shown[0]))
+                            }
+                        } else {
+                            PageImage(content, shown[0], loader, ContentScale.Fit, Modifier.fillMaxSize(), onSize = sized(shown[0]))
                         }
-                    } else {
-                        PageImage(content, shown[0], loader, ContentScale.Fit, Modifier.fillMaxSize(), onSize = sized(shown[0]))
                     }
                 }
             }
@@ -650,6 +662,8 @@ private fun TextView(
     jump: Int?,
     book: Boolean,
     landscape: Boolean,
+    turn: TurnStyle,
+    lowRam: Boolean,
     onJumped: () -> Unit,
     onSpot: (TextSpot) -> Unit,
     onEnd: (Boolean) -> Unit,
@@ -686,7 +700,7 @@ private fun TextView(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = dex.readerTextMuted) }
         } else if (book) {
             BookPagesView(
-                b, chapter, count, textScale, content, loader, landscape, restore,
+                b, chapter, count, textScale, content, loader, landscape, restore, turn, lowRam,
                 onSpot = { progression, atEnd ->
                     spotNow(TextSpot(chapter, progression))
                     endNow(atEnd)
@@ -795,6 +809,7 @@ private fun ReaderSettings(
     webtoon: Boolean,
     seriesRtl: Boolean,
     tablet: Boolean,
+    turn: TurnStyle,
     onChange: (ReaderPrefs) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -833,6 +848,14 @@ private fun ReaderSettings(
                     ),
                 ) { onChange(prefs.copy(direction = it)) }
                 Options("Fit", prefs.fit, listOf("screen" to "Whole page", "width" to "Page width")) { onChange(prefs.copy(fit = it)) }
+            }
+            if (!isText || tablet) {
+                Options(
+                    "Page turn",
+                    turn.setting,
+                    listOf(TurnStyle.Curl.setting to "Curl", TurnStyle.Flip.setting to "Flip", TurnStyle.Slide.setting to "Slide"),
+                    enabled = isText || !(webtoon || prefs.layout == "vertical"),
+                ) { onChange(prefs.copy(turn = it)) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Keep the screen on", modifier = Modifier.weight(1f))

@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import app.comiccollect.android.ui.theme.LocalComiDex
 import app.comiccollect.core.api.Block
 import app.comiccollect.core.reading.TextPages
+import app.comiccollect.core.reading.TurnStyle
 import coil.ImageLoader
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
@@ -93,6 +94,8 @@ internal fun BookPagesView(
     loader: ImageLoader,
     landscape: Boolean,
     restore: Float,
+    turn: TurnStyle,
+    lowRam: Boolean,
     onSpot: (progression: Float, atEnd: Boolean) -> Unit,
     onPrevChapter: () -> Unit,
     onNextChapter: () -> Unit,
@@ -191,45 +194,50 @@ internal fun BookPagesView(
                     }
                 }
             }
-            HorizontalPager(state = pager, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize()) { i ->
+            val look = TurnLook(turn, false, if (lowRam) 6 else 14, dex.readerText, dex.shadow)
+            val grab = remember { TurnGrab() }
+            HorizontalPager(state = pager, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize().trackGrab(grab)) { i ->
                 val s = i - lead
-                if (s < 0 || (s >= spreads && chapter < chapters - 1)) {
-                    // Opening the previous or next chapter.
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = dex.readerTextMuted) }
-                } else if (s >= spreads) {
-                    end(Modifier.fillMaxSize())
-                } else {
-                    Row(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(top = 40.dp)
-                            .pointerInput(i) {
-                                detectTapGestures { p ->
-                                    val third = size.width / 3f
-                                    when {
-                                        p.x < third -> scope.launch { pager.animateScrollToPage((i - 1).coerceAtLeast(0)) }
-                                        p.x > size.width - third -> scope.launch { pager.animateScrollToPage(i + 1) }
-                                        else -> onTap()
+                // Each page draws itself turning like paper (or flipping) as the pager moves.
+                Box(Modifier.fillMaxSize().pageTurn(pager, i, look, grab) { per == 2 && it - lead in 0 until spreads }) {
+                    if (s < 0 || (s >= spreads && chapter < chapters - 1)) {
+                        // Opening the previous or next chapter.
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = dex.readerTextMuted) }
+                    } else if (s >= spreads) {
+                        end(Modifier.fillMaxSize())
+                    } else {
+                        Row(
+                            Modifier
+                                .fillMaxSize()
+                                .padding(top = 40.dp)
+                                .pointerInput(i) {
+                                    detectTapGestures { p ->
+                                        val third = size.width / 3f
+                                        when {
+                                            p.x < third -> scope.launch { pager.animateScrollToPage((i - 1).coerceAtLeast(0)) }
+                                            p.x > size.width - third -> scope.launch { pager.animateScrollToPage(i + 1) }
+                                            else -> onTap()
+                                        }
+                                    }
+                                },
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            for (k in 0 until per) {
+                                if (k > 0) {
+                                    Box(Modifier.width(spine).height(pageH)) {
+                                        Box(
+                                            Modifier.align(Alignment.Center).padding(vertical = 8.dp).width(1.dp).fillMaxHeight()
+                                                .background(dex.readerTextMuted.copy(alpha = 0.25f)),
+                                        )
                                     }
                                 }
-                            },
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        for (k in 0 until per) {
-                            if (k > 0) {
-                                Box(Modifier.width(spine).height(pageH)) {
-                                    Box(
-                                        Modifier.align(Alignment.Center).padding(vertical = 8.dp).width(1.dp).fillMaxHeight()
-                                            .background(dex.readerTextMuted.copy(alpha = 0.25f)),
-                                    )
-                                }
-                            }
-                            val p = s * per + k
-                            Column(Modifier.width(pageW)) {
-                                val range = laid.pages.getOrNull(p)
-                                if (range != null) BookPage(laid, range, pageW, pageH, content, loader)
-                                Box(Modifier.width(pageW).height(footer), contentAlignment = Alignment.Center) {
-                                    if (range != null) Text("${p + 1}", style = MaterialTheme.typography.bodySmall, color = dex.readerTextMuted)
+                                val p = s * per + k
+                                Column(Modifier.width(pageW)) {
+                                    val range = laid.pages.getOrNull(p)
+                                    if (range != null) BookPage(laid, range, pageW, pageH, content, loader)
+                                    Box(Modifier.width(pageW).height(footer), contentAlignment = Alignment.Center) {
+                                        if (range != null) Text("${p + 1}", style = MaterialTheme.typography.bodySmall, color = dex.readerTextMuted)
+                                    }
                                 }
                             }
                         }

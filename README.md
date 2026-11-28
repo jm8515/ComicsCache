@@ -9,6 +9,9 @@ post-processes shows up in the library straight away.
 - Read CBZ, CBR (RAR4/RAR5), PDF, EPUB and MOBI in a fast desktop reader, a phone-friendly web reader, or any
   OPDS / KOReader app. Both readers go full screen and have a book layout: a left and a right page side by side
   when the screen is wider than tall, for comics and for EPUB text.
+- Comic pages turn like paper in the desktop reader and the Android app: the corner curls over as you drag it,
+  and taps and arrow keys play the same curl. Flip (a page swinging on its spine) or no animation are in the
+  reader's settings.
 - Organise libraries, series, collections and read lists; edit metadata; import ComicInfo.xml, EPUB details,
   series.json and ComicRack reading lists.
 - Watch series on ComicVine, follow the weekly pull list and story arcs, search Newznab/Torznab indexers and
@@ -124,7 +127,8 @@ remembers its own choice). The reader stays dark in every theme.
   series) or scroll as a long strip for webtoons, with pinch and double-tap zoom and fit-to-screen or fit-to-width.
   EPUB and MOBI open in a text reader with a text size slider. Your place is saved to the server as you read, and
   the next book in the series is offered at the end. Reading is full screen: tap the middle of the page to hide
-  the menus and the phone's bars.
+  the menus and the phone's bars. Pages curl over like paper as you swipe (Curl, Flip or Slide under **Page
+  turn** in the reader's settings; phones short of memory slide unless you pick a turn).
 - **Tablet mode:** on by itself on tablets, and a switch in the reader's settings (and under Your account) turns it
   on or off on any device. Turned sideways, comics show a left and a right page like an open book (the cover and
   double-page scans stay alone), and books show two pages of text side by side. Upright, books turn one page at a

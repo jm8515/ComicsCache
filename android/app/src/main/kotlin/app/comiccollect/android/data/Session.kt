@@ -37,6 +37,11 @@ data class ReaderPrefs(
      * page. "auto" follows the device (on for tablets), "on" or "off" is the reader's own choice.
      */
     val tablet: String = "auto",
+    /**
+     * How a page turns: "curl" (like paper), "flip" (like a card on its spine) or "slide". "auto" curls,
+     * or slides on phones short of memory.
+     */
+    val turn: String = "auto",
 )
 
 class Session(private val context: Context) {
@@ -54,6 +59,7 @@ class Session(private val context: Context) {
         val textScale = floatPreferencesKey("text_scale")
         val keepOn = booleanPreferencesKey("keep_screen_on")
         val tablet = stringPreferencesKey("reader_tablet")
+        val turn = stringPreferencesKey("reader_turn")
     }
 
     val account: Flow<Account?> = context.store.data.map { p ->
@@ -77,6 +83,7 @@ class Session(private val context: Context) {
             textScale = p[Keys.textScale] ?: 1f,
             keepScreenOn = p[Keys.keepOn] ?: true,
             tablet = p[Keys.tablet] ?: "auto",
+            turn = p[Keys.turn] ?: "auto",
         )
     }
 
@@ -117,6 +124,7 @@ class Session(private val context: Context) {
             it[Keys.textScale] = prefs.textScale
             it[Keys.keepOn] = prefs.keepScreenOn
             it[Keys.tablet] = prefs.tablet
+            it[Keys.turn] = prefs.turn
         }
     }
 }
