@@ -1,14 +1,14 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
+    // Android Gradle plugin 9 compiles Kotlin itself, so org.jetbrains.kotlin.android isn't applied.
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "app.comiccollect.android"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "app.comiccollect.android"
