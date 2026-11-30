@@ -58,6 +58,11 @@ updates:
           - "com.squareup.okhttp3:*"
       gradle-minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # OkHttp 5 needs the app compiled against Android API 37, which needs a newer Android
+      # Gradle plugin than this project uses; it broke the app build (see PR #38). Move by hand.
+      - dependency-name: "com.squareup.okhttp3:*"
+        update-types: ["version-update:semver-major"]
 
   # Docker: the base images in the root Dockerfile (Rust build image and Debian runtime).
   - package-ecosystem: "docker"
