@@ -26,7 +26,7 @@ pub fn partial_md5(path: &Path) -> Option<String> {
         }
         ctx.consume(&buf[..n]);
     }
-    Some(format!("{:x}", ctx.compute()))
+    Some(format!("{:x}", ctx.finalize()))
 }
 
 /// The book KOReader means by `document`, if the user may see it. A hidden book is treated as
