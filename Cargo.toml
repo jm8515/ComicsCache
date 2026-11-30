@@ -17,8 +17,8 @@ desktop = ["dep:eframe", "dep:egui", "dep:rfd"]
 
 [dependencies]
 # Window and UI (the "desktop" feature; Docker/headless builds leave it out)
-eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "persistence", "wayland", "x11"], optional = true }
-egui = { version = "0.31", optional = true }
+eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "persistence", "wayland", "x11"], optional = true }
+egui = { version = "0.37", optional = true }
 rfd = { version = "0.18", optional = true }
 
 # Storage
