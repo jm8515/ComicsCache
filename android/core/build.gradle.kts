@@ -23,11 +23,11 @@ dependencies {
     // All Apache-2.0, except junrar (UnRAR licence: reads RAR, never writes it).
     api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
-    api("com.squareup.okhttp3:okhttp:5.5.1")
+    api("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.github.junrar:junrar:8.1.2")
 
     testImplementation(kotlin("test"))
-    testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
 
 tasks.test {
