@@ -22,7 +22,7 @@ egui = { version = "0.37", features = ["monochrome_emoji_fonts"], optional = tru
 rfd = { version = "0.18", optional = true }
 
 # Storage
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 
 # Files, archives, images
 zip = { version = "9", default-features = false, features = ["deflate"] }
