@@ -1,6 +1,6 @@
 plugins {
-    kotlin("jvm") version "2.2.21"
-    kotlin("plugin.serialization") version "2.2.21"
+    kotlin("jvm") version "2.4.21"
+    kotlin("plugin.serialization") version "2.4.21"
     `java-library`
 }
 
@@ -21,8 +21,8 @@ kotlin {
 
 dependencies {
     // All Apache-2.0, except junrar (UnRAR licence: reads RAR, never writes it).
-    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
-    api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     api("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.github.junrar:junrar:8.1.2")
 
