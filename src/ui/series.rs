@@ -287,11 +287,11 @@ fn book_wrap(ui: &mut egui::Ui, app: &mut App, books: &[&BookCard], open: &mut O
             r.context_menu(|ui| {
                 if ui.button(t("book.read")).clicked() {
                     *read = Some(b.book.id);
-                    ui.close_menu();
+                    ui.close();
                 }
                 if ui.button(t("book.details")).clicked() {
                     *open = Some(b.book.id);
-                    ui.close_menu();
+                    ui.close();
                 }
             });
         }
@@ -305,62 +305,62 @@ fn admin_series_menu(app: &mut App, ui: &mut egui::Ui, s: &Series) {
             if ui.button(if s.paused { t("series.resume") } else { t("series.pause") }).clicked() {
                 let _ = core.db.with(|c| c.execute("UPDATE series SET paused=?2 WHERE id=?1", rusqlite::params![s.id, !s.paused]));
                 crate::db::bump_version();
-                ui.close_menu();
+                ui.close();
             }
             if ui.button(t("series.unwatch")).clicked() {
                 let _ = core.db.with(|c| c.execute("UPDATE series SET monitored=0 WHERE id=?1", [s.id]));
                 crate::db::bump_version();
-                ui.close_menu();
+                ui.close();
             }
         } else if s.comicvine_id.is_some() && ui.button(t("series.watch")).clicked() {
             let _ = core.db.with(|c| c.execute("UPDATE series SET monitored=1, paused=0 WHERE id=?1", [s.id]));
             crate::db::bump_version();
-            ui.close_menu();
+            ui.close();
         }
         if s.comicvine_id.is_some() && ui.button(t("series.refresh")).clicked() {
             let id = crate::tasks::refresh_series(&core, s.id);
             app.queued(id, "Refreshing from ComicVine");
-            ui.close_menu();
+            ui.close();
         }
         if ui.button(t("series.link_cv")).clicked() {
             app.series.cv_open = true;
-            ui.close_menu();
+            ui.close();
         }
         if core.settings().gcd_enabled && ui.button(t("series.gcd")).clicked() {
             let c = crate::tasks::core_arc(&core);
             let sid = s.id;
             let id = core.jobs.submit(format!("gcd:{sid}"), "Metadata", "Look up comics.org", crate::jobs::Priority::High, move |_| crate::metadata::gcd::fill_series(&c, sid));
             app.queued(id, "comics.org lookup");
-            ui.close_menu();
+            ui.close();
         }
         ui.separator();
         if ui.button(t("series.rollup")).clicked() {
             let r = crate::metadata::roll_up_series(&core.db, s.id, true).map(|_| "Copied book details up to the series");
             app.report(r);
-            ui.close_menu();
+            ui.close();
         }
         if ui.button(t("series.tag_all")).clicked() {
             let ids: Vec<i64> = app.series.books.iter().map(|b| b.book.id).collect();
             app.confirm = Some(Confirm { title: t("series.tag_all").into(), body: t("confirm.tag").into(), button: t("action.write").into(), action: ConfirmAction::MetaTag(ids) });
-            ui.close_menu();
+            ui.close();
         }
         if ui.button(t("series.write_json")).clicked() {
             let r = crate::maintenance::require_file_changes(&core).and_then(|_| crate::metadata::seriesjson::write(std::path::Path::new(&s.folder_path), s)).map(|_| "Wrote series.json");
             app.report(r);
-            ui.close_menu();
+            ui.close();
         }
         if ui.button(t("series.import_files")).clicked() {
             if let Some(files) = rfd::FileDialog::new().add_filter("Comics", &["cbz", "cbr", "zip", "rar", "pdf", "epub", "mobi"]).pick_files() {
                 let r = crate::downloader::postprocess::import_into_series(&core, &files, s.id, true, false);
                 app.report(r);
             }
-            ui.close_menu();
+            ui.close();
         }
         if ui.button(t("series.thumbs")).clicked() {
             let id = crate::tasks::regenerate_thumbnails(&core, Some(s.id));
             app.thumbs.invalidate();
             app.queued(id, "Thumbnails");
-            ui.close_menu();
+            ui.close();
         }
     });
 }
@@ -576,7 +576,7 @@ pub fn show_book(app: &mut App, ui: &mut egui::Ui, id: i64) {
                             if ui.button(&l.name).clicked() {
                                 let r = crate::repo::add_to_readlist(&core.db, l.id, b.id).map(|_| format!("Added to {}", l.name));
                                 app.report(r);
-                                ui.close_menu();
+                                ui.close();
                             }
                         }
                         if lists.is_empty() {

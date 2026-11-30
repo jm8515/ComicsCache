@@ -154,7 +154,7 @@ pub fn apply_theme(ctx: &egui::Context, theme: &str) {
     v.window_corner_radius = CornerRadius::same(p.radius_sm);
     v.menu_corner_radius = CornerRadius::same(p.radius_sm);
     ctx.set_visuals(v);
-    ctx.style_mut(|s| {
+    ctx.global_style_mut(|s| {
         s.spacing.item_spacing = egui::vec2(8.0, 8.0);
         s.spacing.button_padding = egui::vec2(12.0, 5.0);
         s.spacing.interact_size.y = 28.0;
@@ -308,7 +308,7 @@ pub struct CardInfo<'a> {
 pub fn truncated(ui: &Ui, text: &str, size: f32, color: Color32, width: f32) -> std::sync::Arc<egui::Galley> {
     let mut job = egui::text::LayoutJob::single_section(text.to_string(), egui::TextFormat { font_id: FontId::proportional(size), color, ..Default::default() });
     job.wrap = egui::text::TextWrapping { max_width: width, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
-    ui.fonts(|f| f.layout_job(job))
+    ui.ctx().fonts_mut(|f| f.layout_job(job))
 }
 
 fn placeholder(ui: &Ui, rect: Rect, title: &str) {
@@ -517,7 +517,8 @@ mod glyph_tests {
     #[test]
     fn interface_symbols_have_glyphs() {
         let ctx = egui::Context::default();
-        let _ = ctx.run(Default::default(), |_| {});
+        let mut out = ctx.run_ui(Default::default(), |_| {});
+        out.textures_delta.clear();
         let mut text = String::new();
         for e in walkdir::WalkDir::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src/ui")).into_iter().flatten() {
             if e.path().extension().map(|x| x == "rs").unwrap_or(false) && !e.path().ends_with("widgets.rs") {
@@ -525,7 +526,7 @@ mod glyph_tests {
             }
         }
         text.push_str(include_str!("../../i18n/en.json"));
-        let mut missing: Vec<char> = ctx.fonts(|f| text.chars().filter(|c| !c.is_ascii() && !f.has_glyph(&egui::FontId::proportional(14.0), *c)).collect());
+        let mut missing: Vec<char> = ctx.fonts_mut(|f| text.chars().filter(|c| !c.is_ascii() && !f.has_glyph(&egui::FontId::proportional(14.0), *c)).collect());
         missing.sort();
         missing.dedup();
         assert!(missing.is_empty(), "symbols without a glyph: {missing:?}");

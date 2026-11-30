@@ -135,6 +135,8 @@ pub struct App {
     pub switch_user: Option<(String, String, String)>,
     reader_win: ReaderWindow,
     screenshot: Option<(PathBuf, u32)>,
+    /// Where the `--screenshot` capture lands once egui hands it back.
+    screenshot_image: std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<egui::ColorImage>>>>,
     frames: u32,
     server_status: String,
 }
@@ -170,6 +172,7 @@ impl App {
             switch_user: None,
             reader_win: Default::default(),
             screenshot: screenshot.map(|p| (p, 0)),
+            screenshot_image: Default::default(),
             frames: 0,
             server_status,
         }
@@ -294,11 +297,12 @@ impl App {
         if std::mem::take(&mut self.reader_win.focus) {
             ctx.send_viewport_cmd_to(reader_viewport(), egui::ViewportCommand::Focus);
         }
-        ctx.show_viewport_immediate(reader_viewport(), builder, |rctx, class| {
-            if class == egui::ViewportClass::Embedded {
+        ctx.show_viewport_immediate(reader_viewport(), builder, |rui, class| {
+            if class == egui::ViewportClass::EmbeddedWindow {
                 self.reader_win.embedded = true;
                 return;
             }
+            let rctx = rui.ctx().clone();
             let (rect, maximized, close) = rctx.input(|i| (i.viewport().inner_rect, i.viewport().maximized.unwrap_or(false), i.viewport().close_requested()));
             if let Some(rect) = rect {
                 if rect.width() >= WindowSize::MIN[0] && rect.height() >= WindowSize::MIN[1] {
@@ -306,9 +310,9 @@ impl App {
                 }
             }
             if close {
-                self.close_reader(rctx);
+                self.close_reader(&rctx);
             } else {
-                reader::show(self, rctx);
+                reader::show(self, rui);
             }
         });
         if self.reader_win.embedded {
@@ -435,11 +439,12 @@ impl App {
         self.thumbs.begin_frame(ctx);
     }
 
-    fn top_bar(&mut self, ctx: &egui::Context) {
-        egui::TopBottomPanel::top("top")
-            .exact_height(54.0)
+    fn top_bar(&mut self, root: &mut egui::Ui) {
+        let ctx = &root.ctx().clone();
+        egui::Panel::top("top")
+            .exact_size(54.0)
             .frame(egui::Frame::NONE.fill(pal().panel).inner_margin(egui::Margin::symmetric(14, 8)).stroke(egui::Stroke::new(pal().border, pal().line)))
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 ui.horizontal_centered(|ui| {
                     let back = ui.add_enabled(!self.back.is_empty(), egui::Button::new(RichText::new("⬅").size(16.0)).frame(false));
                     if back.on_hover_text(t("action.back")).clicked() {
@@ -460,7 +465,7 @@ impl App {
                             ui.label(RichText::new(if self.user.is_admin { t("user.admin") } else { t("user.reader") }).color(pal().muted));
                             if ui.button(t("user.switch")).clicked() {
                                 self.switch_user = Some((String::new(), String::new(), String::new()));
-                                ui.close_menu();
+                                ui.close();
                             }
                         });
                         if ui.add(egui::Button::new(RichText::new(format!("❓ {}", t("nav.help"))).color(pal().accent)).frame(false)).clicked() {
@@ -487,12 +492,12 @@ impl App {
             });
     }
 
-    fn nav(&mut self, ctx: &egui::Context) {
-        egui::SidePanel::left("nav")
-            .exact_width(212.0)
+    fn nav(&mut self, root: &mut egui::Ui) {
+        egui::Panel::left("nav")
+            .exact_size(212.0)
             .resizable(false)
             .frame(egui::Frame::NONE.fill(pal().chrome).inner_margin(egui::Margin::symmetric(10, 12)).stroke(egui::Stroke::new(pal().border, pal().line)))
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 // The ComiDex ink sidebar: inverse text, the active item in highlight yellow.
                 ui.visuals_mut().override_text_color = Some(pal().on_chrome);
                 ui.visuals_mut().widgets.hovered.weak_bg_fill = pal().on_chrome.gamma_multiply(0.12);
@@ -575,7 +580,7 @@ impl App {
         if self.toasts.is_empty() {
             return;
         }
-        egui::Area::new(egui::Id::new("toasts")).anchor(egui::Align2::RIGHT_BOTTOM, [-16.0, -16.0]).order(egui::Order::Foreground).show(ctx, |ui| {
+        egui::Area::new(egui::Id::unique("toasts")).anchor(egui::Align2::RIGHT_BOTTOM, [-16.0, -16.0]).order(egui::Order::Foreground).show(ctx, |ui| {
             for (msg, _, err) in self.toasts.iter().rev().take(4) {
                 egui::Frame::NONE.fill(if *err { pal().err_container } else { pal().ok_container }).stroke(egui::Stroke::new(pal().border_thin, pal().line)).corner_radius(pal().radius_sm).inner_margin(egui::Margin::symmetric(14, 10)).show(ui, |ui| {
                     ui.set_max_width(420.0);
@@ -590,7 +595,7 @@ impl App {
     fn modals(&mut self, ctx: &egui::Context) {
         if let Some(c) = &self.confirm {
             let mut decided = None;
-            let resp = egui::Modal::new(egui::Id::new("confirm")).show(ctx, |ui| {
+            let resp = egui::Modal::new(egui::Id::unique("confirm")).show(ctx, |ui| {
                 ui.set_max_width(440.0);
                 ui.heading(&c.title);
                 ui.add_space(6.0);
@@ -619,7 +624,7 @@ impl App {
             let mut close = false;
             let mut chosen = None;
             let (user, pass, err) = self.switch_user.as_mut().unwrap();
-            let resp = egui::Modal::new(egui::Id::new("switch")).show(ctx, |ui| {
+            let resp = egui::Modal::new(egui::Id::unique("switch")).show(ctx, |ui| {
                 ui.set_width(340.0);
                 ui.heading(t("user.switch"));
                 ui.add_space(6.0);
@@ -658,17 +663,15 @@ impl App {
         let Some((path, state)) = self.screenshot.clone() else { return };
         ctx.request_repaint();
         if state == 0 && self.frames >= 120 {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
+            let slot = self.screenshot_image.clone();
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {
+                *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(img);
+            })));
             self.screenshot = Some((path, 1));
             return;
         }
         if state == 1 {
-            let shot = ctx.input(|i| {
-                i.events.iter().find_map(|e| match e {
-                    egui::Event::Screenshot { image, .. } => Some(image.clone()),
-                    _ => None,
-                })
-            });
+            let shot = self.screenshot_image.lock().unwrap_or_else(|e| e.into_inner()).take();
             if let Some(img) = shot {
                 let [w, h] = img.size;
                 let mut buf = image::RgbaImage::new(w as u32, h as u32);
@@ -694,7 +697,8 @@ impl eframe::App for App {
         self.remember_reader_size();
     }
 
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, root: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = &root.ctx().clone();
         self.frames += 1;
         self.thumbs.begin_frame(ctx);
         let v = crate::db::data_version();
@@ -713,7 +717,7 @@ impl eframe::App for App {
 
         if let Page::Reader(_) = self.page {
             if self.reader.is_some() {
-                reader::show(self, ctx);
+                reader::show(self, root);
                 self.toasts(ctx);
                 self.modals(ctx);
                 self.screenshot_step(ctx);
@@ -721,14 +725,14 @@ impl eframe::App for App {
             }
             self.page = Page::Home;
         }
-        self.top_bar(ctx);
-        self.nav(ctx);
+        self.top_bar(root);
+        self.nav(root);
         if self.core.settings().maintenance_mode {
-            egui::TopBottomPanel::top("maint").frame(egui::Frame::NONE.fill(pal().highlight).inner_margin(8)).show(ctx, |ui| {
+            egui::Panel::top("maint").frame(egui::Frame::NONE.fill(pal().highlight).inner_margin(8)).show(root, |ui| {
                 ui.label(RichText::new(t("maintenance.banner")).color(pal().text));
             });
         }
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(pal().bg).inner_margin(egui::Margin::symmetric(22, 16))).show(ctx, |ui| match self.page.clone() {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(pal().bg).inner_margin(egui::Margin::symmetric(22, 16))).show(root, |ui| match self.page.clone() {
             Page::Home => home::show(self, ui),
             Page::Browse | Page::Search => browse::show(self, ui),
             Page::Series(id) => series::show_series(self, ui, id),

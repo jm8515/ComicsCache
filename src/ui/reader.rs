@@ -184,7 +184,7 @@ impl ReaderState {
             epub: None,
             user_id: access.user_id,
             opened: Instant::now(),
-            landscape: ctx.screen_rect().width() > ctx.screen_rect().height(),
+            landscape: ctx.content_rect().width() > ctx.content_rect().height(),
             fs_entered: false,
             turn_style: curl::Style::from_setting(pref(core, access.user_id, "turn").as_deref()),
             turn: None,
@@ -428,10 +428,11 @@ fn fitted_size(fit: Fit, img: Vec2, avail: Vec2, zoom: f32) -> Vec2 {
     img * s * zoom
 }
 
-pub fn show(app: &mut App, ctx: &egui::Context) {
+pub fn show(app: &mut App, root: &mut egui::Ui) {
+    let ctx = &root.ctx().clone();
     let core = app.core.clone();
     if app.reader.as_ref().map(|r| r.epub.is_some()).unwrap_or(false) {
-        show_epub(app, ctx);
+        show_epub(app, root);
         return;
     }
     let Some(r) = app.reader.as_mut() else { return };
@@ -493,7 +494,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
 
     let mut go_next_book = None;
     if r.show_bar {
-        egui::TopBottomPanel::top("reader-top").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show(ctx, |ui| {
+        egui::Panel::top("reader-top").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show(root, |ui| {
         reader_chrome(ui);
             ui.horizontal(|ui| {
                 if ui.button(format!("⬅ {}", t("action.close"))).clicked() {
@@ -553,7 +554,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                 });
             });
         });
-        egui::TopBottomPanel::bottom("reader-bottom").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show(ctx, |ui| {
+        egui::Panel::bottom("reader-bottom").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show(root, |ui| {
         reader_chrome(ui);
             ui.horizontal(|ui| {
                 let shown = r.spread(r.page);
@@ -570,7 +571,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
             });
         });
     }
-    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(pal().reader_bg)).show(ctx, |ui| {
+    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(pal().reader_bg)).show(root, |ui| {
         let full = ui.max_rect();
         r.landscape = full.width() > full.height();
         match r.mode {
@@ -874,7 +875,7 @@ fn draw_webtoon(ui: &mut egui::Ui, r: &mut ReaderState) {
     }
     let mut sa = egui::ScrollArea::vertical().id_salt(("webtoon", r.book.id)).auto_shrink([false, false]);
     // Jump when the slider or keys moved the page.
-    let jump_key = egui::Id::new(("webtoon-page", r.book.id));
+    let jump_key = egui::Id::unique(("webtoon-page", r.book.id));
     let last: Option<usize> = ui.ctx().data(|d| d.get_temp(jump_key));
     if last != Some(r.page) {
         sa = sa.vertical_scroll_offset(offsets[r.page.min(r.count - 1)]);
@@ -909,7 +910,8 @@ fn draw_webtoon(ui: &mut egui::Ui, r: &mut ReaderState) {
 
 // ------------------------------------------------------------------ text EPUB reader
 
-fn show_epub(app: &mut App, ctx: &egui::Context) {
+fn show_epub(app: &mut App, root: &mut egui::Ui) {
+    let ctx = &root.ctx().clone();
     let core = app.core.clone();
     let r = app.reader.as_mut().unwrap();
     let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
@@ -931,7 +933,8 @@ fn show_epub(app: &mut App, ctx: &egui::Context) {
     } else if ctx.input(|i| i.key_pressed(egui::Key::M)) {
         r.show_bar = !r.show_bar;
     }
-    egui::TopBottomPanel::top("epub-top").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show_animated(ctx, r.show_bar, |ui| {
+    let mut show_bar = r.show_bar;
+    egui::Panel::top("epub-top").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show_collapsible(root, &mut show_bar, |ui| {
         reader_chrome(ui);
         ui.horizontal(|ui| {
             if ui.button(format!("⬅ {}", t("action.close"))).clicked() {
@@ -1009,7 +1012,7 @@ fn show_epub(app: &mut App, ctx: &egui::Context) {
             }
         }
     }
-    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(bg)).show(ctx, |ui| {
+    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(bg)).show(root, |ui| {
         if ev.book {
             let clicked = book::show(ui, &mut ev.pages, ev.chapter, &ev.blocks, ev.font, fg, pal().reader_muted, &ev.images);
             if clicked != book::Turn::Stay {
