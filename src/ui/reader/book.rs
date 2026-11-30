@@ -146,10 +146,10 @@ fn layout_items(ui: &egui::Ui, blocks: &[Block], font: f32, width: f32, page_h: 
     let lines = |text: &str, size: f32, line: f32, heading: bool, items: &mut Vec<Item>, keep: &mut Vec<bool>| {
         let mut job = LayoutJob::single_section(text.to_string(), TextFormat { font_id: FontId::proportional(size), line_height: Some(line), ..Default::default() });
         job.wrap.max_width = width;
-        let galley = ui.fonts(|f| f.layout_job(job));
+        let galley = ui.ctx().fonts_mut(|f| f.layout_job(job));
         for row in &galley.rows {
             let t: String = row.glyphs.iter().map(|g| g.chr).collect();
-            items.push(Item::Line { text: t, size, line, h: row.rect.height().max(1.0) });
+            items.push(Item::Line { text: t, size, line, h: row.rect().height().max(1.0) });
             keep.push(heading);
         }
     };
@@ -232,7 +232,7 @@ pub fn show(ui: &mut egui::Ui, bv: &mut BookView, chapter: usize, blocks: &[Bloc
             match item {
                 Item::Line { text, size, line, h } => {
                     let job = LayoutJob::single_section(text.clone(), TextFormat { font_id: FontId::proportional(*size), line_height: Some(*line), color: fg, ..Default::default() });
-                    let galley = painter.fonts(|f| f.layout_job(job));
+                    let galley = painter.fonts_mut(|f| f.layout_job(job));
                     painter.galley(Pos2::new(x, y), galley, fg);
                     y += h;
                 }

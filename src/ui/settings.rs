@@ -949,7 +949,7 @@ fn rule_editor(app: &mut App, ui: &mut egui::Ui, owner: Owner, rules: &[Rule], a
 }
 
 /// A drop-down that stores the id (or key) of the chosen entry in `value`.
-fn pick_value(ui: &mut egui::Ui, id: impl std::hash::Hash, value: &mut String, options: &[(String, String)]) {
+fn pick_value(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, value: &mut String, options: &[(String, String)]) {
     let shown = options.iter().find(|o| &o.0 == value).map(|o| o.1.clone()).unwrap_or_else(|| t(if options.is_empty() { "rule.nothing_to_pick" } else { "rule.choose" }).to_string());
     egui::ComboBox::from_id_salt(id).selected_text(shown).show_ui(ui, |ui| {
         for (k, label) in options {
