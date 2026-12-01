@@ -302,9 +302,9 @@ fn token_login(req: &Req) -> Handled {
 
 /// A link that opens the web app at `page` (e.g. "#/help/qbittorrent"), signed in as `user_id`.
 pub fn signed_in_link(core: &CoreRef, user_id: i64, page: &str) -> Option<String> {
-    use rand::Rng;
+    use rand::RngExt;
     let base = core.server_url.lock().unwrap().clone()?;
-    let code: String = rand::thread_rng().sample_iter(&rand::distributions::Alphanumeric).take(40).map(char::from).collect();
+    let code: String = rand::rng().sample_iter(&rand::distr::Alphanumeric).take(40).map(char::from).collect();
     login_codes().lock().unwrap().insert(auth::sha256_hex(code.as_bytes()), (user_id, Instant::now()));
     Some(format!("{base}auth/token?t={code}&next={}", urlencoding::encode(page)))
 }

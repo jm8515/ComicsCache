@@ -4,7 +4,7 @@
 use base64::Engine;
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
-use rand::RngCore;
+use rand::Rng;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
@@ -32,7 +32,7 @@ pub fn init(data_dir: &Path) -> std::io::Result<()> {
 
 fn new_key(path: &Path) -> std::io::Result<[u8; 32]> {
     let mut k = [0u8; 32];
-    rand::thread_rng().fill_bytes(&mut k);
+    rand::rng().fill_bytes(&mut k);
     std::fs::write(path, k)?;
     #[cfg(unix)]
     {
@@ -46,7 +46,7 @@ fn key() -> [u8; 32] {
     // Tests and tools that never called init() still get a stable per-process key.
     *KEY.get_or_init(|| {
         let mut k = [0u8; 32];
-        rand::thread_rng().fill_bytes(&mut k);
+        rand::rng().fill_bytes(&mut k);
         k
     })
 }
@@ -74,7 +74,7 @@ pub fn encrypt(plain: &str) -> String {
     remember(plain);
     let cipher = ChaCha20Poly1305::new(Key::from_slice(&key()));
     let mut nonce = [0u8; 12];
-    rand::thread_rng().fill_bytes(&mut nonce);
+    rand::rng().fill_bytes(&mut nonce);
     let ct = cipher.encrypt(Nonce::from_slice(&nonce), plain.as_bytes()).expect("encrypt");
     let mut out = nonce.to_vec();
     out.extend(ct);

@@ -5,14 +5,14 @@ use crate::groups::{self, Rule, RuleEffect, RuleField};
 use crate::models::{split_list, User};
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::Argon2;
-use rand::distributions::Alphanumeric;
-use rand::{Rng, RngCore};
+use rand::distr::Alphanumeric;
+use rand::{Rng, RngExt};
 use rusqlite::{params, OptionalExtension};
 use sha2::{Digest, Sha256};
 
 pub fn hash_password(pw: &str) -> String {
     let mut salt = [0u8; 16];
-    rand::thread_rng().fill_bytes(&mut salt);
+    rand::rng().fill_bytes(&mut salt);
     let salt = SaltString::encode_b64(&salt).expect("salt");
     Argon2::default().hash_password(pw.as_bytes(), &salt).expect("hash").to_string()
 }
@@ -31,7 +31,7 @@ pub fn sha256_hex(data: &[u8]) -> String {
 }
 
 fn random_token(len: usize) -> String {
-    rand::thread_rng().sample_iter(&Alphanumeric).take(len).map(char::from).collect()
+    rand::rng().sample_iter(&Alphanumeric).take(len).map(char::from).collect()
 }
 
 fn load_user(db: &Db, id: i64) -> DbResult<Option<User>> {
