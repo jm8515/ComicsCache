@@ -12,6 +12,7 @@ services:
     container_name: comicscache
     ports:
       - "${HOST_PORT:-8585}:8585"
+      - "${TORRENT_PORT:-4240}:${TORRENT_PORT:-4240}"   # built-in torrent client (Settings › Downloader › Torrent port)
     environment:
       TZ: "${TZ:-UTC}"
       COMICCOLLECT_ADMIN_PASSWORD: "${COMICCOLLECT_ADMIN_PASSWORD:-}"

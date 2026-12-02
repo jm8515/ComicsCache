@@ -21,6 +21,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +59,7 @@ import app.comiccollect.android.ui.theme.LocalComiDex
 import app.comiccollect.core.api.ClientKind
 import app.comiccollect.core.api.NotificationKind
 import app.comiccollect.core.api.SAVED_SECRET
+import kotlinx.coroutines.delay
 import app.comiccollect.core.api.SettingsSchema
 import app.comiccollect.core.api.WantedIssue
 import app.comiccollect.core.api.formText
@@ -73,6 +75,9 @@ private fun date(s: String?) = s?.take(16)?.replace('T', ' ').orEmpty()
 
 // ------------------------------------------------------------------ wanted and the download queue
 
+/** Download states in which a torrent is still downloading or seeding. */
+private val ACTIVE = setOf("Snatched", "Downloading", "Seeding")
+
 private class WantedData(val wanted: List<WantedIssue>, val skipped: List<WantedIssue>, val downloads: List<JsonObject>)
 
 @Composable
@@ -86,7 +91,17 @@ fun WantedScreen() {
         WantedData(c.api.wanted("Wanted"), c.api.wanted("Skipped"), c.api.json("GET", "downloads").arr.mapNotNull { it.objOrNull })
     }
     var postprocess by remember { mutableStateOf(false) }
+    var addingTorrent by remember { mutableStateOf(false) }
     var failing by rememberDialog<JsonObject>()
+    var removing by rememberDialog<JsonObject>()
+    // Torrents in ComicsCache's built-in client: keep their progress moving while the list is open.
+    val activeTorrents = load.data?.downloads?.any { it.bool("builtin_torrent") == true && it.str("status") in ACTIVE } == true
+    LaunchedEffect(tab, activeTorrents, load.data) {
+        if (tab == 2 && activeTorrents) {
+            delay(3000)
+            load.reload()
+        }
+    }
 
     Screen(
         title = "Wanted and downloads",
@@ -100,6 +115,7 @@ fun WantedScreen() {
                     "Check on downloads now" to { scope.act(g) { c.api.json("POST", "downloads/poll") } },
                     "Refresh watched series" to { scope.act(g) { c.api.json("POST", "watchlist/refresh") } },
                     "Import a finished download" to { postprocess = true },
+                    "Add a torrent (magnet link)" to { addingTorrent = true },
                 ),
             )
         },
@@ -142,17 +158,31 @@ fun WantedScreen() {
                         if (data.downloads.isEmpty()) item { Note("Nothing has been sent to a download client yet.") }
                         items(data.downloads, key = { it.long("id") ?: 0L }) { d ->
                             val status = d.str("status").orEmpty()
+                            val builtin = d.bool("builtin_torrent") == true
+                            val paused = d.obj("torrent").str("state") == "paused"
                             ItemRow(
                                 d.str("title").orEmpty(),
                                 listOfNotNull(
                                     status,
+                                    d.str("progress_text")?.takeIf { it.isNotBlank() && status in ACTIVE },
                                     d.str("indexer")?.takeIf { it.isNotBlank() },
                                     d.long("size")?.takeIf { it > 0 }?.let(::formatBytes),
                                     d.str("message")?.takeIf { it.isNotBlank() },
                                     date(d.str("updated_at")),
                                 ).joinToString(" · "),
                             ) {
-                                if (status == "Snatched" || status == "Downloading") {
+                                val id = d.long("id") ?: 0L
+                                if (builtin && status in ACTIVE) {
+                                    MoreMenu(
+                                        listOfNotNull(
+                                            if (d["torrent"] is JsonObject) {
+                                                (if (paused) "Resume" else "Pause") to { scope.act(g, after = { load.reload() }) { c.api.json("POST", "torrents/$id/${if (paused) "resume" else "pause"}") } }
+                                            } else null,
+                                            "Remove torrent" to { removing = d },
+                                        ),
+                                        description = "More for this torrent",
+                                    )
+                                } else if (status == "Snatched" || status == "Downloading") {
                                     MoreMenu(listOf("Mark as failed" to { failing = d }), description = "More for this download")
                                 }
                             }
@@ -163,6 +193,35 @@ fun WantedScreen() {
         }
     }
 
+    if (addingTorrent) {
+        FormDialog(
+            "Add a torrent",
+            listOf(Field("link", "Magnet link", help = "Or the web address of a .torrent file. ComicsCache downloads it and adds the finished comics to the library by itself. It seeds only while ComicsCache is running.")),
+            submit = "Add",
+            onDismiss = { addingTorrent = false },
+        ) { v ->
+            val link = v["link"].orEmpty().trim()
+            if (link.isNotEmpty()) {
+                scope.act(g, done = "Added; it starts once its details arrive", after = { tab = 2; load.reload() }) {
+                    c.api.json("POST", "torrents", body = buildJsonObject { put("link", link) })
+                }
+            }
+        }
+    }
+    removing?.let { d ->
+        ConfirmDialog(
+            "Remove this torrent?",
+            "${d.str("title").orEmpty()} stops, and its copy in the torrent folder is deleted. Anything already added to the library stays.",
+            "Remove",
+            onConfirm = {
+                scope.act(g, done = "Removed", after = { load.reload() }) {
+                    c.api.json("POST", "torrents/${d.long("id") ?: 0L}/remove", body = buildJsonObject { put("delete_files", true) })
+                }
+            },
+            onDismiss = { removing = null },
+            danger = true,
+        )
+    }
     if (postprocess) {
         FormDialog(
             "Import a finished download",

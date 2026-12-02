@@ -91,6 +91,15 @@ pub fn poll_downloads(core: &Core) -> Option<u64> {
     core.jobs.submit("poll", "Downloads", "Check download clients", Priority::Normal, move |job| crate::downloader::poll_downloads(&c, job))
 }
 
+/// Adds a torrent to the built-in client: records it in the queue now, then fetches it in a job (a
+/// magnet link can take a while to deliver the torrent's details). Returns the download's id.
+pub fn add_torrent(core: &Core, src: crate::downloader::torrent::Source, label: &str) -> Result<(i64, Option<u64>), String> {
+    let did = crate::downloader::torrent::start_manual(core, &src, label)?;
+    let c = arc(core);
+    let job = core.jobs.submit(format!("torrent-add:{did}"), "Downloads", "Add a torrent", Priority::High, move |job| crate::downloader::torrent::finish_manual(&c, job, did, src));
+    Ok((did, job))
+}
+
 pub fn post_process(core: &Core, path: PathBuf) -> Option<u64> {
     let c = arc(core);
     let title = format!("Post-process {}", path.file_name().unwrap_or_default().to_string_lossy());
@@ -268,12 +277,19 @@ pub fn start_scheduler(core: CoreRef) {
                     if st.update_check {
                         update_check(&core);
                     }
+                    // Torrents left unfinished (or seeding) last time carry on.
+                    crate::downloader::torrent::resume_if_needed(&core);
                     continue;
                 }
                 for l in crate::repo::libraries(&core.db) {
                     if due(&format!("scan-{}", l.id), Duration::from_secs(l.settings.scan_interval_minutes as u64 * 60)) {
                         scan_library(&core, l.id);
                     }
+                }
+                // Built-in torrents need checking (progress, import, seeding) even with the downloader off.
+                let torrents_only = !st.downloader_enabled && crate::downloader::torrent::running().is_some();
+                if torrents_only && due("poll", Duration::from_secs(st.download_poll_seconds.max(15) as u64)) {
+                    poll_downloads(&core);
                 }
                 if st.downloader_enabled {
                     if st.rss_enabled && due("rss", Duration::from_secs(st.rss_interval_minutes.max(10) as u64 * 60)) {

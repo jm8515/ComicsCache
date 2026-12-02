@@ -484,7 +484,7 @@ pub fn small_dex_button(ui: &mut Ui, text: impl Into<String>) -> Response {
 pub fn status_color(status: &str) -> Color32 {
     match status {
         "Wanted" => pal().accent,
-        "Downloaded" | "PostProcessed" | "Done" | "Completed" => pal().good,
+        "Downloaded" | "PostProcessed" | "Done" | "Completed" | "Seeding" => pal().good,
         "Snatched" | "Downloading" | "Running" => pal().info,
         "Failed" | "Cancelled" => pal().bad,
         _ => pal().muted,

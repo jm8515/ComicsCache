@@ -15,9 +15,13 @@ post-processes shows up in the library straight away.
 - Organise libraries, series, collections and read lists; edit metadata; import ComicInfo.xml, EPUB details,
   series.json and ComicRack reading lists.
 - Watch series on ComicVine, follow the weekly pull list and story arcs, search Newznab/Torznab indexers and
-  send releases to SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent or a blackhole folder.
+  send releases to SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent, a blackhole folder or the
+  built-in torrent client.
 - Direct downloads (DDL) from MediaFire, Pixeldrain and other file hosts, in the host order you choose, fetched
   by ComicsCache itself or handed to JDownloader 2.
+- A built-in torrent client (rqbit's engine): paste a magnet link or pick a .torrent file in the window, the web
+  page or the Android app, watch its progress, and the finished comics and books land in the library by
+  themselves. No separate torrent program needed.
 - Finished downloads are renamed, tagged, converted to CBZ and filed into the right series folder automatically.
 
 | Home | Reader | Series |
@@ -148,7 +152,7 @@ pages use the `button` / `.btn` styles.
 - **Browsing:** home shelves, libraries, search with filters, series and book pages, collections, read lists and
   story arcs, with all 8 ComiDex themes.
 - **Management (admins):** everything the web app's Settings has: libraries (scan, ComicVine matching, ISBN,
-  library settings), series and book editing, wanted issues and the download queue, the pull list, history,
+  library settings), series and book editing, wanted issues and the download queue (with live progress for the built-in torrent client, and adding a magnet link), the pull list, history,
   download clients, indexers, notifications, users, API keys, jobs, every setting, maintenance (backups, export
   and import, diagnostics, duplicates, missing files), the trash and the logs.
 
@@ -193,6 +197,19 @@ links match, **Settings › Downloader › Direct-download host order** decides 
 share pages into the file itself and refuses links that return a web page. To use a download manager instead,
 add **JDownloader 2** (its local API, port 3128) or **JDownloader 2 (folder watch)** under Settings › Download
 clients; the built-in guide shows the JDownloader settings to turn on.
+
+**Built-in torrent client:** ComicsCache downloads torrents itself with rqbit's engine (Apache-2.0), so no
+separate torrent program is needed. Paste a magnet link or pick a .torrent file under **Downloader › Activity**
+(web: **Settings › Download clients**; Android: **Wanted and downloads › ⋮ › Add a torrent**), and torrent
+releases found by your indexers go to it when no other torrent client is set up (or always, with **Use the
+built-in client first**). Downloads land in the torrent folder (**Settings › Downloader**; empty means
+`torrents/` in the data folder). When one finishes, its comics and books are copied out and filed like any
+download: into a watched series' folder when the name matches, otherwise into the “Put new series in” library
+in a folder named after the series. The torrent folder's copy keeps seeding until it has uploaded the share you
+set (100% by default), then it's deleted; the library's copy is never touched. Torrents only download and seed
+while ComicsCache is running, and pick up where they left off next time. Other settings: the port (4240; forward
+it or tick UPnP for faster downloads, and publish it in Docker), and download and upload limits. The engine
+needs the computer's IPv6 support switched on, even on an IPv4-only network.
 
 **Translations:** copy `i18n/en.json` to `<data folder>/i18n/<code>.json`, translate the values, and pick the
 language under **Settings › Interface**.

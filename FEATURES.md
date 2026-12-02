@@ -84,6 +84,13 @@ outside service or device (no account, hardware or network was available) · ☐
 - ◐ Download clients: SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent, Blackhole folder,
   JDownloader 2 (local API) and JDownloader 2 folder watch (blackhole and the folder-watch .crawljob file are
   tested; the others follow each client's public API but weren't run against real clients).
+- ☑ Built-in torrent client (rqbit's engine, librqbit, Apache-2.0): magnet links and .torrent files from the
+  window (Downloader › Activity), the web page (Settings › Download clients) and the Android app; live progress,
+  speed and peers with pause, resume and remove; finished comics and books are copied out and imported into the
+  library (watched series' folders, or the “Put new series in” library for anything else) while the torrent
+  keeps seeding to a set share; indexer torrents use it when no other torrent client is set up. Settings: on/off,
+  use it first, folder, port, UPnP, seed share, speed limits. API: `/api/v2/torrents`. Seeds only while
+  ComicsCache runs. (The import path is tested end to end; downloading from real peers wasn't run here.)
 - ◐ Indexers: several Newznab and Torznab indexers, raw/custom RSS feeds, and syncing indexers from Prowlarr
   (feed parsing is tested).
 - ◐ Direct-download (DDL) providers: a search URL template returning direct file links. A host order setting

@@ -43,6 +43,7 @@ pub struct State {
     want: usize,
     kind: usize,
     pp_path: String,
+    torrent_link: String,
 }
 
 impl Default for State {
@@ -70,6 +71,7 @@ impl Default for State {
             want: 1,
             kind: 0,
             pp_path: String::new(),
+            torrent_link: String::new(),
         }
     }
 }
@@ -94,7 +96,7 @@ fn load(app: &mut App) {
     if let Some(a) = st.arc_sel {
         st.arc_items = watch::arc_issues(&core, a);
     }
-    st.downloads = crate::maintenance::table_rows(&core, "SELECT id,title,indexer,kind,status,size,message,updated_at FROM downloads ORDER BY id DESC LIMIT 300");
+    st.downloads = crate::maintenance::table_rows(&core, "SELECT id,title,indexer,kind,status,size,message,updated_at,client_ref FROM downloads ORDER BY id DESC LIMIT 300");
     st.history = crate::repo::history(db, 300);
     st.dirty = false;
 }
@@ -452,7 +454,36 @@ fn activity(app: &mut App, ui: &mut egui::Ui) {
             app.queued(id, "Checking download clients");
         }
     });
+    // The built-in torrent client: a magnet link or a .torrent file.
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(t("dl.torrent_add")).strong());
+        let r = ui.add(egui::TextEdit::singleline(&mut app.dl.torrent_link).hint_text(t("dl.torrent_hint")).desired_width(360.0));
+        let go = dex_button(ui, t("dl.torrent_add_btn")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+        if go && !app.dl.torrent_link.trim().is_empty() {
+            let link = app.dl.torrent_link.trim().to_string();
+            match crate::tasks::add_torrent(&core, crate::downloader::torrent::Source::Link(link), "") {
+                Ok((_, id)) => {
+                    app.dl.torrent_link.clear();
+                    app.queued(id, "Adding the torrent");
+                }
+                Err(e) => app.toast_err(e),
+            }
+        }
+        if dex_button(ui, t("dl.torrent_file")).clicked() {
+            if let Some(p) = rfd::FileDialog::new().add_filter("Torrent", &["torrent"]).pick_file() {
+                let label = p.file_stem().unwrap_or_default().to_string_lossy().to_string();
+                match std::fs::read(&p).map_err(|e| e.to_string()).and_then(|b| crate::tasks::add_torrent(&core, crate::downloader::torrent::Source::File(b), &label)) {
+                    Ok((_, id)) => app.queued(id, "Adding the torrent"),
+                    Err(e) => app.toast_err(e),
+                }
+            }
+        }
+    });
+    if core.settings().torrent_enabled {
+        muted(ui, &t("dl.torrent_note").replace("{folder}", &crate::downloader::torrent::download_dir(&core).to_string_lossy()));
+    }
     ui.add_space(8.0);
+    let mut live = false;
     ui.columns(2, |cols| {
         cols[0].label(RichText::new(t("dl.queue")).strong());
         egui::ScrollArea::vertical().id_salt("dlq").auto_shrink([false, false]).show(&mut cols[0], |ui| {
@@ -468,9 +499,37 @@ fn activity(app: &mut App, ui: &mut egui::Ui) {
                     if !msg.is_empty() {
                         ui.label(RichText::new(msg).size(12.0).color(pal().muted));
                     }
-                    if status == "Snatched" || status == "Downloading" {
+                    let did = d["id"].as_i64().unwrap_or(0);
+                    let reference = d["client_ref"].as_str().unwrap_or("");
+                    let builtin = crate::downloader::torrent::hash_of(reference).is_some() || (reference.is_empty() && status == "Snatched" && d["indexer"].as_str() == Some(crate::downloader::torrent::MANUAL));
+                    if let Some(tor) = crate::downloader::torrent::info_for_reference(reference) {
+                        if matches!(status.as_str(), "Snatched" | "Downloading" | "Seeding") {
+                            live = true;
+                            ui.add(egui::ProgressBar::new(tor.progress).fill(pal().accent).desired_height(10.0));
+                            ui.label(RichText::new(crate::downloader::torrent::summary(&tor)).size(12.0).color(pal().muted));
+                        }
+                        if matches!(status.as_str(), "Snatched" | "Downloading") {
+                            let paused = tor.state == "paused";
+                            if small_dex_button(ui, if paused { t("dl.torrent_resume") } else { t("dl.torrent_pause") }).clicked() {
+                                match crate::downloader::torrent::set_paused(&core, did, !paused) {
+                                    Ok(_) => {}
+                                    Err(e) => app.toast_err(e),
+                                }
+                            }
+                        }
+                    } else if builtin && status == "Snatched" {
+                        live = true;
+                    }
+                    if builtin && matches!(status.as_str(), "Snatched" | "Downloading" | "Seeding") {
+                        if small_dex_button(ui, t("dl.torrent_remove")).on_hover_text(t("dl.torrent_remove_help")).clicked() {
+                            match crate::downloader::torrent::remove_download(&core, did, true) {
+                                Ok(m) => app.toast(m),
+                                Err(e) => app.toast_err(e),
+                            }
+                        }
+                    } else if status == "Snatched" || status == "Downloading" {
                         if small_dex_button(ui, t("dl.mark_failed")).clicked() {
-                            crate::downloader::handle_failure(&core, d["id"].as_i64().unwrap_or(0), "Marked as failed by you");
+                            crate::downloader::handle_failure(&core, did, "Marked as failed by you");
                         }
                     }
                 });
@@ -491,6 +550,10 @@ fn activity(app: &mut App, ui: &mut egui::Ui) {
             }
         });
     });
+    if live {
+        // Keep the progress bars moving.
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs(1));
+    }
 }
 
 fn add(app: &mut App, ui: &mut egui::Ui) {

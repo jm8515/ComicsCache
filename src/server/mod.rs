@@ -627,8 +627,23 @@ mod tests {
         }
         assert!(get("/maintenance/duplicates/files")["groups"].is_array());
 
+        // The built-in torrent client: its state, a refused link, a refused file, and a magnet link that is
+        // queued at once (its details are fetched in a job).
+        let t = get("/torrents");
+        assert_eq!(t["enabled"], true);
+        assert!(t["torrents"].as_array().unwrap().is_empty());
+        assert_eq!(status(send("POST", "/torrents", json!({"link": "ftp://example.com/x"}))), 400);
+        assert_eq!(status(agent.post(&url("/torrents?name=x.torrent")).set("X-Api-Key", &key).set("Content-Type", "application/x-bittorrent").send_bytes(b"<html>")), 400);
+        let mut st = core.settings();
+        st.torrent_enabled = false;
+        core.save_settings(st).unwrap();
+        assert_eq!(status(send("POST", "/torrents", json!({"link": "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"}))), 400, "switched off");
+        assert_eq!(get("/torrents")["enabled"], false);
+        let downloads = get("/downloads");
+        assert!(downloads.as_array().unwrap().iter().all(|d| d.get("client_ref").is_none()), "client references stay private");
+
         // Users who aren't admins can't use the management routes.
-        for (m, p) in [("POST", format!("/series/{sid}/rollup")), ("GET", "/maintenance/logs".to_string()), ("POST", "/rss-check".to_string()), ("PATCH", "/arcs/1".to_string())] {
+        for (m, p) in [("POST", format!("/series/{sid}/rollup")), ("GET", "/maintenance/logs".to_string()), ("POST", "/rss-check".to_string()), ("PATCH", "/arcs/1".to_string()), ("GET", "/torrents".to_string())] {
             assert_eq!(status(agent.request(m, &url(&p)).set("X-Api-Key", &kid_key).send_json(json!({}))), 403, "{m} {p}");
         }
     }
