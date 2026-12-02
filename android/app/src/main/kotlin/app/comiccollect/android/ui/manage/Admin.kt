@@ -1,5 +1,6 @@
 package app.comiccollect.android.ui.manage
 
+import app.comiccollect.android.ui.theme.DexButton
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,7 +33,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -135,7 +135,7 @@ internal fun PickDialog(title: String, options: List<Pair<String, String>>, onDi
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL") } },
+        dismissButton = { DexButton("CANCEL", onClick = onDismiss) },
     )
 }
 
@@ -414,7 +414,7 @@ private fun UserDialog(u: User, libraries: List<Library>, isYou: Boolean, onDism
                 })
             }) { Text("SAVE") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL") } },
+        dismissButton = { DexButton("CANCEL", onClick = onDismiss) },
     )
 }
 
@@ -614,7 +614,7 @@ fun MaintenanceScreen() {
                     items(data.backups, key = { it.str("name").orEmpty() }) { b ->
                         val name = b.str("name").orEmpty()
                         ItemRow(name, listOfNotNull(b.long("size")?.let(::formatBytes), b.str("modified")?.take(16)?.replace('T', ' ')).joinToString(" · ")) {
-                            TextButton(onClick = { restore = name }) { Text("RESTORE") }
+                            DexButton("RESTORE", onClick = { restore = name }, small = true)
                         }
                     }
                 }
@@ -677,7 +677,7 @@ private fun MissingDialog(onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("CLOSE") } },
+        confirmButton = { DexButton("CLOSE", onClick = onDismiss) },
     )
 }
 
@@ -717,7 +717,7 @@ private fun DuplicateFilesDialog(onDismiss: () -> Unit) {
         confirmButton = {
             Button(onClick = { scope.act(g, after = onDismiss) { c.api.json("POST", "maintenance/duplicates/files") } }) { Text("SEARCH AGAIN") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CLOSE") } },
+        dismissButton = { DexButton("CLOSE", onClick = onDismiss) },
     )
 }
 
@@ -751,14 +751,14 @@ private fun RepeatedPagesDialog(onDismiss: () -> Unit) {
                             Column(Modifier.weight(0.7f).padding(start = 12.dp)) {
                                 Text("In ${r.long("books") ?: 0} books", style = MaterialTheme.typography.bodyLarge)
                                 Label(formatBytes(r.long("size") ?: 0))
-                                TextButton(onClick = { remove = r }) { Text("REMOVE EVERYWHERE") }
+                                DexButton("REMOVE EVERYWHERE", onClick = { remove = r }, small = true)
                             }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("CLOSE") } },
+        confirmButton = { DexButton("CLOSE", onClick = onDismiss) },
     )
     remove?.let { r ->
         ConfirmDialog(
@@ -802,7 +802,7 @@ fun TrashScreen() {
                         path.substringAfterLast('/').substringAfterLast('\\'),
                         listOfNotNull(path, t.long("size")?.let(::formatBytes), t.str("deleted_at")?.take(16)?.replace('T', ' ')).joinToString(" · "),
                     ) {
-                        TextButton(onClick = { scope.act(g, after = { load.reload() }) { c.api.json("POST", "maintenance/trash/${t.long("id")}/restore") } }) { Text("RESTORE") }
+                        DexButton("RESTORE", onClick = { scope.act(g, after = { load.reload() }) { c.api.json("POST", "maintenance/trash/${t.long("id")}/restore") } }, small = true)
                     }
                 }
                 if (rows.isNotEmpty()) {

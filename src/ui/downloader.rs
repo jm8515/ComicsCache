@@ -127,15 +127,15 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         section_title(ui, t("nav.downloader"));
         super::help::help_link(app, ui, "overview", t("help.dl_guide"));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button(t("dl.search_all")).clicked() {
+            if dex_button(ui, t("dl.search_all")).clicked() {
                 let id = crate::tasks::search_wanted(&app.core);
                 app.queued(id, "Searching for wanted issues");
             }
-            if ui.button(t("dl.rss")).clicked() {
+            if dex_button(ui, t("dl.rss")).clicked() {
                 let id = crate::tasks::rss_check(&app.core);
                 app.queued(id, "RSS check");
             }
-            if ui.button(t("dl.refresh_all")).clicked() {
+            if dex_button(ui, t("dl.refresh_all")).clicked() {
                 let id = crate::tasks::refresh_watchlist(&app.core);
                 app.queued(id, "Watchlist refresh");
             }
@@ -145,7 +145,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         frame_panel().show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(t("dl.need_key")).color(pal().accent));
-                if ui.button(t("dl.open_settings")).clicked() {
+                if dex_button(ui, t("dl.open_settings")).clicked() {
                     app.settings_ui.tab = super::settings::Tab::Metadata;
                     app.go(Page::Settings);
                 }
@@ -193,24 +193,25 @@ fn watchlist(app: &mut App, ui: &mut egui::Ui) {
             }
             ui.end_row();
             for (s, wanted, have) in rows {
-                if ui.link(RichText::new(&s.name).strong()).clicked() {
-                    app.go(Page::Series(s.id));
-                }
+                ui.label(RichText::new(&s.name).strong());
                 ui.label(s.year.map(|y| y.to_string()).unwrap_or_default());
                 ui.label(&s.publisher);
                 ui.label(format!("{have} / {}", s.total_issues.unwrap_or(0)));
                 ui.label(RichText::new(wanted.to_string()).color(if wanted > 0 { pal().accent } else { pal().muted }));
                 ui.label(RichText::new(if s.paused { t("series.paused") } else { t("series.active") }).color(if s.paused { pal().muted } else { pal().good }));
                 ui.horizontal(|ui| {
-                    if ui.small_button(if s.paused { t("series.resume") } else { t("series.pause") }).clicked() {
+                    if small_dex_button(ui, t("action.open")).clicked() {
+                        app.go(Page::Series(s.id));
+                    }
+                    if small_dex_button(ui, if s.paused { t("series.resume") } else { t("series.pause") }).clicked() {
                         let _ = core.db.with(|c| c.execute("UPDATE series SET paused=?2 WHERE id=?1", rusqlite::params![s.id, !s.paused]));
                         crate::db::bump_version();
                     }
-                    if ui.small_button(t("series.refresh")).clicked() {
+                    if small_dex_button(ui, t("series.refresh")).clicked() {
                         let id = crate::tasks::refresh_series(&core, s.id);
                         app.queued(id, "Refresh");
                     }
-                    if ui.small_button(t("series.unwatch")).clicked() {
+                    if small_dex_button(ui, t("series.unwatch")).clicked() {
                         let _ = core.db.with(|c| c.execute("UPDATE series SET monitored=0 WHERE id=?1", [s.id]));
                         crate::db::bump_version();
                     }
@@ -235,14 +236,14 @@ fn wanted(app: &mut App, ui: &mut egui::Ui) {
                 ui.add_sized([90.0, 22.0], egui::Label::new(if i.is_annual { format!("Annual {}", i.number) } else { format!("#{}", i.number) }));
                 ui.add_sized([110.0, 22.0], egui::Label::new(RichText::new(if i.store_date.is_empty() { &i.cover_date } else { &i.store_date }).color(pal().muted)));
                 ui.add_sized([220.0, 22.0], egui::Label::new(&i.title).truncate());
-                if ui.small_button(t("issue.search")).clicked() {
+                if small_dex_button(ui, t("issue.search")).clicked() {
                     let id = crate::tasks::search_issue(&core, i.id);
                     app.queued(id, "Search");
                 }
-                if ui.small_button(t("issue.skip")).clicked() {
+                if small_dex_button(ui, t("issue.skip")).clicked() {
                     let _ = crate::repo::set_issue_status(&core.db, i.id, "Skipped");
                 }
-                if ui.small_button(t("issue.archived")).on_hover_text(t("issue.archived_help")).clicked() {
+                if small_dex_button(ui, t("issue.archived")).on_hover_text(t("issue.archived_help")).clicked() {
                     let _ = crate::repo::set_issue_status(&core.db, i.id, "Archived");
                 }
             });
@@ -257,20 +258,20 @@ fn pull(app: &mut App, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         let min = watch::week_start(today) - chrono::Duration::weeks(26);
         let max = watch::week_start(today) + chrono::Duration::weeks(4);
-        if ui.add_enabled(start > min, egui::Button::new("◀")).clicked() {
+        if ui.add_enabled(start > min, DexButton::icon(Variant::Outline, "◀").small()).clicked() {
             app.dl.week = start - chrono::Duration::weeks(1);
             app.dl.dirty = true;
         }
         ui.label(RichText::new(format!("{} {}", t("dl.week_of"), start.format("%d %b %Y"))).strong());
-        if ui.add_enabled(start < max, egui::Button::new("▶")).clicked() {
+        if ui.add_enabled(start < max, DexButton::icon(Variant::Outline, "▶").small()).clicked() {
             app.dl.week = start + chrono::Duration::weeks(1);
             app.dl.dirty = true;
         }
-        if ui.button(t("dl.this_week")).clicked() {
+        if dex_button(ui, t("dl.this_week")).clicked() {
             app.dl.week = today;
             app.dl.dirty = true;
         }
-        if ui.button(t("dl.fetch_week")).clicked() {
+        if dex_button(ui, t("dl.fetch_week")).clicked() {
             let id = crate::tasks::pull_list(&core, start);
             app.queued(id, "Fetching releases");
         }
@@ -292,7 +293,7 @@ fn pull(app: &mut App, ui: &mut egui::Ui) {
                 ui.add_sized([100.0, 22.0], egui::Label::new(RichText::new(&r.store_date).color(pal().muted)));
                 let status = r.issue_status.clone().unwrap_or_else(|| if watched { "—".into() } else { t("dl.not_watched").into() });
                 ui.add_sized([110.0, 22.0], egui::Label::new(RichText::new(&status).color(status_color(&status))));
-                if !watched && r.cv_volume.is_some() && ui.small_button(t("dl.watch_series")).clicked() {
+                if !watched && r.cv_volume.is_some() && small_dex_button(ui, t("dl.watch_series")).clicked() {
                     let core2 = crate::tasks::core_arc(&core);
                     let vol = r.cv_volume.clone().unwrap();
                     let id = core.jobs.submit(format!("watch:{vol}"), "Watchlist", format!("Watch {}", r.series_name), crate::jobs::Priority::High, move |_| {
@@ -302,11 +303,11 @@ fn pull(app: &mut App, ui: &mut egui::Ui) {
                     });
                     app.queued(id, "Adding to the watchlist");
                 }
-                if r.issue_status.as_deref() != Some("Wanted") && r.issue_status.as_deref() != Some("Downloaded") && ui.small_button(t("issue.want")).clicked() {
+                if r.issue_status.as_deref() != Some("Wanted") && r.issue_status.as_deref() != Some("Downloaded") && small_dex_button(ui, t("issue.want")).clicked() {
                     let res = watch::want_pull_issue(&core, r).map(|_| "Marked as wanted");
                     app.report(res);
                 }
-                if ui.small_button(t("dl.search_now")).clicked() {
+                if small_dex_button(ui, t("dl.search_now")).clicked() {
                     match watch::want_pull_issue(&core, r) {
                         Ok(iid) => {
                             let id = crate::tasks::search_issue(&core, iid);
@@ -339,7 +340,7 @@ fn arcs(app: &mut App, ui: &mut egui::Ui) {
             ui.label(RichText::new(t("dl.find_arc")).strong());
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut app.dl.arc_query).desired_width(200.0));
-                if ui.button(t("action.search")).clicked() && app.dl.arc_pending.is_none() {
+                if dex_button(ui, t("action.search")).clicked() && app.dl.arc_pending.is_none() {
                     let c = core.clone();
                     let q = app.dl.arc_query.clone();
                     app.dl.arc_pending = Some(Pending::spawn(ui.ctx(), move || crate::metadata::comicvine::ComicVine::from_settings(&c.db, &c.settings())?.search_arcs(&q)));
@@ -351,7 +352,7 @@ fn arcs(app: &mut App, ui: &mut egui::Ui) {
             for (id, name, publisher) in app.dl.arc_results.clone() {
                 ui.horizontal(|ui| {
                     ui.label(format!("{name} ({publisher})"));
-                    if ui.small_button(t("dl.add_arc")).clicked() {
+                    if small_dex_button(ui, t("dl.add_arc")).clicked() {
                         match watch::create_arc(&core, &name, &publisher, Some(&id)) {
                             Ok(aid) => {
                                 app.dl.arc_sel = Some(aid);
@@ -367,7 +368,7 @@ fn arcs(app: &mut App, ui: &mut egui::Ui) {
             ui.label(RichText::new(t("dl.manual_arc")).strong());
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut app.dl.arc_name).desired_width(200.0));
-                if ui.button(t("lists.create")).clicked() && !app.dl.arc_name.trim().is_empty() {
+                if dex_button(ui, t("lists.create")).clicked() && !app.dl.arc_name.trim().is_empty() {
                     let r = watch::create_arc(&core, app.dl.arc_name.trim(), "", None).map(|_| "Arc created");
                     app.dl.arc_name.clear();
                     app.report(r);
@@ -393,15 +394,15 @@ fn arcs(app: &mut App, ui: &mut egui::Ui) {
                     let _ = core.db.with(|c| c.execute("UPDATE story_arcs SET use_arc_folder=?2 WHERE id=?1", rusqlite::params![aid, folder]));
                     crate::db::bump_version();
                 }
-                if a.comicvine_id.is_some() && ui.button(t("series.refresh")).clicked() {
+                if a.comicvine_id.is_some() && dex_button(ui, t("series.refresh")).clicked() {
                     let j = crate::tasks::refresh_arc(&core, aid);
                     app.queued(j, "Refreshing the arc");
                 }
-                if ui.button(t("dl.arc_readlist")).clicked() {
+                if dex_button(ui, t("dl.arc_readlist")).clicked() {
                     let r = watch::arc_to_readlist(&core, aid).map(|_| "Created a read list in arc order");
                     app.report(r);
                 }
-                if ui.button(t("action.delete")).clicked() {
+                if dex_button(ui, t("action.delete")).clicked() {
                     let _ = core.db.with(|c| c.execute("DELETE FROM story_arcs WHERE id=?1", [aid]));
                     app.dl.arc_sel = None;
                     crate::db::bump_version();
@@ -419,7 +420,7 @@ fn arcs(app: &mut App, ui: &mut egui::Ui) {
                         ui.label(format!("#{}", i.number));
                         ui.label(RichText::new(&i.status).color(status_color(&i.status)));
                         if let Some(b) = i.book_id {
-                            if ui.small_button(t("book.read")).clicked() {
+                            if small_dex_button(ui, t("book.read")).clicked() {
                                 let ctx = ui.ctx().clone();
                                 app.open_reader(&ctx, b);
                             }
@@ -439,16 +440,16 @@ fn activity(app: &mut App, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(t("dl.manual_pp")).strong());
         ui.add(egui::TextEdit::singleline(&mut app.dl.pp_path).hint_text(t("dl.pp_hint")).desired_width(360.0));
-        if ui.button("📁").clicked() {
+        if dex_button(ui, "📁").clicked() {
             if let Some(p) = rfd::FileDialog::new().pick_folder() {
                 app.dl.pp_path = p.to_string_lossy().to_string();
             }
         }
-        if ui.button(t("dl.pp_run")).clicked() && !app.dl.pp_path.is_empty() {
+        if dex_button(ui, t("dl.pp_run")).clicked() && !app.dl.pp_path.is_empty() {
             let id = crate::tasks::post_process(&core, std::path::PathBuf::from(&app.dl.pp_path));
             app.queued(id, "Post-processing");
         }
-        if ui.button(t("dl.check_clients")).clicked() {
+        if dex_button(ui, t("dl.check_clients")).clicked() {
             let id = crate::tasks::poll_downloads(&core);
             app.queued(id, "Checking download clients");
         }
@@ -457,7 +458,7 @@ fn activity(app: &mut App, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(t("dl.torrent_add")).strong());
         let r = ui.add(egui::TextEdit::singleline(&mut app.dl.torrent_link).hint_text(t("dl.torrent_hint")).desired_width(360.0));
-        let go = ui.button(t("dl.torrent_add_btn")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+        let go = dex_button(ui, t("dl.torrent_add_btn")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
         if go && !app.dl.torrent_link.trim().is_empty() {
             let link = app.dl.torrent_link.trim().to_string();
             match crate::tasks::add_torrent(&core, crate::downloader::torrent::Source::Link(link), "") {
@@ -468,7 +469,7 @@ fn activity(app: &mut App, ui: &mut egui::Ui) {
                 Err(e) => app.toast_err(e),
             }
         }
-        if ui.button(t("dl.torrent_file")).clicked() {
+        if dex_button(ui, t("dl.torrent_file")).clicked() {
             if let Some(p) = rfd::FileDialog::new().add_filter("Torrent", &["torrent"]).pick_file() {
                 let label = p.file_stem().unwrap_or_default().to_string_lossy().to_string();
                 match std::fs::read(&p).map_err(|e| e.to_string()).and_then(|b| crate::tasks::add_torrent(&core, crate::downloader::torrent::Source::File(b), &label)) {
@@ -509,7 +510,7 @@ fn activity(app: &mut App, ui: &mut egui::Ui) {
                         }
                         if matches!(status.as_str(), "Snatched" | "Downloading") {
                             let paused = tor.state == "paused";
-                            if ui.small_button(if paused { t("dl.torrent_resume") } else { t("dl.torrent_pause") }).clicked() {
+                            if small_dex_button(ui, if paused { t("dl.torrent_resume") } else { t("dl.torrent_pause") }).clicked() {
                                 match crate::downloader::torrent::set_paused(&core, did, !paused) {
                                     Ok(_) => {}
                                     Err(e) => app.toast_err(e),
@@ -520,14 +521,14 @@ fn activity(app: &mut App, ui: &mut egui::Ui) {
                         live = true;
                     }
                     if builtin && matches!(status.as_str(), "Snatched" | "Downloading" | "Seeding") {
-                        if ui.small_button(t("dl.torrent_remove")).on_hover_text(t("dl.torrent_remove_help")).clicked() {
+                        if small_dex_button(ui, t("dl.torrent_remove")).on_hover_text(t("dl.torrent_remove_help")).clicked() {
                             match crate::downloader::torrent::remove_download(&core, did, true) {
                                 Ok(m) => app.toast(m),
                                 Err(e) => app.toast_err(e),
                             }
                         }
                     } else if status == "Snatched" || status == "Downloading" {
-                        if ui.small_button(t("dl.mark_failed")).clicked() {
+                        if small_dex_button(ui, t("dl.mark_failed")).clicked() {
                             crate::downloader::handle_failure(&core, did, "Marked as failed by you");
                         }
                     }
@@ -559,7 +560,7 @@ fn add(app: &mut App, ui: &mut egui::Ui) {
     let core = app.core.clone();
     ui.horizontal(|ui| {
         let r = ui.add(egui::TextEdit::singleline(&mut app.dl.query).hint_text(t("dl.add_hint")).desired_width(320.0));
-        let go = ui.button(t("action.search")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+        let go = dex_button(ui, t("action.search")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
         if go && app.dl.pending.is_none() && !app.dl.query.trim().is_empty() {
             let q = app.dl.query.clone();
             let c = core.clone();

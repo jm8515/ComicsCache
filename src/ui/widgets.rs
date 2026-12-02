@@ -8,6 +8,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+pub use super::buttons::{DexButton, Variant};
+
 /// The current ComiDex theme, turned into egui colours. Every screen reads colours from here
 /// (`pal()`), never from hard-coded values, so switching theme restyles the whole window.
 #[derive(Clone, Copy)]
@@ -35,6 +37,8 @@ pub struct Palette {
     pub on_container: Color32,
     pub chrome: Color32,
     pub on_chrome: Color32,
+    pub inverse: Color32,
+    pub on_inverse: Color32,
     pub reader_bg: Color32,
     pub reader_surface: Color32,
     pub reader_surface2: Color32,
@@ -81,6 +85,8 @@ impl Palette {
             on_container: c("md-sys-color-on-surface"),
             chrome: c("surface-chrome"),
             on_chrome: c("text-inverse"),
+            inverse: c("surface-inverse"),
+            on_inverse: c("text-inverse"),
             reader_bg: c("reader-bg"),
             reader_surface: c("reader-surface"),
             reader_surface2: c("reader-surface-2"),
@@ -454,9 +460,25 @@ pub fn muted(ui: &mut Ui, text: impl Into<String>) {
     ui.label(egui::RichText::new(text.into()).color(pal().muted));
 }
 
+/// The one main action of a view: a ComiDex primary (Pow Red) button.
 pub fn primary_button(ui: &mut Ui, text: &str) -> Response {
-    let p = pal();
-    ui.add(egui::Button::new(egui::RichText::new(text.to_uppercase()).color(p.on_accent).strong()).fill(p.accent).stroke(Stroke::new(p.border_thin, p.line)))
+    ui.add(DexButton::primary(text))
+}
+
+/// A ComiDex button that opens a drop-down menu (replaces `ui.menu_button`).
+pub fn dex_menu<R>(ui: &mut Ui, button: DexButton, add_contents: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+    let resp = ui.add(button);
+    egui::Popup::menu(&resp).show(add_contents).map(|r| r.inner)
+}
+
+/// An everyday action: a ComiDex outline button.
+pub fn dex_button(ui: &mut Ui, text: impl Into<String>) -> Response {
+    ui.add(DexButton::outline(text))
+}
+
+/// A row, toolbar or table-cell action: a small ComiDex outline button.
+pub fn small_dex_button(ui: &mut Ui, text: impl Into<String>) -> Response {
+    ui.add(DexButton::outline(text).small())
 }
 
 pub fn status_color(status: &str) -> Color32 {

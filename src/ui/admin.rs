@@ -21,10 +21,10 @@ pub fn show_jobs(app: &mut App, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         section_title(ui, t("nav.jobs"));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if app.is_admin() && ui.button(t("jobs.cancel_all")).clicked() {
+            if app.is_admin() && dex_button(ui, t("jobs.cancel_all")).clicked() {
                 app.core.jobs.cancel_all();
             }
-            if ui.button(t("jobs.clear")).clicked() {
+            if dex_button(ui, t("jobs.clear")).clicked() {
                 app.core.jobs.clear_finished();
             }
         });
@@ -43,7 +43,7 @@ pub fn show_jobs(app: &mut App, ui: &mut egui::Ui) {
                     ui.label(RichText::new(&j.kind).color(pal().muted));
                     ui.label(RichText::new(format!("{}s", j.elapsed.as_secs())).color(pal().muted));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if app.user.is_admin && ui.button(t("action.cancel")).clicked() {
+                        if app.user.is_admin && dex_button(ui, t("action.cancel")).clicked() {
                             app.core.jobs.cancel(j.id);
                         }
                     });
@@ -61,7 +61,7 @@ pub fn show_jobs(app: &mut App, ui: &mut egui::Ui) {
             ui.horizontal(|ui| {
                 ui.label(&j.title);
                 ui.label(RichText::new(&j.kind).color(pal().muted));
-                if app.user.is_admin && ui.small_button(t("action.cancel")).clicked() {
+                if app.user.is_admin && small_dex_button(ui, t("action.cancel")).clicked() {
                     app.core.jobs.cancel(j.id);
                 }
             });
@@ -109,38 +109,38 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
             frame_panel().show(ui, |ui| {
                 ui.label(RichText::new(t("maint.database")).strong().size(16.0));
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button(t("maint.backup")).clicked() {
+                    if dex_button(ui, t("maint.backup")).clicked() {
                         let p = crate::maintenance::default_backup_path(&core);
                         let _ = std::fs::create_dir_all(p.parent().unwrap());
                         let r = crate::maintenance::backup_database(&core, &p);
                         app.report(r);
                     }
-                    if ui.button(t("maint.backup_to")).clicked() {
+                    if dex_button(ui, t("maint.backup_to")).clicked() {
                         if let Some(p) = rfd::FileDialog::new().set_file_name("comicscache-backup.db").save_file() {
                             let r = crate::maintenance::backup_database(&core, &p);
                             app.report(r);
                         }
                     }
-                    if ui.button(t("maint.restore")).clicked() {
+                    if dex_button(ui, t("maint.restore")).clicked() {
                         if let Some(p) = rfd::FileDialog::new().add_filter("Backup", &["db"]).pick_file() {
                             app.confirm = Some(Confirm { title: t("maint.restore").into(), body: t("confirm.restore").into(), button: t("maint.restore").into(), action: ConfirmAction::RestoreBackup(p) });
                         }
                     }
                 });
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button(t("maint.export")).clicked() {
+                    if dex_button(ui, t("maint.export")).clicked() {
                         if let Some(p) = rfd::FileDialog::new().set_file_name("comicscache-export.json").save_file() {
                             let r = crate::maintenance::export_json(&core, &p);
                             app.report(r);
                         }
                     }
-                    if ui.button(t("maint.import")).clicked() {
+                    if dex_button(ui, t("maint.import")).clicked() {
                         if let Some(p) = rfd::FileDialog::new().add_filter("Export", &["json"]).pick_file() {
                             let r = crate::maintenance::import_json(&core, &p);
                             app.report(r);
                         }
                     }
-                    if ui.button(t("maint.reindex")).clicked() {
+                    if dex_button(ui, t("maint.reindex")).clicked() {
                         let r = crate::repo::rebuild_index(&core.db).map(|_| "Search index rebuilt");
                         app.report(r);
                     }
@@ -158,13 +158,13 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
                 ui.label(RichText::new(t("maint.files")).strong().size(16.0));
                 muted(ui, if core.settings().allow_file_changes { t("maint.changes_on") } else { t("maint.changes_off") });
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button(t("maint.convert")).clicked() {
+                    if dex_button(ui, t("maint.convert")).clicked() {
                         app.confirm = Some(Confirm { title: t("maint.convert").into(), body: t("confirm.convert").into(), button: t("maint.convert").into(), action: ConfirmAction::ConvertCbr(None) });
                     }
-                    if ui.button(t("maint.fix_ext")).clicked() {
+                    if dex_button(ui, t("maint.fix_ext")).clicked() {
                         app.confirm = Some(Confirm { title: t("maint.fix_ext").into(), body: t("confirm.fix_ext").into(), button: t("maint.fix_ext").into(), action: ConfirmAction::FixExtensions(None) });
                     }
-                    if ui.button(t("maint.thumbs")).clicked() {
+                    if dex_button(ui, t("maint.thumbs")).clicked() {
                         let id = crate::tasks::regenerate_thumbnails(&core, None);
                         app.thumbs.invalidate();
                         app.queued(id, "Thumbnails");
@@ -175,17 +175,17 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
             frame_panel().show(ui, |ui| {
                 ui.label(RichText::new(t("maint.support")).strong().size(16.0));
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button(t("maint.diag")).clicked() {
+                    if dex_button(ui, t("maint.diag")).clicked() {
                         if let Some(p) = rfd::FileDialog::new().set_file_name("comicscache-diagnostics.zip").save_file() {
                             let r = crate::maintenance::diagnostic_bundle(&core, &p);
                             app.report(r);
                         }
                     }
-                    if ui.button(t("maint.update")).clicked() {
+                    if dex_button(ui, t("maint.update")).clicked() {
                         let id = crate::tasks::update_check(&core);
                         app.queued(id, "Update check");
                     }
-                    if ui.button(t("maint.sysinfo")).clicked() {
+                    if dex_button(ui, t("maint.sysinfo")).clicked() {
                         app.admin.sysinfo = Some(serde_json::to_string_pretty(&crate::maintenance::system_info(&core)).unwrap_or_default());
                     }
                     ui.checkbox(&mut app.admin.show_logs, t("maint.logs"));
@@ -204,7 +204,7 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
                 for it in items.iter().take(30) {
                     ui.horizontal(|ui| {
                         ui.add(egui::Label::new(RichText::new(&it.original_path).size(12.5)).truncate());
-                        if ui.small_button(t("maint.restore_item")).clicked() {
+                        if small_dex_button(ui, t("maint.restore_item")).clicked() {
                             let r = crate::maintenance::restore(&core, it.id);
                             app.report(r);
                         }
@@ -213,7 +213,7 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
                 for (_, p) in missing.iter().take(10) {
                     ui.label(RichText::new(format!("⚠ {p}")).size(12.0).color(pal().muted));
                 }
-                if (!items.is_empty() || !missing.is_empty()) && ui.add(egui::Button::new(RichText::new(t("maint.empty_trash")).color(pal().bad))).clicked() {
+                if (!items.is_empty() || !missing.is_empty()) && ui.add(DexButton::outline(t("maint.empty_trash")).text_color(pal().bad)).clicked() {
                     app.confirm = Some(Confirm { title: t("maint.empty_trash").into(), body: t("confirm.empty_trash").into(), button: t("maint.empty_trash").into(), action: ConfirmAction::EmptyTrash });
                 }
             });
@@ -221,7 +221,7 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
             frame_panel().show(ui, |ui| {
                 ui.label(RichText::new(t("maint.dupes")).strong().size(16.0));
                 ui.horizontal(|ui| {
-                    if ui.button(t("maint.find_dupes")).clicked() && app.admin.dupes_pending.is_none() {
+                    if dex_button(ui, t("maint.find_dupes")).clicked() && app.admin.dupes_pending.is_none() {
                         let c = crate::tasks::core_arc(&core);
                         app.admin.dupes_pending = Some(Pending::spawn(ui.ctx(), move || crate::maintenance::find_duplicate_files(&c, &crate::jobs::JobCtx::detached())));
                     }
@@ -237,9 +237,12 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
                     for g in groups.iter().take(40) {
                         ui.label(RichText::new(format!("{} × {}", g.paths.len(), crate::repo::human_size(g.size))).color(pal().accent));
                         for (p, id) in g.paths.iter().zip(&g.book_ids) {
-                            if ui.link(RichText::new(p).size(12.0)).clicked() {
-                                open = Some(*id);
-                            }
+                            ui.horizontal(|ui| {
+                                if small_dex_button(ui, t("action.open")).clicked() {
+                                    open = Some(*id);
+                                }
+                                ui.label(RichText::new(p).size(12.0).monospace());
+                            });
                         }
                     }
                     if let Some(b) = open {
@@ -248,7 +251,7 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button(t("maint.hash_pages")).clicked() {
+                    if dex_button(ui, t("maint.hash_pages")).clicked() {
                         let id = crate::tasks::hash_pages(&core);
                         app.queued(id, "Hashing pages");
                     }
@@ -258,14 +261,14 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
                 for d in crate::maintenance::duplicate_pages(&core, app.admin.min_page_books).iter().take(20) {
                     ui.horizontal(|ui| {
                         ui.label(format!("{} {} · {}", d.count, t("stats.books"), crate::repo::human_size(d.size)));
-                        if ui.small_button(t("maint.view")).clicked() {
+                        if small_dex_button(ui, t("maint.view")).clicked() {
                             let ctx = ui.ctx().clone();
                             app.open_reader(&ctx, d.example_book);
                             if let Some(r) = app.reader.as_mut() {
                                 r.jump(d.example_index as usize);
                             }
                         }
-                        if ui.small_button(RichText::new(t("maint.remove_page")).color(pal().bad)).clicked() {
+                        if ui.add(DexButton::outline(t("maint.remove_page")).small().text_color(pal().bad)).clicked() {
                             app.confirm = Some(Confirm { title: t("maint.remove_page").into(), body: format!("{} {}", t("confirm.remove_page"), d.count), button: t("action.remove").into(), action: ConfirmAction::RemoveDuplicatePage(d.hash.clone()) });
                         }
                     });

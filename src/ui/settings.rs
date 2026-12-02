@@ -168,7 +168,7 @@ fn folder(ui: &mut egui::Ui, label: &str, v: &mut String) {
     row(ui, label, |ui| {
         ui.horizontal(|ui| {
             ui.add(egui::TextEdit::singleline(v).desired_width(330.0));
-            if ui.button("📁").clicked() {
+            if dex_button(ui, "📁").clicked() {
                 if let Some(p) = rfd::FileDialog::new().pick_folder() {
                     *v = p.to_string_lossy().to_string();
                 }
@@ -392,7 +392,7 @@ fn save_button(app: &mut App, ui: &mut egui::Ui) -> bool {
             saved = r.is_ok();
             app.report(r);
         }
-        if ui.button(t("set.revert")).clicked() {
+        if dex_button(ui, t("set.revert")).clicked() {
             app.settings_ui.draft = app.core.settings();
         }
     });
@@ -438,17 +438,17 @@ fn libraries(app: &mut App, ui: &mut egui::Ui) {
                     muted(ui, format!("{}: {}", t("set.last_scan"), l.last_scan.clone().unwrap_or_else(|| "—".into())));
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new(RichText::new(t("action.remove")).color(pal().bad))).clicked() {
+                    if ui.add(DexButton::outline(t("action.remove")).text_color(pal().bad)).clicked() {
                         app.confirm = Some(Confirm { title: t("set.remove_lib").into(), body: format!("{}\n{}", l.name, t("confirm.remove_lib")), button: t("action.remove").into(), action: ConfirmAction::DeleteLibrary(l.id) });
                     }
-                    if ui.button(t("action.edit")).clicked() {
+                    if dex_button(ui, t("action.edit")).clicked() {
                         app.settings_ui.lib_edit = Some(l.clone());
                     }
-                    if ui.button(t("set.match_cv")).on_hover_text(t("set.match_cv_help")).clicked() {
+                    if dex_button(ui, t("set.match_cv")).on_hover_text(t("set.match_cv_help")).clicked() {
                         let id = crate::tasks::match_library(&core, l.id, true);
                         app.queued(id, "Matching to ComicVine");
                     }
-                    if ui.button(t("set.read_isbn")).clicked() {
+                    if dex_button(ui, t("set.read_isbn")).clicked() {
                         let id = crate::tasks::isbn_scan(&core, l.id);
                         app.queued(id, "Reading ISBN barcodes");
                     }
@@ -483,7 +483,7 @@ fn libraries(app: &mut App, ui: &mut egui::Ui) {
                     keep = r.is_err();
                     app.report(r);
                 }
-                if ui.button(t("action.cancel")).clicked() {
+                if dex_button(ui, t("action.cancel")).clicked() {
                     keep = false;
                 }
                 if keep {
@@ -525,10 +525,10 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
                 }
                 muted(ui, limits.join(" · "));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if u.id != app.user.id && ui.add(egui::Button::new(RichText::new(t("action.delete")).color(pal().bad))).clicked() {
+                    if u.id != app.user.id && ui.add(DexButton::outline(t("action.delete")).text_color(pal().bad)).clicked() {
                         app.confirm = Some(Confirm { title: t("set.delete_user").into(), body: u.username.clone(), button: t("action.delete").into(), action: ConfirmAction::DeleteUser(u.id) });
                     }
-                    if ui.button(t("action.edit")).clicked() {
+                    if dex_button(ui, t("action.edit")).clicked() {
                         app.settings_ui.user_edit = Some(u.clone());
                         app.settings_ui.shown_key = None;
                         app.settings_ui.reset_rule_editor();
@@ -611,7 +611,7 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
                     }
                     app.report(r);
                 }
-                if ui.button(t("action.close")).clicked() {
+                if dex_button(ui, t("action.close")).clicked() {
                     keep = false;
                 }
             });
@@ -636,14 +636,14 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
             for k in crate::auth::list_api_keys(&core.db, u.id) {
                 ui.horizontal(|ui| {
                     ui.label(format!("{}  {}…  {}", k.name, k.prefix, k.last_used.clone().map(|l| format!("used {l}")).unwrap_or_else(|| "never used".into())));
-                    if ui.small_button(t("action.delete")).clicked() {
+                    if small_dex_button(ui, t("action.delete")).clicked() {
                         crate::auth::delete_api_key(&core.db, k.id);
                     }
                 });
             }
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut app.settings_ui.new_key_name).hint_text(t("set.key_name")).desired_width(200.0));
-                if ui.button(t("set.new_key")).clicked() {
+                if dex_button(ui, t("set.new_key")).clicked() {
                     let name = if app.settings_ui.new_key_name.is_empty() { "API key".to_string() } else { app.settings_ui.new_key_name.clone() };
                     match crate::auth::create_api_key(&core.db, u.id, &name) {
                         Ok(k) => app.settings_ui.shown_key = Some(k),
@@ -654,7 +654,7 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
             if let Some(k) = app.settings_ui.shown_key.clone() {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(&k).monospace().color(pal().accent));
-                    if ui.button(t("set.copy")).clicked() {
+                    if dex_button(ui, t("set.copy")).clicked() {
                         ui.ctx().copy_text(k.clone());
                     }
                 });
@@ -715,10 +715,10 @@ fn groups_tab(app: &mut App, ui: &mut egui::Ui) {
                 }
                 muted(ui, info.join(" · "));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new(RichText::new(t("action.delete")).color(pal().bad))).clicked() {
+                    if ui.add(DexButton::outline(t("action.delete")).text_color(pal().bad)).clicked() {
                         app.confirm = Some(Confirm { title: t("group.delete").into(), body: format!("{}\n{}", g.name, t("group.delete_body")), button: t("action.delete").into(), action: ConfirmAction::DeleteGroup(g.id) });
                     }
-                    if ui.button(t("action.edit")).clicked() {
+                    if dex_button(ui, t("action.edit")).clicked() {
                         app.settings_ui.group_edit = Some(g.clone());
                         app.settings_ui.reset_rule_editor();
                     }
@@ -759,7 +759,7 @@ fn groups_tab(app: &mut App, ui: &mut egui::Ui) {
                             .map(|_| "Saved");
                         app.report(r);
                     }
-                    if ui.button(t("action.close")).clicked() {
+                    if dex_button(ui, t("action.close")).clicked() {
                         keep = false;
                     }
                 });
@@ -817,7 +817,7 @@ fn rule_editor(app: &mut App, ui: &mut egui::Ui, owner: Owner, rules: &[Rule], a
             ui.label(RichText::new(word).strong().color(colour));
             ui.label(format!("{}: {}", t(r.field.i18n_key()), groups::describe_value(db, r)));
             if own {
-                if ui.small_button(t("action.remove")).clicked() {
+                if small_dex_button(ui, t("action.remove")).clicked() {
                     match groups::delete_rule(db, owner, r.id) {
                         Ok(_) => changed = true,
                         Err(e) => app.toast_err(e.to_string()),
@@ -915,7 +915,7 @@ fn rule_editor(app: &mut App, ui: &mut egui::Ui, owner: Owner, rules: &[Rule], a
             let mut picked = None;
             for (id, name) in &d.hits {
                 ui.horizontal(|ui| {
-                    if ui.small_button(t("rule.pick")).clicked() {
+                    if small_dex_button(ui, t("rule.pick")).clicked() {
                         picked = Some((*id, name.clone()));
                     }
                     ui.label(name);
@@ -945,7 +945,7 @@ fn rule_editor(app: &mut App, ui: &mut egui::Ui, owner: Owner, rules: &[Rule], a
                 ui.horizontal_wrapped(|ui| {
                     muted(ui, t("rule.in_library"));
                     for k in matches {
-                        if ui.small_button(k.as_str()).clicked() {
+                        if small_dex_button(ui, k.as_str()).clicked() {
                             d.value = k.clone();
                         }
                     }
@@ -987,14 +987,14 @@ fn indexers_tab(app: &mut App, ui: &mut egui::Ui) {
             ui.label(RichText::new(if ix.enabled { "✔" } else { "○" }).color(if ix.enabled { pal().good } else { pal().muted }));
             ui.label(RichText::new(&ix.name).strong());
             muted(ui, format!("{} · {} · priority {}{}", ix.kind, ix.url, ix.priority, if ix.source == "prowlarr" { " · from Prowlarr" } else { "" }));
-            if ui.small_button(t("action.test")).clicked() && app.settings_ui.test.is_none() {
+            if small_dex_button(ui, t("action.test")).clicked() && app.settings_ui.test.is_none() {
                 let ix2 = ix.clone();
                 app.settings_ui.test = Some(Pending::spawn(ui.ctx(), move || indexers::test(&ix2)));
             }
-            if ui.small_button(t("action.edit")).clicked() {
+            if small_dex_button(ui, t("action.edit")).clicked() {
                 app.settings_ui.ix_edit = Some(ix.clone());
             }
-            if ui.small_button(t("action.delete")).clicked() {
+            if small_dex_button(ui, t("action.delete")).clicked() {
                 indexers::delete(&core.db, ix.id);
             }
         });
@@ -1038,7 +1038,7 @@ fn indexers_tab(app: &mut App, ui: &mut egui::Ui) {
                     keep = r.is_err();
                     app.report(r);
                 }
-                if ui.button(t("action.cancel")).clicked() {
+                if dex_button(ui, t("action.cancel")).clicked() {
                     keep = false;
                 }
             });
@@ -1058,11 +1058,11 @@ fn indexers_tab(app: &mut App, ui: &mut egui::Ui) {
             });
         }
         ui.horizontal(|ui| {
-            if ui.button(t("action.save")).clicked() {
+            if dex_button(ui, t("action.save")).clicked() {
                 let r = core.save_settings(app.settings_ui.draft.clone()).map(|_| "Saved");
                 app.report(r);
             }
-            if ui.button(t("set.sync_prowlarr")).clicked() {
+            if dex_button(ui, t("set.sync_prowlarr")).clicked() {
                 let _ = core.save_settings(app.settings_ui.draft.clone());
                 let id = crate::tasks::prowlarr_sync(&core);
                 app.queued(id, "Prowlarr sync");
@@ -1078,17 +1078,17 @@ fn clients_tab(app: &mut App, ui: &mut egui::Ui) {
             ui.label(RichText::new(if cl.enabled { "✔" } else { "○" }).color(if cl.enabled { pal().good } else { pal().muted }));
             ui.label(RichText::new(&cl.name).strong());
             muted(ui, format!("{} · {}", clients::KINDS.iter().find(|k| k.0 == cl.kind).map(|k| k.1).unwrap_or(""), if clients::is_folder_kind(&cl.kind) { &cl.directory } else { &cl.url }));
-            if ui.small_button(t("action.test")).clicked() && app.settings_ui.test.is_none() {
+            if small_dex_button(ui, t("action.test")).clicked() && app.settings_ui.test.is_none() {
                 let c2 = cl.clone();
                 app.settings_ui.test = Some(Pending::spawn(ui.ctx(), move || clients::test(&c2)));
             }
-            if ui.small_button(t("action.edit")).clicked() {
+            if small_dex_button(ui, t("action.edit")).clicked() {
                 app.settings_ui.cl_edit = Some(cl.clone());
             }
-            if ui.add(egui::Button::new(RichText::new(format!("❓ {}", t("help.setup_guide"))).color(pal().accent).size(13.0)).frame(false)).clicked() {
+            if ui.add(DexButton::outline(format!("❓ {}", t("help.setup_guide"))).small()).clicked() {
                 app.open_help(&cl.kind);
             }
-            if ui.small_button(t("action.delete")).clicked() {
+            if small_dex_button(ui, t("action.delete")).clicked() {
                 clients::delete(&core.db, cl.id);
             }
         });
@@ -1102,7 +1102,7 @@ fn clients_tab(app: &mut App, ui: &mut egui::Ui) {
         }
         ui.label(RichText::new(t("help.guides_for")).color(pal().muted));
         for (kind, label, _) in clients::KINDS {
-            if ui.add(egui::Button::new(RichText::new(format!("❓ {label}")).color(pal().accent).size(13.0)).frame(false)).clicked() {
+            if ui.add(DexButton::outline(format!("❓ {label}")).small()).clicked() {
                 app.open_help(kind);
             }
         }
@@ -1160,7 +1160,7 @@ fn clients_tab(app: &mut App, ui: &mut egui::Ui) {
                     keep = r.is_err();
                     app.report(r);
                 }
-                if ui.button(t("action.cancel")).clicked() {
+                if dex_button(ui, t("action.cancel")).clicked() {
                     keep = false;
                 }
             });
@@ -1180,14 +1180,14 @@ fn notifications_tab(app: &mut App, ui: &mut egui::Ui) {
             ui.label(RichText::new(&n.name).strong());
             let evs: Vec<&str> = [(n.on_snatch, "snatches"), (n.on_download, "downloads"), (n.on_fail, "failures")].iter().filter(|x| x.0).map(|x| x.1).collect();
             muted(ui, format!("{} · {}", n.kind, evs.join(", ")));
-            if ui.small_button(t("action.test")).clicked() && app.settings_ui.test.is_none() {
+            if small_dex_button(ui, t("action.test")).clicked() && app.settings_ui.test.is_none() {
                 let n2 = n.clone();
                 app.settings_ui.test = Some(Pending::spawn(ui.ctx(), move || crate::notify::deliver(&n2, crate::notify::Event::Test, "This is a test notification from ComicsCache").map(|_| "Test sent".to_string())));
             }
-            if ui.small_button(t("action.edit")).clicked() {
+            if small_dex_button(ui, t("action.edit")).clicked() {
                 app.settings_ui.n_edit = Some(n.clone());
             }
-            if ui.small_button(t("action.delete")).clicked() {
+            if small_dex_button(ui, t("action.delete")).clicked() {
                 crate::notify::delete(&core, n.id);
             }
         });
@@ -1231,7 +1231,7 @@ fn notifications_tab(app: &mut App, ui: &mut egui::Ui) {
                     keep = r.is_err();
                     app.report(r);
                 }
-                if ui.button(t("action.cancel")).clicked() {
+                if dex_button(ui, t("action.cancel")).clicked() {
                     keep = false;
                 }
             });

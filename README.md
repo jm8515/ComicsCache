@@ -117,11 +117,18 @@ The rules are in the REST API too (`/api/v2/groups`, `/api/v2/users/{id}/rules`,
 
 ### Look and themes
 
-Both the desktop window and the web app use the **ComiDex** design system (in `src/design-system/`):
+The desktop window, the web app and the Android app all use the **ComiDex** design system (in `src/design-system/`):
 newsprint paper, thick black ink borders, hard offset shadows and four-colour comic inks. It has 8 themes:
 Light, Noir, Steel, Bolt, Knight, Wildcard, Tycoon and Carnival. Pick the desktop theme under
 **Settings › Interface › Theme**. In the web app, use the **Theme** menu in the top bar (each browser
 remembers its own choice). The reader stays dark in every theme.
+
+Every action is a ComiDex button, never a bare text link: a chunky ink border, a hard ink shadow that grows
+when you hover and drops when you press, and uppercase labels. There are five kinds, the same on every
+platform: **primary** (red, the one main action of a screen), **secondary** (yellow, also used while jobs are
+running), **outline** (paper, the everyday button), **ink** (black) and **ghost** (no border). In the desktop
+code they are `DexButton` in `src/ui/buttons.rs`; on Android, `DexButton` in `ui/theme/DexButton.kt`; the web
+pages use the `button` / `.btn` styles.
 
 ## The Android app
 

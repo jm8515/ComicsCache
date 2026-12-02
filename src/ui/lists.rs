@@ -61,7 +61,7 @@ pub fn show_collections(app: &mut App, ui: &mut egui::Ui) {
             if app.is_admin() {
                 ui.add_space(8.0);
                 ui.add(egui::TextEdit::singleline(&mut app.lists.new_name).hint_text(t("lists.new_collection")).desired_width(220.0));
-                if ui.button(t("lists.create")).clicked() {
+                if dex_button(ui, t("lists.create")).clicked() {
                     let r = crate::repo::create_collection(&app.core.db, &app.lists.new_name);
                     match r {
                         Ok(id) => {
@@ -80,7 +80,7 @@ pub fn show_collections(app: &mut App, ui: &mut egui::Ui) {
                 if let Some(c) = app.lists.collections.iter().find(|c| c.id == cid).cloned() {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(&c.name).size(18.0).strong());
-                        if app.is_admin() && ui.button(t("action.delete")).clicked() {
+                        if app.is_admin() && dex_button(ui, t("action.delete")).clicked() {
                             app.confirm = Some(Confirm { title: t("lists.delete_collection").into(), body: c.name.clone(), button: t("action.delete").into(), action: ConfirmAction::DeleteCollection(cid) });
                         }
                     });
@@ -128,7 +128,7 @@ pub fn show_readlists(app: &mut App, ui: &mut egui::Ui) {
             if app.is_admin() {
                 ui.add_space(8.0);
                 ui.add(egui::TextEdit::singleline(&mut app.lists.new_name).hint_text(t("lists.new_readlist")).desired_width(220.0));
-                if ui.button(t("lists.create")).clicked() {
+                if dex_button(ui, t("lists.create")).clicked() {
                     match crate::repo::create_readlist(&app.core.db, &app.lists.new_name, "") {
                         Ok(id) => {
                             app.lists.selected_readlist = Some(id);
@@ -137,7 +137,7 @@ pub fn show_readlists(app: &mut App, ui: &mut egui::Ui) {
                         Err(e) => app.toast_err(e),
                     }
                 }
-                if ui.button(t("lists.import_cbl")).clicked() {
+                if dex_button(ui, t("lists.import_cbl")).clicked() {
                     if let Some(p) = rfd::FileDialog::new().add_filter("ComicRack reading list", &["cbl"]).pick_file() {
                         let r = std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|raw| crate::tasks::import_cbl_text(&app.core, &raw));
                         app.report(r);
@@ -158,14 +158,14 @@ pub fn show_readlists(app: &mut App, ui: &mut egui::Ui) {
                         app.open_reader(&ctx, b);
                     }
                 }
-                if ui.button(t("series.download")).clicked() {
+                if dex_button(ui, t("series.download")).clicked() {
                     if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                         let books: Vec<Book> = app.lists.rl_books.iter().map(|b| b.book.clone()).collect();
                         let id = super::series::copy_books_job(&app.core, &l.name, books, dir);
                         app.queued(id, "Copying the read list");
                     }
                 }
-                if app.is_admin() && ui.button(t("action.delete")).clicked() {
+                if app.is_admin() && dex_button(ui, t("action.delete")).clicked() {
                     app.confirm = Some(Confirm { title: t("lists.delete_readlist").into(), body: l.name.clone(), button: t("action.delete").into(), action: ConfirmAction::DeleteReadList(rid) });
                 }
             });
@@ -200,17 +200,17 @@ pub fn show_readlists(app: &mut App, ui: &mut egui::Ui) {
                             });
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 if app.user.is_admin {
-                                    if ui.small_button("🗑").on_hover_text(t("lists.remove")).clicked() {
+                                    if small_dex_button(ui, "🗑").on_hover_text(t("lists.remove")).clicked() {
                                         action = Some((b.book.id, "remove"));
                                     }
-                                    if ui.small_button("⬇").clicked() {
+                                    if small_dex_button(ui, "⬇").clicked() {
                                         action = Some((b.book.id, "down"));
                                     }
-                                    if ui.small_button("⬆").clicked() {
+                                    if small_dex_button(ui, "⬆").clicked() {
                                         action = Some((b.book.id, "up"));
                                     }
                                 }
-                                if ui.small_button(t("book.read")).clicked() {
+                                if small_dex_button(ui, t("book.read")).clicked() {
                                     action = Some((b.book.id, "read"));
                                 }
                             });

@@ -21,6 +21,9 @@ class ThemeTest {
         // Every theme has every colour the app's Material theme reads.
         val needed = listOf("md-sys-color-primary", "md-sys-color-on-primary", "md-sys-color-surface", "md-sys-color-on-surface", "md-sys-color-outline", "accent-secondary", "reader-bg", "border-ink", "shadow-color")
         for (t in themes) for (n in needed) t.color(n)
+        // ...and every colour the ComiDex buttons (DexButton) paint with.
+        val button = listOf("accent-primary", "text-on-accent", "text-on-yellow", "surface-card", "text-primary", "surface-inverse", "text-inverse")
+        for (t in themes) for (n in button) t.color(n)
     }
 
     @Test

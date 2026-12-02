@@ -2,6 +2,7 @@
 
 package app.comiccollect.android.ui
 
+import app.comiccollect.android.ui.theme.DexButton
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -42,7 +43,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -356,10 +356,10 @@ private fun IssuesList(seriesId: Long, admin: Boolean) {
                             Icon(Icons.Default.Check, contentDescription = "Owned", tint = dex.success)
                         } else if (admin) {
                             if (i.status == "Wanted") {
-                                TextButton(onClick = { scope.act(g) { c.api.searchIssue(i.id) } }) { Text("SEARCH") }
-                                TextButton(onClick = { scope.act(g, "Skipped #${i.number}", after = { issues.reload() }) { c.api.setIssueStatus(i.id, "Skipped") } }) { Text("SKIP") }
+                                DexButton("SEARCH", onClick = { scope.act(g) { c.api.searchIssue(i.id) } }, small = true)
+                                DexButton("SKIP", onClick = { scope.act(g, "Skipped #${i.number}", after = { issues.reload() }) { c.api.setIssueStatus(i.id, "Skipped") } }, small = true)
                             } else {
-                                TextButton(onClick = { scope.act(g, "Wanted #${i.number}", after = { issues.reload() }) { c.api.setIssueStatus(i.id, "Wanted") } }) { Text("WANT") }
+                                DexButton("WANT", onClick = { scope.act(g, "Wanted #${i.number}", after = { issues.reload() }) { c.api.setIssueStatus(i.id, "Wanted") } }, small = true)
                             }
                         }
                     },
@@ -418,7 +418,7 @@ private fun ComicVineDialog(s: Series, onDismiss: () -> Unit, onPick: (ComicVine
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { picked = null }) { Text("BACK") } },
+            dismissButton = { DexButton("BACK", onClick = { picked = null }) },
         )
         return
     }
@@ -450,7 +450,7 @@ private fun ComicVineDialog(s: Series, onDismiss: () -> Unit, onPick: (ComicVine
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL") } },
+        dismissButton = { DexButton("CANCEL", onClick = onDismiss) },
     )
 }
 
@@ -486,11 +486,11 @@ fun AddToCollectionDialog(seriesId: Long, onDismiss: () -> Unit, onChanged: () -
                             scope.act(g, "Added to ${col.name}", after = onChanged) { c.api.addToCollection(col.id, seriesId) }
                         })
                     }
-                    item { TextButton(onClick = { naming = true }) { Text("NEW COLLECTION") } }
+                    item { DexButton("NEW COLLECTION", onClick = { naming = true }, small = true) }
                 }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL") } },
+        dismissButton = { DexButton("CANCEL", onClick = onDismiss) },
     )
 }

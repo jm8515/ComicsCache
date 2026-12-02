@@ -1,5 +1,6 @@
 package app.comiccollect.android.ui.manage
 
+import app.comiccollect.android.ui.theme.DexButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -337,7 +337,7 @@ fun PullListScreen() {
                         if (seriesId != null) Modifier.clickable { nav.series(seriesId) } else Modifier,
                     ) {
                         if (seriesId == null && !r.str("comicvine_volume_id").isNullOrBlank()) {
-                            TextButton(onClick = { watching = r }) { Text("WATCH") }
+                            DexButton("WATCH", onClick = { watching = r }, small = true)
                         }
                     }
                 }
