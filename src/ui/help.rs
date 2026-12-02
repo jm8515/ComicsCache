@@ -15,7 +15,7 @@ pub struct State {
 
 /// A clearly visible button that opens the guide at a section.
 pub fn help_link(app: &mut App, ui: &mut egui::Ui, section: &str, label: &str) {
-    let b = egui::Button::new(RichText::new(format!("❓ {label}")).color(pal().accent).strong()).fill(pal().accent_dim.gamma_multiply(0.5)).stroke(egui::Stroke::new(1.0_f32, pal().accent));
+    let b = DexButton::outline(format!("❓ {label}")).small();
     if ui.add(b).on_hover_text(t("help.open_guide")).clicked() {
         app.open_help(section);
     }
@@ -47,7 +47,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, id: &str) {
         section_title(ui, t("help.title"));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let has_server = app.core.server_url.lock().unwrap().is_some();
-            if has_server && ui.link(RichText::new(format!("{} ↗", t("help.in_browser"))).color(pal().accent)).clicked() {
+            if has_server && ui.add(DexButton::outline(format!("{} ↗", t("help.in_browser"))).small()).clicked() {
                 app.open_web(&format!("#/help/{}", current.id));
             }
         });

@@ -165,7 +165,10 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☐ (optional) Tray app. The desktop window already runs the server while open; a tray icon isn't built.
 - ☑ Ready for translation: interface text comes from `i18n/en.json`; drop `<code>.json` files into the data
   folder's `i18n` folder. A test checks every key has English text.
-- ☑ ComiDex design system: one set of tokens styles the desktop window and the web app, with 8 switchable themes.
+- ☑ ComiDex design system: one set of tokens styles the desktop window, the web app and the Android app, with 8
+  switchable themes.
+- ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
+  (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
 - ☑ Update check (daily, configurable feed) with a notice in the top bar.
 - ☑ Maintenance mode, database backup / restore, JSON export / import.
 - ☑ One-click diagnostic bundle (sanitised settings, system info, job log, redacted logs).

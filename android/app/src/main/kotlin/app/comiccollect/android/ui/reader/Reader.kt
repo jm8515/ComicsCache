@@ -1,5 +1,6 @@
 package app.comiccollect.android.ui.reader
 
+import app.comiccollect.android.ui.theme.DexButton
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -55,7 +56,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -737,7 +737,7 @@ private fun TextView(
                         } else {
                             end(Modifier.fillMaxWidth())
                         }
-                        if (chapter > 0) TextButton(onClick = { chapter -= 1; restore = 0f }) { Text("PREVIOUS CHAPTER", color = dex.readerTextMuted) }
+                        if (chapter > 0) DexButton("PREVIOUS CHAPTER", onClick = { chapter -= 1; restore = 0f }, small = true)
                     }
                 }
             }

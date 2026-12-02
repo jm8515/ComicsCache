@@ -1,5 +1,6 @@
 package app.comiccollect.android.ui.manage
 
+import app.comiccollect.android.ui.theme.DexButton
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -27,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -288,7 +288,7 @@ fun ApiKeysScreen() {
                 }
             },
             confirmButton = { Button(onClick = { context.copy("ComicsCache API key", key); g.say("Copied the key") }) { Text("COPY") } },
-            dismissButton = { TextButton(onClick = { shown = null }) { Text("DONE") } },
+            dismissButton = { DexButton("DONE", onClick = { shown = null }) },
         )
     }
     delete?.let { k ->
