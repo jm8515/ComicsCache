@@ -22,7 +22,7 @@ egui = { version = "0.37", features = ["monochrome_emoji_fonts"], optional = tru
 rfd = { version = "0.18", optional = true }
 
 # Storage
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 
 # Files, archives, images
 zip = { version = "9", default-features = false, features = ["deflate"] }
@@ -33,7 +33,7 @@ walkdir = "2"
 roxmltree = "0.20"
 
 # Security
-argon2 = "0.5"
+argon2 = "0.6"
 chacha20poly1305 = "0.10"
 sha2 = "0.11"
 rand = "0.10"
@@ -53,7 +53,7 @@ serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
 crossbeam-channel = "0.5"
 regex = "1"
-dirs = "5"
+dirs = "7"
 log = "0.4"
 
 [dev-dependencies]
