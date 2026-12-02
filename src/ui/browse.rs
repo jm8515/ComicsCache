@@ -88,7 +88,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         if let Some(lid) = app.browse.filter.library_id {
             if app.is_admin() {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button(t("library.scan")).clicked() {
+                    if dex_button(ui, t("library.scan")).clicked() {
                         let id = crate::tasks::scan_library(&app.core, lid);
                         app.queued(id, "Library scan");
                     }
@@ -117,7 +117,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         if is_admin {
             ui.checkbox(&mut f.monitored_only, t("filter.watched"));
         }
-        if ui.button(t("filter.clear")).clicked() {
+        if dex_button(ui, t("filter.clear")).clicked() {
             let lib = f.library_id;
             let q = if searching { f.query.clone() } else { String::new() };
             *f = SeriesFilter { library_id: lib, query: q, ..Default::default() };
@@ -160,12 +160,12 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let pages = (app.browse.total + PAGE_SIZE - 1) / PAGE_SIZE;
     if pages > 1 {
         ui.horizontal(|ui| {
-            if ui.add_enabled(app.browse.page > 0, egui::Button::new("◀")).clicked() {
+            if ui.add_enabled(app.browse.page > 0, DexButton::icon(Variant::Outline, "◀")).clicked() {
                 app.browse.page -= 1;
                 app.browse.dirty = true;
             }
             ui.label(format!("{} {} / {}", t("pager.page"), app.browse.page + 1, pages));
-            if ui.add_enabled(app.browse.page + 1 < pages, egui::Button::new("▶")).clicked() {
+            if ui.add_enabled(app.browse.page + 1 < pages, DexButton::icon(Variant::Outline, "▶")).clicked() {
                 app.browse.page += 1;
                 app.browse.dirty = true;
             }

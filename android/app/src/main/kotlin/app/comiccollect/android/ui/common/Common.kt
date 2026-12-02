@@ -2,6 +2,7 @@
 
 package app.comiccollect.android.ui.common
 
+import app.comiccollect.android.ui.theme.DexButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +42,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -321,7 +321,7 @@ fun ConfirmDialog(
                 colors = if (danger) ButtonDefaults.buttonColors(containerColor = dex.danger, contentColor = dex.textOnAccent) else ButtonDefaults.buttonColors(),
             ) { Text(confirm.uppercase()) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL") } },
+        dismissButton = { DexButton("CANCEL", onClick = onDismiss) },
     )
 }
 
@@ -353,7 +353,7 @@ fun FormDialog(title: String, fields: List<Field>, submit: String = "Save", onDi
             }
         },
         confirmButton = { Button(onClick = { onDismiss(); onSubmit(values.toMap()) }) { Text(submit.uppercase()) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL") } },
+        dismissButton = { DexButton("CANCEL", onClick = onDismiss) },
     )
 }
 

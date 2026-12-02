@@ -2,6 +2,7 @@
 
 package app.comiccollect.android.ui
 
+import app.comiccollect.android.ui.theme.DexButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -365,7 +366,7 @@ fun LibraryScreen() {
                         loading -> CircularProgressIndicator()
                         error != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(error.orEmpty(), color = dex.danger)
-                            androidx.compose.material3.TextButton(onClick = { retry++ }) { Text("TRY AGAIN") }
+                            DexButton("TRY AGAIN", onClick = { retry++ }, small = true)
                         }
                         total == 0L -> Text("No series match.", fontWeight = FontWeight.Bold)
                     }

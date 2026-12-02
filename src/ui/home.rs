@@ -73,7 +73,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 ui.label(RichText::new(t("home.first_password")).strong());
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(crate::secrets::decrypt(&enc)).monospace().size(18.0).color(pal().accent));
-                    if ui.button(t("action.ok")).clicked() {
+                    if dex_button(ui, t("action.ok")).clicked() {
                         let _ = app.core.db.with(|c| c.execute("DELETE FROM settings WHERE key='first_run_password'", []));
                     }
                 });
@@ -90,7 +90,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                         app.settings_ui.tab = super::settings::Tab::Libraries;
                         app.go(Page::Settings);
                     }
-                    if app.is_admin() && ui.button(t("home.empty.sample")).clicked() {
+                    if app.is_admin() && dex_button(ui, t("home.empty.sample")).clicked() {
                         let r = crate::create_sample_library(&app.core);
                         app.report(r);
                     }
