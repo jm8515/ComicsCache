@@ -8,7 +8,12 @@ plugins {
 
 android {
     namespace = "app.comiccollect.android"
-    compileSdk = 37
+    // Compose 1.13 (BOM 2026.11.01) needs the 37.1 minor SDK release to compile against.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "app.comiccollect.android"
