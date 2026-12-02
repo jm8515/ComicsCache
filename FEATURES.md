@@ -158,6 +158,9 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ “Open the web app” link in the desktop window, which opens the browser already signed in.
 - ◐ Windows (built and run), Linux, macOS, Raspberry Pi/ARM (portable Rust). GitHub Actions builds and tests it on
   Linux and builds it on Windows for every change; macOS and ARM not yet built.
+- ☑ Windows installer (Inno Setup): GitHub Actions builds a setup .exe with a Start menu shortcut, optional desktop
+  shortcut and uninstaller, tests installing and uninstalling it, and attaches it to published releases. Not
+  code-signed yet; the library in `%APPDATA%\ComicsCache` is never touched by install or uninstall.
 - ◐ Docker image (amd64 + arm64 via `docker buildx`) and sample `docker-compose.yml` (not built here: no Docker
   on this machine). The build context now includes the `help/` pictures the program embeds.
 - ☑ `deploy/` folder: step-by-step Docker, Docker Compose, Podman and Podman Quadlet (systemd) instructions, a

@@ -1,0 +1,152 @@
+# Builds the Windows setup .exe for the desktop app (installer/windows/comicscache.iss) with Inno Setup.
+# Nobody needs Rust to use it: it installs the finished comiccollect.exe, a Start menu shortcut, an optional
+# desktop shortcut and an uninstaller. Each run keeps the installer as a download (Actions tab > this run >
+# Artifacts > comicscache-windows-installer). When a GitHub release is published, the installer is also attached
+# to that release. The installer is not code-signed, so Windows SmartScreen warns the first time it runs.
+name: Windows installer
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "help/**"
+      - "i18n/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "LICENSE"
+      - "installer/windows/**"
+      - ".github/workflows/windows-installer.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "help/**"
+      - "i18n/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "LICENSE"
+      - "installer/windows/**"
+      - ".github/workflows/windows-installer.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # Link the C runtime into the .exe so it runs on PCs without the Visual C++ Redistributable.
+  RUSTFLAGS: "-C target-feature=+crt-static"
+
+jobs:
+  build:
+    name: Build setup .exe
+    runs-on: windows-latest
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: installer
+
+      - name: Work out the version
+        id: version
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "release") {
+            $v = "${{ github.event.release.tag_name }}" -replace '^v', ''
+          } else {
+            $m = Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
+            $v = $m.Matches[0].Groups[1].Value
+          }
+          if ($v -notmatch '^\d+\.\d+\.\d+') { throw "Version '$v' should look like 1.2.3" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $v"
+
+      - name: Build the program
+        run: cargo build --release --locked
+
+      - name: Check the .exe needs no Visual C++ Redistributable
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1
+          $deps = & $dumpbin.FullName /nologo /dependents target\release\comiccollect.exe
+          $deps
+          if ($deps -match 'VCRUNTIME|MSVCP|api-ms-win-crt') { throw "comiccollect.exe still needs the Visual C++ runtime DLLs" }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          if (-not (Test-Path $iscc)) { throw "Inno Setup didn't install" }
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ steps.version.outputs.version }}" installer\windows\comicscache.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+          Get-ChildItem target\installer
+
+      # Installs silently for the current user, checks the files and shortcut, then uninstalls and checks the
+      # program is gone but the library folder in %APPDATA% is left alone.
+      - name: Try installing and uninstalling
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem target\installer\*.exe | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP "ComicsCacheTest"
+          $data = Join-Path $env:APPDATA "ComicsCache"
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Set-Content (Join-Path $data "keep-me.txt") "library data"
+
+          Start-Process $setup.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=`"$dir`"" -Wait
+          if (-not (Test-Path "$dir\comiccollect.exe")) { throw "comiccollect.exe wasn't installed" }
+          $lnk = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\ComicsCache\ComicsCache.lnk"
+          if (-not (Test-Path $lnk)) { throw "Start menu shortcut is missing" }
+
+          Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          for ($i = 0; $i -lt 60 -and (Test-Path "$dir\comiccollect.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$dir\comiccollect.exe") { throw "Uninstall left comiccollect.exe behind" }
+          if (Test-Path $lnk) { throw "Uninstall left the Start menu shortcut behind" }
+          if (-not (Test-Path (Join-Path $data "keep-me.txt"))) { throw "Uninstall removed the library folder" }
+          Write-Host "Install and uninstall worked"
+
+      - name: Keep the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: comicscache-windows-installer
+          path: target/installer/*.exe
+          if-no-files-found: error
+
+  attach-to-release:
+    name: Attach to the release
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: comicscache-windows-installer
+          path: dist
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/*.exe --clobber --repo "${{ github.repository }}"

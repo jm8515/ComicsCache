@@ -31,7 +31,17 @@ design, data model and build phases.
 
 ## Install
 
-### Desktop (Windows, macOS, Linux)
+### Windows installer (no Rust needed)
+
+Download **ComicsCache-<version>-windows-x64-setup.exe** from the
+[Releases](https://github.com/jm8515/ComicCollect/releases) page (or, for a test build, from a run of the
+**Windows installer** workflow on the Actions tab, under Artifacts) and run it. It installs for just you without
+an admin prompt (or for all users if you pick that), adds a Start menu shortcut, an optional desktop shortcut and
+an uninstaller (Settings › Apps). Your library, settings and database stay in `%APPDATA%\ComicsCache`, so
+upgrading or uninstalling doesn't touch them. The installer isn't code-signed yet, so Windows SmartScreen shows
+"Windows protected your PC" the first time: click **More info › Run anyway**.
+
+### Desktop from source (Windows, macOS, Linux)
 
 1. Install Rust from <https://rustup.rs> (on Windows also install "Visual Studio Build Tools" with the C++ workload;
    on Linux install `build-essential pkg-config libgtk-3-dev`).
@@ -211,6 +221,11 @@ cargo build --no-default-features   # server-only build
 Every pull request and push to `main` runs the **Rust** workflow on GitHub Actions: it builds and tests the
 desktop and server-only builds on Linux and builds the desktop window on Windows, so a change that stops the
 program compiling (such as a breaking dependency update) shows up as a failed check before it is merged.
+
+The **Windows installer** workflow builds the setup .exe from `installer/windows/comicscache.iss` (Inno Setup)
+whenever the program changes, installs and uninstalls it once as a check, and keeps it under the run's Artifacts.
+When a GitHub release is published it also attaches the installer to that release. The .exe links the C runtime
+statically, so it doesn't need the Visual C++ Redistributable.
 
 The Android app is in `android/`: `core` (server client, CBZ and CBR pages, EPUB and MOBI text, offline store,
 settings forms, ComiDex tokens; plain Kotlin with its own tests) and `app` (the Compose screens, and Android's own
