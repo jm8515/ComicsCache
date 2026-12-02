@@ -198,7 +198,7 @@ fn table_json(core: &Core, sql: &str) -> serde_json::Value {
     core.db
         .with(|c| {
             let mut st = c.prepare(sql)?;
-            let names: Vec<String> = st.column_names().iter().map(|s| s.to_string()).collect();
+            let names: Vec<String> = st.column_names().map(|s| s.to_string()).collect();
             let rows = st
                 .query_map([], |r| {
                     let mut m = serde_json::Map::new();
