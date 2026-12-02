@@ -38,7 +38,7 @@ pub const SECTIONS: &[Section] = &[
             s("Add a library (Settings › Libraries) so ComicsCache knows where your comics live. New series are created inside the library chosen under Settings › Downloader › “Put new series in”."),
             s("Add your ComicVine API key (Settings › Metadata). It lets ComicsCache know which issues exist, so it can watch series and fill the wanted list. See “ComicVine API key” below."),
             s("Add at least one indexer (Settings › Indexers): a Newznab site for Usenet or a Torznab feed for torrents, or sync them from Prowlarr."),
-            s("Add a download client (Settings › Download clients): SABnzbd or NZBGet for Usenet, qBittorrent, Transmission, Deluge or rTorrent for torrents, or a blackhole folder. Each client has its own step-by-step guide in this help."),
+            s("Add a download client (Settings › Download clients): SABnzbd or NZBGet for Usenet, qBittorrent, Transmission, Deluge or rTorrent for torrents, or a blackhole folder. Torrents also work with no client at all, through the built-in torrent client. Each client has its own step-by-step guide in this help."),
             s("Watch a series (Downloader › Add series). Missing or new issues become Wanted; ComicsCache searches for them on a schedule, or straight away with “Search now”."),
             s("When the client reports a finished download, ComicsCache renames it, tags it, converts CBR to CBZ (if you allow it), moves it into the series folder and scans that folder. The book shows up in the library and the issue turns Downloaded."),
         ],
@@ -122,6 +122,26 @@ pub const SECTIONS: &[Section] = &[
         trouble: &[
             ("Test fails with error 401", "The username or password is wrong. Use the Control username and password from NZBGet › Settings › Security."),
             ("Downloads finish but never reach the library", "ComicsCache post-processes from NZBGet's destination folder; it must be readable from this computer."),
+        ],
+    },
+    Section {
+        id: "builtin-torrent",
+        title: "Built-in torrent client",
+        group: "Download clients",
+        summary: "ComicsCache has its own torrent client (rqbit's engine), so torrents need no separate program. Finished comics and books go into your library by themselves.",
+        steps: &[
+            s("It's on unless you switch it off: Settings › Downloader › “Built-in torrent client”. Torrent releases found by your indexers go to it when no other torrent client is set up. Tick “Use the built-in client first” to prefer it even when one is."),
+            s("To download something yourself, open Downloader › Activity, paste a magnet link (or the web address of a .torrent file) and press Add, or press “.torrent file…”. On the web page it's under Settings › Download clients; in the Android app, Wanted and downloads › ⋮ › Add a torrent."),
+            s("The queue shows each torrent's progress, speed and peers, with Pause, Resume and Remove. A magnet link first fetches the torrent's details from other peers, which can take a minute."),
+            s("When a torrent finishes, ComicsCache copies its comics and books out and files them like any download: into the watched series' folder when the name matches one, otherwise into the library chosen under “Put new series in”, in a folder named after the series. Other files (pictures, .nfo, text) are left out."),
+            s("Downloads land in the torrent folder (Settings › Downloader; empty means the torrents folder inside ComicsCache's data folder). The torrent keeps its own copy there to seed until it has uploaded the share you set (100% by default); then that copy is deleted. The library's copy is never touched."),
+            s("Torrents only download and seed while ComicsCache is open (or its server is running). They carry on where they left off the next time it starts."),
+        ],
+        trouble: &[
+            ("Downloads are slow or never start", "Other peers may not be able to reach you. Allow ComicsCache through the firewall, tick “Open the port on the router”, or forward the torrent port (4240 by default) on your router. In Docker, publish that port too (TCP)."),
+            ("“IPv6 is switched off on this computer”", "rqbit's engine needs the computer's IPv6 support, even on an IPv4-only network. Turn IPv6 back on in the network settings (it doesn't have to be used), or use another torrent client from this list."),
+            ("“No one sent the torrent's details in time”", "No one with that magnet link was online for ten minutes. Try again later, or use a .torrent file."),
+            ("The torrent finished but nothing was added", "It held no comics or books ComicsCache can read (CBZ, CBR, PDF, EPUB, MOBI), or the library already has the file. The download's message in the queue says which."),
         ],
     },
     Section {
@@ -325,6 +345,7 @@ mod tests {
         for (kind, _, _) in crate::downloader::clients::KINDS {
             assert!(super::section(kind).is_some(), "no help section for {kind}");
         }
+        assert!(super::section("builtin-torrent").is_some());
         for s in super::SECTIONS {
             for st in s.steps {
                 if let Some(img) = st.image {

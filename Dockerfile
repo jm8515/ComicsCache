@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 COPY --from=build /src/target/release/comiccollect /usr/local/bin/comiccollect
 ENV COMICCOLLECT_DATA=/config
 VOLUME ["/config"]
-EXPOSE 8585
+EXPOSE 8585 4240
 USER comiccollect
 HEALTHCHECK --interval=60s --timeout=5s CMD ["/bin/sh", "-c", "exec 3<>/dev/tcp/127.0.0.1/8585 && printf 'GET /health HTTP/1.0\r\n\r\n' >&3 && grep -q ok <&3"]
 ENTRYPOINT ["comiccollect", "--server-only"]

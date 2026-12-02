@@ -237,13 +237,44 @@ async function ixForm(id) {
 }
 
 // ---------------------------------------------------------------- download clients
+// ---------------------------------------------------------------- built-in torrent client
+async function torrentPanel() {
+  const el = $('#torrents'); if (!el) return;
+  let t; try { t = await api('/api/v2/torrents'); } catch (e) { return; }
+  if (!t.enabled) { el.innerHTML = `<h3>Built-in torrent client</h3><p class=muted>Switched off. Turn it on under Settings › Downloader.</p>`; return; }
+  const row = x => {
+    const tt = x.torrent; const pct = tt ? Math.round(tt.progress * 100) : 0;
+    const paused = tt && tt.state == 'paused';
+    return `<div class=item><div class=grow><b>${esc(x.title)}</b><div class=muted>${esc(x.status)}${x.progress_text ? ' · ' + esc(x.progress_text) : ''}${x.message ? ' · ' + esc(x.message) : ''}</div>${tt ? `<div class=bar><i style="width:${pct}%"></i></div>` : ''}</div>
+      ${tt ? `<button onclick="act(()=>send('POST','/api/v2/torrents/${x.id}/${paused ? 'resume' : 'pause'}')).then(torrentPanel)">${paused ? 'Resume' : 'Pause'}</button>` : ''}
+      <button class=danger onclick="if(confirm('Remove this torrent? Its copy in the torrent folder is deleted too; the library keeps its own.'))act(()=>send('POST','/api/v2/torrents/${x.id}/remove',{delete_files:true}),'Removed').then(torrentPanel)">Remove</button></div>`;
+  };
+  el.innerHTML = `<h3>Built-in torrent client</h3>
+    <div class=frow><label for=tlink>Magnet link</label><div><input id=tlink placeholder="magnet:?xt=urn:btih:… or a .torrent web address"></div></div>
+    <div class=frow><label for=tfile>.torrent file</label><div><input id=tfile type=file accept=".torrent,application/x-bittorrent"></div></div>
+    <div class=acts><button class=primary id=tadd>Add torrent</button></div>
+    ${t.torrents.map(row).join('') || '<p class=muted>No torrents yet.</p>'}
+    <p class=muted>Downloads go to ${esc(t.folder)}${t.port ? ' (port ' + t.port + ')' : ''}. Finished comics and books are added to the library by themselves. Torrents seed only while ComicsCache is running.</p>`;
+  $('#tadd').onclick = async () => {
+    const f = $('#tfile').files[0]; const link = $('#tlink').value.trim();
+    if (!f && !link) return flash('Paste a magnet link or pick a .torrent file', true);
+    const r = f
+      ? await act(async () => { const res = await fetch('/api/v2/torrents?name=' + encodeURIComponent(f.name), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-bittorrent' }, body: await f.arrayBuffer() }); const j = await res.json().catch(() => ({})); if (!res.ok) throw j.error || res.statusText; return j; }, 'Added; it shows below once its details arrive')
+      : await act(() => send('POST', '/api/v2/torrents', { link }), 'Added; it shows below once its details arrive');
+    if (r) torrentPanel();
+  };
+}
+// Live progress, without wiping a link being typed or a file just picked.
+setInterval(() => { const l = $('#tlink'), f = $('#tfile'); if ($('#torrents') && !(l && (l.value || document.activeElement === l)) && !(f && f.files.length)) torrentPanel(); }, 3000);
+
 async function clientsTab(box, sc) {
   const list = await api('/api/v2/clients');
   window._cl = list;
-  box.innerHTML = `<div class=panel><b>Setup guides:</b><div class=acts>${sc.client_kinds.map(k => helpBtn(k.kind, k.label)).join(' ')}</div></div>
+  box.innerHTML = `<div class=panel id=torrents></div><div class=panel><b>Setup guides:</b><div class=acts>${sc.client_kinds.map(k => helpBtn(k.kind, k.label)).join(' ')}</div></div>
     <div class=panel>${list.map(c => `<div class=item><span class="${c.enabled ? 'ok' : 'muted'}">${c.enabled ? '●' : '○'}</span><div class=grow><b>${esc(c.name)}</b><div class=muted>${esc((sc.client_kinds.find(k => k.kind == c.kind) || {}).label || c.kind)} · ${esc(((sc.client_kinds.find(k => k.kind == c.kind) || {}).url === false) ? c.directory : c.url)}</div></div>
       <a class=helpbtn href="#/help/${c.kind}">❓ Setup guide</a><button onclick="act(()=>send('POST','/api/v2/clients/${c.id}/test'))">Test</button><button onclick="clForm(${c.id})">Edit</button><button class=danger onclick="if(confirm('Delete this client?'))act(()=>send('DELETE','/api/v2/clients/${c.id}'),'Deleted').then(()=>route())">Delete</button></div>`).join('') || '<p class=muted>No download clients yet.</p>'}
     <div class=acts><button class=primary onclick="clForm(0)">Add a download client</button></div><p class=muted>${esc(sc.client_help_note)}</p></div><div id=clform></div>`;
+  torrentPanel();
 }
 async function clForm(id, kindOverride) {
   const sc = await schema();

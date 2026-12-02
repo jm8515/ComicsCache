@@ -173,6 +173,12 @@ pub fn new_wins(rule: &DuplicateRule, old: &Path, new: &Path) -> bool {
 
 /// Post-processes a downloaded file or folder. `issue_hint` comes from the download record.
 pub fn process_path(core: &Core, job: &JobCtx, path: &Path, issue_hint: Option<i64>, download_id: Option<i64>) -> Result<String, String> {
+    process_path_with(core, job, path, issue_hint, download_id, false)
+}
+
+/// Like [`process_path`]; with `file_unmatched`, files that match no watched series still go into the
+/// library (used for torrents someone added by hand), in a folder named after their series.
+pub fn process_path_with(core: &Core, job: &JobCtx, path: &Path, issue_hint: Option<i64>, download_id: Option<i64>, file_unmatched: bool) -> Result<String, String> {
     let st = core.settings();
     let files = comic_files(path);
     if files.is_empty() {
@@ -190,6 +196,18 @@ pub fn process_path(core: &Core, job: &JobCtx, path: &Path, issue_hint: Option<i
             identify(core, &fname)
         };
         let Some((series, issue)) = found else {
+            if file_unmatched {
+                match file_unwatched(core, file) {
+                    Ok(dest) => {
+                        let msg = format!("Added {} to the library", dest.file_name().unwrap_or_default().to_string_lossy());
+                        crate::repo::add_history(&core.db, "Downloaded", None, None, &msg);
+                        crate::notify::send(core, crate::notify::Event::Download, &msg);
+                        done.push(msg);
+                    }
+                    Err(e) => skipped.push(format!("{fname}: {e}")),
+                }
+                continue;
+            }
             skipped.push(format!("{fname}: no watched series matches"));
             continue;
         };
@@ -217,6 +235,27 @@ pub fn process_path(core: &Core, job: &JobCtx, path: &Path, issue_hint: Option<i
         msg.push_str(&format!("; skipped {}: {}", skipped.len(), skipped.join("; ")));
     }
     Ok(msg)
+}
+
+/// Files a book that belongs to no watched series: into the destination library (or the first one), in
+/// a folder named after the series its file name gives, then scans that folder. Never replaces a file.
+pub fn file_unwatched(core: &Core, file: &Path) -> Result<PathBuf, String> {
+    let st = core.settings();
+    let lib_id = st.destination_library_id.filter(|id| crate::repo::library(&core.db, *id).is_some()).or_else(|| crate::repo::libraries(&core.db).first().map(|l| l.id)).ok_or("Add a library first (downloads need somewhere to go)")?;
+    let lib = crate::repo::library(&core.db, lib_id).ok_or("The destination library no longer exists")?;
+    let fname = file.file_name().unwrap_or_default().to_string_lossy().to_string();
+    let parsed = naming::parse_filename(&fname);
+    let folder_name = naming::sanitize_path_component(parsed.series.trim());
+    let folder = if folder_name.is_empty() { PathBuf::from(&lib.root_path) } else { PathBuf::from(&lib.root_path).join(folder_name) };
+    std::fs::create_dir_all(&folder).map_err(|e| format!("Can't create {}: {e}", folder.display()))?;
+    let dest = folder.join(&fname);
+    if dest.exists() {
+        return Err(format!("{} already exists", dest.display()));
+    }
+    move_file(file, &dest)?;
+    let r = crate::scanner::scan_library(core, &JobCtx::detached(), lib.id, Some(&folder))?;
+    log::info!(target: "comiccollect::postprocess", "Scanned {}: {}", folder.display(), r.summary());
+    Ok(dest)
 }
 
 /// Moves one file into its series folder, applying all post-processing options, then scans the folder.

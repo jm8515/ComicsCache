@@ -26,6 +26,7 @@ These go in `deploy/.env`. They never reach the program; they just fill in `comp
 | Variable | Default | What it does |
 |---|---|---|
 | `HOST_PORT` | `8585` | Port on your computer that forwards to the container's port 8585. |
+| `TORRENT_PORT` | `4240` | Port the built-in torrent client uses, on both sides of the mapping. Keep it the same as **Settings › Downloader › Torrent port** so other peers can reach you. |
 | `CONFIG_DIR` | `./config` | Folder on your computer mounted at `/config` (database, thumbnails, logs, backups). |
 | `COMICS_DIR` | `./comics` | Folder on your computer mounted at `/comics`. |
 | `MANGA_DIR` | `./manga` | Folder on your computer mounted at `/manga`. |

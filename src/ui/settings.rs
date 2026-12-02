@@ -293,6 +293,17 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 row(ui, "", |ui| {
                     ui.label(RichText::new(t("set.ddl_hosts_help")).color(pal().muted));
                 });
+                check(ui, t("set.torrent_on"), &mut d.torrent_enabled, t("set.torrent_on_help"));
+                check(ui, t("set.torrent_first"), &mut d.torrent_builtin_first, t("set.torrent_first_help"));
+                folder(ui, t("set.torrent_dir"), &mut d.torrent_download_dir);
+                row(ui, "", |ui| {
+                    ui.label(RichText::new(t("set.torrent_dir_help")).color(pal().muted));
+                });
+                num(ui, t("set.torrent_port"), &mut d.torrent_port, 1024..=65535, "");
+                check(ui, t("set.torrent_upnp"), &mut d.torrent_upnp, t("set.torrent_upnp_help"));
+                num(ui, t("set.torrent_seed"), &mut d.torrent_seed_percent, 0..=1000, " %");
+                num(ui, t("set.torrent_down"), &mut d.torrent_max_down_kbps, 0..=1_000_000, " KB/s");
+                num(ui, t("set.torrent_up"), &mut d.torrent_max_up_kbps, 0..=1_000_000, " KB/s");
                 check(ui, t("set.watch_folder_on"), &mut d.watch_folder_enabled, t("set.watch_folder_help"));
                 folder(ui, t("set.watch_folder"), &mut d.watch_folder);
                 num(ui, t("set.watch_every"), &mut d.watch_folder_interval_seconds, 30..=86400, " s");

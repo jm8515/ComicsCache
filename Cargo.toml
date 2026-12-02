@@ -46,6 +46,9 @@ urlencoding = "2"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 webpki-roots = "1.0"
 md5 = "0.8"
+# Built-in torrent client (rqbit's engine, Apache-2.0) and the async runtime it needs
+librqbit = { version = "9.1", default-features = false, features = ["rust-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread"] }
 
 # General
 serde = { version = "1", features = ["derive"] }

@@ -57,6 +57,22 @@ pub struct AppSettings {
     pub min_release_size_mb: u32,
     pub max_release_size_mb: u32,
     pub prefer_torrent: bool,
+    /// The built-in torrent client (rqbit's engine) is on.
+    pub torrent_enabled: bool,
+    /// Send torrents to the built-in client even when another torrent client is set up.
+    pub torrent_builtin_first: bool,
+    /// Where the built-in client downloads to; empty means `torrents` in the data folder.
+    pub torrent_download_dir: String,
+    /// The port other peers connect to.
+    pub torrent_port: u16,
+    /// Ask the router to open the port (UPnP).
+    pub torrent_upnp: bool,
+    /// Keep seeding a finished torrent until it has uploaded this share of its size (100 = as much as
+    /// it downloaded); 0 seeds until removed.
+    pub torrent_seed_percent: u32,
+    /// Speed limits in KB/s; 0 is no limit.
+    pub torrent_max_down_kbps: u32,
+    pub torrent_max_up_kbps: u32,
     /// Direct-download file hosts, most preferred first ("pixeldrain, mediafire, direct").
     pub ddl_host_order: String,
     pub prowlarr_url: String,
@@ -125,6 +141,14 @@ impl Default for AppSettings {
             min_release_size_mb: 0,
             max_release_size_mb: 0,
             prefer_torrent: false,
+            torrent_enabled: true,
+            torrent_builtin_first: false,
+            torrent_download_dir: String::new(),
+            torrent_port: 4240,
+            torrent_upnp: false,
+            torrent_seed_percent: 100,
+            torrent_max_down_kbps: 0,
+            torrent_max_up_kbps: 0,
             ddl_host_order: crate::downloader::ddl::DEFAULT_ORDER.into(),
             prowlarr_url: String::new(),
             prowlarr_api_key: String::new(),

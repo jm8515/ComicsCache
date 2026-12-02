@@ -241,6 +241,7 @@ fn run_window(core: ctx::CoreRef, args: &Args, status: String) {
         Ok(Box::new(app))
     }));
     core.jobs.shutdown();
+    downloader::torrent::shutdown();
     if let Err(e) = result {
         eprintln!("The window couldn't start: {e}");
         std::process::exit(1);
