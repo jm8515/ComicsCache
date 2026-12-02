@@ -33,7 +33,7 @@ walkdir = "2"
 roxmltree = "0.20"
 
 # Security
-argon2 = "0.5"
+argon2 = "0.6"
 chacha20poly1305 = "0.10"
 sha2 = "0.11"
 rand = "0.8"

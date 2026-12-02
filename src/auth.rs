@@ -3,18 +3,15 @@
 use crate::db::{now, Db, DbResult};
 use crate::groups::{self, Rule, RuleEffect, RuleField};
 use crate::models::{split_list, User};
-use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
-use argon2::Argon2;
+use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 use rand::distributions::Alphanumeric;
-use rand::{Rng, RngCore};
+use rand::Rng;
 use rusqlite::{params, OptionalExtension};
 use sha2::{Digest, Sha256};
 
 pub fn hash_password(pw: &str) -> String {
-    let mut salt = [0u8; 16];
-    rand::thread_rng().fill_bytes(&mut salt);
-    let salt = SaltString::encode_b64(&salt).expect("salt");
-    Argon2::default().hash_password(pw.as_bytes(), &salt).expect("hash").to_string()
+    // argon2 picks a fresh random 16-byte salt from the OS for each hash.
+    Argon2::default().hash_password(pw.as_bytes()).expect("hash").to_string()
 }
 
 pub fn verify_password(pw: &str, hash: &str) -> bool {
@@ -454,6 +451,20 @@ mod tests {
         end_session(&db, &tok);
         assert!(user_for_session(&db, &tok).is_none());
         assert!(delete_user(&db, id).is_err(), "last admin is protected");
+    }
+
+    #[test]
+    fn hashes_from_older_versions_still_verify() {
+        // Made by argon2 0.5 (the version before this update), so existing
+        // users' stored passwords keep working.
+        let old = "$argon2id$v=19$m=19456,t=2,p=1$BwcHBwcHBwcHBwcHBwcHBw$H8LdKlfKYVbp7XSJtZbag3DBMlaOdfSCwXV4oOvnYZY";
+        assert!(verify_password("old-password-0.5", old));
+        assert!(!verify_password("wrong", old));
+        let a = hash_password("same");
+        let b = hash_password("same");
+        assert_ne!(a, b, "each hash gets its own salt");
+        assert!(a.starts_with("$argon2id$v=19$"));
+        assert!(verify_password("same", &a) && verify_password("same", &b));
     }
 
     #[test]
