@@ -98,8 +98,8 @@ pub fn create_sample_library(core: &ctx::CoreRef) -> Result<String, String> {
 fn first_run(core: &ctx::CoreRef, args: &Args) {
     if auth::user_count(&core.db) == 0 {
         let pw = std::env::var("COMICCOLLECT_ADMIN_PASSWORD").ok().filter(|p| p.len() >= 6).unwrap_or_else(|| {
-            use rand::Rng;
-            rand::thread_rng().sample_iter(&rand::distributions::Alphanumeric).take(12).map(char::from).collect()
+            use rand::RngExt;
+            rand::rng().sample_iter(&rand::distr::Alphanumeric).take(12).map(char::from).collect()
         });
         match auth::create_user(&core.db, "admin", &pw, true) {
             Ok(_) => {

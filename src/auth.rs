@@ -4,8 +4,8 @@ use crate::db::{now, Db, DbResult};
 use crate::groups::{self, Rule, RuleEffect, RuleField};
 use crate::models::{split_list, User};
 use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
-use rand::distributions::Alphanumeric;
-use rand::Rng;
+use rand::distr::Alphanumeric;
+use rand::RngExt;
 use rusqlite::{params, OptionalExtension};
 use sha2::{Digest, Sha256};
 
@@ -28,7 +28,7 @@ pub fn sha256_hex(data: &[u8]) -> String {
 }
 
 fn random_token(len: usize) -> String {
-    rand::thread_rng().sample_iter(&Alphanumeric).take(len).map(char::from).collect()
+    rand::rng().sample_iter(&Alphanumeric).take(len).map(char::from).collect()
 }
 
 fn load_user(db: &Db, id: i64) -> DbResult<Option<User>> {

@@ -2,8 +2,8 @@
 //! The identity is read from the provider's userinfo endpoint over TLS, then a normal session starts.
 
 use super::{Handled, Reply, Req};
-use rand::distributions::Alphanumeric;
-use rand::Rng;
+use rand::distr::Alphanumeric;
+use rand::RngExt;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -33,7 +33,7 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ["login"] => {
             let conf = discovery(&st.oidc_issuer).map_err(|e| Reply::error(502, &e))?;
             let auth_ep = conf["authorization_endpoint"].as_str().ok_or_else(|| Reply::error(502, "The provider has no authorization endpoint"))?;
-            let state: String = rand::thread_rng().sample_iter(&Alphanumeric).take(32).map(char::from).collect();
+            let state: String = rand::rng().sample_iter(&Alphanumeric).take(32).map(char::from).collect();
             {
                 let mut p = pending().lock().unwrap();
                 p.retain(|_, t| t.elapsed() < Duration::from_secs(600));
