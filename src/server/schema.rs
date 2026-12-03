@@ -40,7 +40,7 @@ pub fn groups(core: &crate::ctx::Core) -> Value {
             secret("comicvine_api_key", "set.cv_key"), num("comicvine_min_interval_ms", "set.cv_interval", 1000, 10000, "ms"),
             num("metadata_cache_hours", "set.cache_hours", 0, 720, "h"), b("gcd_enabled", "set.gcd", "set.gcd_help"), num("thumbnail_size", "set.thumb_size", 120, 600, "px")],
          "note": t("set.cv_note")},
-        {"id": "downloader", "title": t("set.downloader"), "help": "overview", "fields": [
+        {"id": "downloader", "title": t("set.downloader"), "help": "downloading", "fields": [
             b("downloader_enabled", "set.dl_on", "set.dl_on_help"),
             {"key": "destination_library_id", "label": t("set.dest_lib"), "kind": "select", "nullable": true, "numeric": true, "options": libs},
             num("search_interval_minutes", "set.search_every", 60, 10080, "min"), b("rss_enabled", "set.rss", "set.rss_help"),

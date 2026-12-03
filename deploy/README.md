@@ -52,7 +52,7 @@ sudo usermod -aG docker "$USER"
 ### 2. Get the code
 
 ```sh
-git clone https://github.com/jm8515/ComicCollect.git
+git clone https://github.com/jm8515/ComicsCache.git
 cd ComicsCache/deploy
 ```
 
@@ -109,7 +109,7 @@ Open `http://<this computer's address>:8585/` in a browser and sign in as `admin
 1. Change the admin password under **Settings › Users**.
 2. Check your libraries under **Settings › Libraries**. They scan on first start.
 3. Add your ComicVine key under **Settings › Metadata**, if you didn't put it in `.env`.
-4. Set up indexers and download clients under **Settings** (the **Help** page has a guide for each one).
+4. Set up indexers and download clients under **Settings**. The help website, <https://comicscache.app/wiki/>, has a guide for each one.
 
 After the first start, `COMICCOLLECT_ADMIN_PASSWORD` and `COMICCOLLECT_LIBRARIES` aren't used again. Changes go
 through **Settings** from then on.
@@ -171,7 +171,7 @@ podman --version
 ### 2. Get the code and build the image
 
 ```sh
-git clone https://github.com/jm8515/ComicCollect.git
+git clone https://github.com/jm8515/ComicsCache.git
 cd ComicsCache
 podman build --format docker -t localhost/comicscache:latest .
 ```
@@ -265,7 +265,6 @@ To update: rebuild the image (step 2, after `git pull`), then run `systemctl --u
 
 | Problem | Fix |
 |---|---|
-| The build fails with ``couldn't read `src/../help/…png` `` | Your Dockerfile is from before the `COPY help ./help` line was added. Run `git pull`. |
 | The log says `Can't create the data folder` or `Can't open the database` | User 1000 can't write to the `/config` folder. Docker: `sudo chown -R 1000:1000 config`. Podman: use `--userns=keep-id:uid=1000,gid=1000`, or `podman unshare chown -R 1000:1000 config`. |
 | Libraries are empty and the log shows `Permission denied` | On SELinux systems add `:Z` to the volume lines. Otherwise give user 1000 read access to the library folders. |
 | The page doesn't open from another device | Check the port mapping (`HOST_PORT`) and your firewall (port 8585). In **Settings › Server & sign-in**, **Listen on address** must stay `0.0.0.0`. |

@@ -1,6 +1,6 @@
 # ComicsCache
 
-Source code: https://github.com/jm8515/ComicCollect
+Website and help: https://comicscache.app · Source code: https://github.com/jm8515/ComicsCache
 
 One self-hosted program that is both a **comic / manga / eBook library server and reader** and an **automated
 comic downloader and library manager**. It has one database, one user system and one API. Anything the downloader
@@ -76,11 +76,17 @@ for a quick start.
 
 ## Help & troubleshooting
 
-ComicsCache has a built-in guide: **Help & troubleshooting** in the left-hand menu (and the ❓ button in the top
-bar). It has step-by-step setup instructions with screenshots for SABnzbd, NZBGet, qBittorrent, Transmission,
-Deluge, rTorrent, blackhole folders and JDownloader 2, plus indexers, Prowlarr, ComicVine and the watch folder. Each section ends
-with common problems and fixes. **Settings › Download clients** shows a guide button for every client type, and the
-client form links to the guide for the type you picked. The same guide is in the web app under **Help**.
+All of ComicsCache's help is on its website, <https://comicscache.app>: a wiki with step-by-step setup guides for
+SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent, blackhole folders, JDownloader 2 and the built-in
+torrent client, plus indexers, Prowlarr, ComicVine, the watch folder, installing, Docker and Podman, and the
+Android app. Each guide ends with common problems and fixes. The site is also where the downloads live.
+
+**Help** in the window's menu and top bar, the web app's **Help** link and the ❓ buttons in Settings open the
+website in your browser, at the page for what you're setting up. To point them at your own copy of the site, set
+`COMICCOLLECT_HELP_URL` (for example `http://192.168.1.5:8080`).
+
+The website's source is in [site/](site/README.md): Markdown pages turned into a static site by a small Python
+script, styled with ComiDex, and published with GitHub Pages by the **Website** workflow.
 
 ## Using it
 
@@ -181,6 +187,7 @@ database, and secrets (API keys, passwords) are encrypted with a key kept in `se
 | `COMICCOLLECT_ADMIN_PASSWORD` | Password for the first admin account. |
 | `COMICCOLLECT_LIBRARIES` | First start: `Name=/path;Other=/path2` libraries to create. |
 | `COMICCOLLECT_COMICVINE_KEY` | Your ComicVine API key (used until a key is saved in Settings). |
+| `COMICCOLLECT_HELP_URL` | Where the Help buttons go (default `https://comicscache.app`). |
 | `TZ` | Time zone in containers. Full details of every variable: [deploy/ENVIRONMENT.md](deploy/ENVIRONMENT.md). |
 | `--port` | Network server port (default 8585). |
 
@@ -242,7 +249,7 @@ PDF renderer).
 
 Source layout: `src/formats` (CBZ/CBR/PDF/EPUB), `src/scanner.rs`, `src/metadata` (ComicInfo, series.json, .cbl,
 ComicVine, GCD), `src/downloader` (indexers, clients, post-processing, watchlist, pull list, arcs),
-`src/server` (REST, OPDS, KOReader, SSO, web reader), `src/ui` (desktop window),
+`src/server` (REST, OPDS, KOReader, SSO, web reader), `src/ui` (desktop window), `site/` (the website and wiki),
 `src/jobs.rs` + `src/tasks.rs` (background jobs and scheduler).
 
 ## Licence

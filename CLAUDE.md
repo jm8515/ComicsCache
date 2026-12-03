@@ -36,6 +36,8 @@ built-in HTTP server (REST API, OPDS v1/v2 + PSE, KOReader sync, and a small web
 - `src/ui/` – egui screens (home, browse, series, reader, lists, downloader, settings, admin, help).
 - `src/maintenance.rs`, `logging.rs`, `notify.rs`, `i18n.rs` + `i18n/` – backups, diagnostics,
   redacted logs, notifications, translations.
+- `src/help.rs` + `site/` – Help opens the website (https://comicscache.app); `site/` is its source (wiki,
+  downloads), built by `python3 site/build.py`. See `site/README.md`.
 
 ## Rules
 - Licence is MIT. Never copy code from Mylar3 (GPL-3.0). Ask the owner before adding any dependency
