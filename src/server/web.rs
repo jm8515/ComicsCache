@@ -22,7 +22,7 @@ const PAGE: &str = r##"<!doctype html>
 /* All styling uses ComiDex tokens (src/design-system). No raw colours, fonts, radii or shadows. */
 *{box-sizing:border-box}body{margin:0;background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface);font:var(--type-body)}
 a{color:inherit;text-decoration:none}
-header{position:sticky;top:0;z-index:5;display:flex;gap:var(--space-4);align-items:center;flex-wrap:wrap;padding:var(--space-4) var(--space-5);background:var(--surface-chrome);color:var(--text-inverse);border-bottom:var(--border-base) solid var(--border-ink)}
+header{position:sticky;top:0;z-index:5;display:flex;gap:var(--space-4);align-items:center;flex-wrap:wrap;padding:var(--space-4) var(--space-5);background:var(--surface-chrome);color:var(--paper-50);border-bottom:var(--border-base) solid var(--border-ink)}
 header b{font-family:var(--font-display);letter-spacing:var(--tracking-display);font-size:var(--text-2xl);font-weight:400;color:var(--accent-secondary);text-transform:uppercase}
 header input,header select{flex:1;min-width:0;padding:var(--space-3) var(--space-4);border-radius:var(--radius-sm);border:var(--border-thin) solid var(--border-ink);background:var(--surface-card);color:var(--text-primary);font:var(--type-body)}
 header select{flex:0 0 auto}
@@ -80,7 +80,7 @@ input[type=checkbox]{accent-color:var(--md-sys-color-primary)}
 .steps{counter-reset:s;list-style:none;padding:0}.steps li{counter-increment:s;position:relative;padding:0 0 var(--space-5) var(--space-9)}
 .steps li:before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:var(--radius-pill);background:var(--accent-secondary);color:var(--text-on-yellow);border:var(--border-thin) solid var(--border-ink);text-align:center;font-family:var(--font-display);line-height:24px}
 .steps img{display:block;max-width:100%;margin-top:var(--space-3);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-sm)}
-.cdx-theme{font:var(--type-label);color:var(--text-inverse);display:flex;gap:var(--space-2);align-items:center;text-transform:uppercase;letter-spacing:var(--tracking-label)}
+.cdx-theme{font:var(--type-label);color:var(--paper-50);display:flex;gap:var(--space-2);align-items:center;text-transform:uppercase;letter-spacing:var(--tracking-label)}
 @media(max-width:760px){.help{grid-template-columns:1fr}.frow{grid-template-columns:1fr}main{padding:var(--space-5)}}
 </style>
 <script type="module">
@@ -222,6 +222,16 @@ mod tests {
         assert!(super::design_system("../Cargo.toml").is_none());
         let style = &super::PAGE[super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
         assert!(!style.contains('#') || !style.chars().collect::<Vec<_>>().windows(4).any(|w| w[0] == '#' && w[1..].iter().all(|c| c.is_ascii_hexdigit())), "raw hex colour in page CSS");
+    }
+
+    #[test]
+    fn header_text_reads_on_the_ink_chrome() {
+        // ComiDex: text on the sidebar/top chrome is paper-50; text-inverse is near-black in the ink
+        // themes (Noir, Knight, Wildcard, Tycoon) and vanished on the black header.
+        let style = &super::PAGE[super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
+        let header = style.split("header{").nth(1).unwrap().split('}').next().unwrap();
+        assert!(header.contains(&format!("color:var(--{})", crate::design::CHROME_TEXT)), "{header}");
+        assert!(!style.contains("color:var(--text-inverse)"), "text-inverse used on chrome");
     }
 
     #[test]

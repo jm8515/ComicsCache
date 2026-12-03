@@ -121,7 +121,8 @@ The desktop window, the web app and the Android app all use the **ComiDex** desi
 newsprint paper, thick black ink borders, hard offset shadows and four-colour comic inks. It has 8 themes:
 Light, Noir, Steel, Bolt, Knight, Wildcard, Tycoon and Carnival. Pick the desktop theme under
 **Settings › Interface › Theme**. In the web app, use the **Theme** menu in the top bar (each browser
-remembers its own choice). The reader stays dark in every theme.
+remembers its own choice). The reader stays dark in every theme. Text on the ink sidebar and top bar uses
+ComiDex `paper-50`, so it stays readable in the dark themes (Noir, Knight, Wildcard and Tycoon) too.
 
 Every action is a ComiDex button, never a bare text link: a chunky ink border, a hard ink shadow that grows
 when you hover and drops when you press, and uppercase labels. There are five kinds, the same on every
