@@ -1,6 +1,6 @@
 # ComicsCache
 
-Source code: https://github.com/jm8515/ComicCollect
+Source code: https://github.com/jm8515/ComicsCache
 
 One self-hosted program that is both a **comic / manga / eBook library server and reader** and an **automated
 comic downloader and library manager**. It has one database, one user system and one API. Anything the downloader
