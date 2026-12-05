@@ -163,8 +163,8 @@ outside service or device (no account, hardware or network was available) · ☐
   page in the browser (`COMICCOLLECT_HELP_URL` changes the address); the guide built into the program was removed.
   Every Linux command is shown for Debian-based, RHEL-based and Arch-based distros, as tabs that remember the
   reader's pick. Every command has a one-click Copy button.
-- ◐ Publishing the website: the **Website** workflow builds it on every pull request (with a preview to download)
-  and publishes it with GitHub Pages from `main`. GitHub Pages and the comicscache.app domain still need turning on.
+- ☑ Publishing the website: the **Website** workflow builds it on every pull request (with a preview to download)
+  and publishes it with GitHub Pages from `main`. Live at https://comicscache.app over HTTPS (www redirects there).
 - ☐ Downloads on the website: no release is published yet, and the Android app isn't on Google Play, F-Droid or
   Aurora Store yet (the Download page says "coming soon").
 - ☑ Every setting in the desktop window is also editable in the web app (Settings), including libraries, users and
@@ -176,9 +176,6 @@ outside service or device (no account, hardware or network was available) · ☐
   on this machine).
 - ☑ `deploy/` folder: step-by-step Docker, Docker Compose, Podman and Podman Quadlet (systemd) instructions, a
   compose file driven by `.env`, and the full list of environment variables (`deploy/ENVIRONMENT.md`).
-- ◐ Website at https://comicscache.app (home page, Download page, wiki with every help page), built from `site/`
-  and published with GitHub Pages by `.github/workflows/site.yml`. The in-app Help still works until the site is
-  confirmed live; then the Help buttons move to the wiki (PR 61).
 - ☐ (optional) Tray app. The desktop window already runs the server while open; a tray icon isn't built.
 - ☑ Ready for translation: interface text comes from `i18n/en.json`; drop `<code>.json` files into the data
   folder's `i18n` folder. A test checks every key has English text.
