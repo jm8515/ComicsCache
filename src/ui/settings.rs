@@ -263,7 +263,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         }
         Tab::Downloader => {
             ui.horizontal(|ui| {
-                super::help::help_link(app, ui, "overview", t("help.dl_guide"));
+                super::help::help_link(app, ui, "downloading", t("help.dl_guide"));
                 super::help::help_link(app, ui, "watch-folder", t("help.watch_guide"));
             });
             let libs = crate::repo::libraries(&app.core.db);

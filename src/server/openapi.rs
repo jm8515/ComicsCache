@@ -116,7 +116,6 @@ pub const ROUTES: &[(&str, &str, &str, &str, bool)] = &[
     ("GET", "/api/v2/access/options", "Access", "The fields a rule can use (series, book, library, collection, read list, publisher, genre, tag, label, author, language, age rating, type, file format) and the values to pick from.", true),
     ("POST", "/api/v2/libraries/{id}/isbn", "Libraries", "Read ISBN barcodes for books without one.", true),
     ("POST", "/api/v2/maintenance/action/{name}", "Maintenance", "Run a tool: update-check, thumbnails, hash-pages, reindex, convert-cbr or fix-extensions (the last two need ?confirm=true).", true),
-    ("GET", "/api/v2/help", "Help", "The Help & troubleshooting guide.", false),
     ("PATCH", "/api/v2/settings", "Settings", "Change settings (send only the fields to change).", true),
     ("GET", "/api/v2/notifications", "Notifications", "Notification targets.", true),
     ("POST", "/api/v2/notifications", "Notifications", "Add a target; body {kind, name, config{...}, on_snatch, on_download, on_fail}.", true),
