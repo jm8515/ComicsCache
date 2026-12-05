@@ -35,7 +35,23 @@ design, data model and build phases.
 
 ## Install
 
-### Desktop (Windows, macOS, Linux)
+### Download a release
+
+Each release on the [Releases page](https://github.com/jm8515/ComicsCache/releases) has ready-built files, so
+you don't need Rust:
+
+| File | For |
+|---|---|
+| `comicscache-<version>-windows-x64.zip` | Windows 10/11 desktop app. Unzip and run `comiccollect.exe`. It isn't code-signed yet, so SmartScreen asks once ("More info" › "Run anyway"). |
+| `comicscache-<version>-linux-x64.tar.gz` | Linux desktop app (x86-64). |
+| `comicscache-server-<version>-linux-x64.tar.gz` | Server only, no window (NAS boxes, servers). |
+| `comicscache-server-<version>-linux-arm64.tar.gz` | Server only for Raspberry Pi 4/5 and other 64-bit ARM. |
+| `comicscache-<version>-android.apk` | The Android app (Android 8.0+), installed from the file. |
+| `ghcr.io/jm8515/comicscache:<version>` | Docker/Podman image for amd64 and arm64 (see [deploy/README.md](deploy/README.md)). |
+
+`SHA256SUMS.txt` lists each file's checksum. To build from source instead, follow the steps below.
+
+### Desktop from source (Windows, macOS, Linux)
 
 1. Install Rust from <https://rustup.rs> (on Windows also install "Visual Studio Build Tools" with the C++ workload;
    on Linux install a compiler and Git: Debian-based `sudo apt install build-essential pkg-config git`,
@@ -244,6 +260,11 @@ cargo build --no-default-features   # server-only build
 Every pull request and push to `main` runs the **Rust** workflow on GitHub Actions: it builds and tests the
 desktop and server-only builds on Linux and builds the desktop window on Windows, so a change that stops the
 program compiling (such as a breaking dependency update) shows up as a failed check before it is merged.
+
+Releases are built by the **Release** workflow when a version tag such as `v0.1.0` is pushed: Windows and Linux
+desktop builds, Linux server builds for x64 and arm64, the Android APK, a multi-arch Docker image on
+`ghcr.io`, and a draft GitHub release with checksums, which is only public once someone presses **Publish**.
+How to cut a release, and how to set up the Android signing key: [docs/RELEASING.md](docs/RELEASING.md).
 
 The Android app is in `android/`: `core` (server client, CBZ and CBR pages, EPUB and MOBI text, offline store,
 settings forms, ComiDex tokens; plain Kotlin with its own tests) and `app` (the Compose screens, and Android's own
