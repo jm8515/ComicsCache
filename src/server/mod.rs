@@ -215,8 +215,6 @@ fn route(req: &Req) -> Handled {
         ["design-system", rest @ ..] => web::design_system(&rest.join("/")).ok_or_else(Reply::not_found),
         ["health"] => Ok(Reply::json(&serde_json::json!({"status": "ok", "version": env!("CARGO_PKG_VERSION")}))),
         ["api", "v2", "openapi.json"] => Ok(Reply::json(&openapi::spec())),
-        ["api", "v2", "help"] => Ok(Reply::json(&crate::help::to_json())),
-        ["help", "img", name] => crate::help::image(name).map(|b| Reply::bytes(200, "image/png", b.to_vec()).with_header("Cache-Control", "max-age=86400")).ok_or_else(Reply::not_found),
         ["api", "docs"] => Ok(openapi::docs_page()),
         ["api", "v2", rest @ ..] => api::handle(req, rest),
         ["opds", rest @ ..] => opds::handle(req, rest),
@@ -457,14 +455,15 @@ mod tests {
         assert!(matches!(get("/api/v1/series"), Err(ureq::Error::Status(404, _))));
         assert!(matches!(agent.get(&format!("{base}/kobo/{key}/v1/initialization")).call(), Err(ureq::Error::Status(404, _))));
 
-        // Web settings: schema, help, pictures, the settings script, and editing a client keeps its password.
+        // Web settings: schema, the settings script, and editing a client keeps its password.
         let sc = json("/api/v2/settings/schema");
         assert!(sc["groups"].as_array().unwrap().len() >= 8);
         assert!(sc["client_kinds"].as_array().unwrap().iter().any(|k| k["kind"] == "qbittorrent" && k["api_key"] == true));
-        let help: serde_json::Value = agent.get(&format!("{base}/api/v2/help")).call().unwrap().into_json().unwrap();
-        assert!(help.as_array().unwrap().iter().any(|s| s["id"] == "qbittorrent"));
-        assert_eq!(agent.get(&format!("{base}/help/img/client-qbittorrent.png")).call().unwrap().content_type(), "image/png");
         assert!(agent.get(&format!("{base}/admin.js")).call().unwrap().into_string().unwrap().contains("settingsPage"));
+        // Help is on the website now: the page links there, and the old help endpoints are gone.
+        let page = agent.get(&format!("{base}/")).call().unwrap().into_string().unwrap();
+        assert!(page.contains(&format!("const HELP_URL='{}'", crate::help::site_url())) && !page.contains("__HELP_URL__"));
+        assert!(matches!(agent.get(&format!("{base}/api/v2/help")).call(), Err(ureq::Error::Status(404, _))));
         let created: serde_json::Value = agent.post(&format!("{base}/api/v2/clients")).set("X-Api-Key", &key).send_json(serde_json::json!({"name": "Q", "kind": "qbittorrent", "url": "http://q", "username": "u", "password": "pw123456"})).unwrap().into_json().unwrap();
         let cid = created["id"].as_i64().unwrap();
         agent.request("PATCH", &format!("{base}/api/v2/clients/{cid}")).set("X-Api-Key", &key).send_json(serde_json::json!({"name": "Q2", "password": ""})).unwrap();

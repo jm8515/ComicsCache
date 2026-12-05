@@ -1,7 +1,7 @@
 # Environment variables
 
 This is the complete list of environment variables ComicsCache reads. It was taken from the source code
-(`src/main.rs`); nothing else in the program looks at the environment. Everything else is a setting stored in
+(`src/main.rs` and `src/help.rs`); nothing else in the program looks at the environment. Everything else is a setting stored in
 the database and edited in **Settings** (web app or desktop window) or through `PATCH /api/v2/settings`.
 
 ## Read by ComicsCache
@@ -12,6 +12,7 @@ the database and edited in **Settings** (web app or desktop window) or through `
 | `COMICCOLLECT_ADMIN_PASSWORD` | First start only (when there are no users yet) | Password for the `admin` account. It must be at least 6 characters. If it's missing or shorter, ComicsCache makes a random 12-character password and prints it once in the container log. Changing this variable later does nothing; change the password in **Settings › Users** instead. | `a-long-passphrase` |
 | `COMICCOLLECT_LIBRARIES` | First start only (when there are no libraries yet) | Libraries to create and scan. Format: `Name=/path;Other name=/other/path`. The paths are paths **inside the container**, so they must match the right-hand side of your volume mounts. An entry without `=` uses the path as its name. Later changes go in **Settings › Libraries**. | `Comics=/comics;Manga=/manga` |
 | `COMICCOLLECT_COMICVINE_KEY` | Every start, but only if no ComicVine key is saved yet | Your ComicVine API key. It's stored encrypted in the database. Once a key is saved, this variable is ignored, so change the key in **Settings › Metadata** instead. You can remove the variable after the first start. | `0123abcd…` |
+| `COMICCOLLECT_HELP_URL` | Every start | Where the web app's Help link and the ❓ guide buttons go. Defaults to the ComicsCache website. Only a plain `http://` or `https://` address is used; anything else falls back to the default. | `http://192.168.1.5:8080` |
 
 ## Read by the container (not by ComicsCache itself)
 

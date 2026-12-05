@@ -1,4 +1,4 @@
-// ComicsCache web app: Settings (every setting the desktop window has) and Help & troubleshooting.
+// ComicsCache web app: Settings (every setting the desktop window has). Help is on the website (helpUrl).
 // Loaded after the reader script; uses its helpers ($, app, api, esc, header, me, route).
 
 let SCHEMA = null;
@@ -6,7 +6,7 @@ async function schema(force) { if (!SCHEMA || force) SCHEMA = await api('/api/v2
 const send = (m, p, b) => api(p, { method: m, body: b === undefined ? undefined : JSON.stringify(b) });
 function flash(text, err) { const m = $('#msg'); if (!m) return alert(text); m.className = 'msg' + (err ? ' err' : ''); m.textContent = text; m.style.display = 'block'; scrollTo(0, 0); }
 async function act(fn, okText) { try { const r = await fn(); flash((r && (r.message || r.note)) || okText || 'Done'); return r; } catch (e) { if (e != 'auth') flash(String(e), true); } }
-const helpBtn = (id, label) => `<a class=helpbtn href="#/help/${id}">❓ ${esc(label)}</a>`;
+const helpBtn = (id, label) => `<a class=helpbtn href="${helpUrl(id)}" target=_blank rel=noopener>❓ ${esc(label)} ↗</a>`;
 
 // ---------------------------------------------------------------- generic form fields
 function field(f, v, prefix = 'f_') {
@@ -272,7 +272,7 @@ async function clientsTab(box, sc) {
   window._cl = list;
   box.innerHTML = `<div class=panel id=torrents></div><div class=panel><b>Setup guides:</b><div class=acts>${sc.client_kinds.map(k => helpBtn(k.kind, k.label)).join(' ')}</div></div>
     <div class=panel>${list.map(c => `<div class=item><span class="${c.enabled ? 'ok' : 'muted'}">${c.enabled ? '●' : '○'}</span><div class=grow><b>${esc(c.name)}</b><div class=muted>${esc((sc.client_kinds.find(k => k.kind == c.kind) || {}).label || c.kind)} · ${esc(((sc.client_kinds.find(k => k.kind == c.kind) || {}).url === false) ? c.directory : c.url)}</div></div>
-      <a class=helpbtn href="#/help/${c.kind}">❓ Setup guide</a><button onclick="act(()=>send('POST','/api/v2/clients/${c.id}/test'))">Test</button><button onclick="clForm(${c.id})">Edit</button><button class=danger onclick="if(confirm('Delete this client?'))act(()=>send('DELETE','/api/v2/clients/${c.id}'),'Deleted').then(()=>route())">Delete</button></div>`).join('') || '<p class=muted>No download clients yet.</p>'}
+      ${helpBtn(c.kind, 'Setup guide')}<button onclick="act(()=>send('POST','/api/v2/clients/${c.id}/test'))">Test</button><button onclick="clForm(${c.id})">Edit</button><button class=danger onclick="if(confirm('Delete this client?'))act(()=>send('DELETE','/api/v2/clients/${c.id}'),'Deleted').then(()=>route())">Delete</button></div>`).join('') || '<p class=muted>No download clients yet.</p>'}
     <div class=acts><button class=primary onclick="clForm(0)">Add a download client</button></div><p class=muted>${esc(sc.client_help_note)}</p></div><div id=clform></div>`;
   torrentPanel();
 }
@@ -330,20 +330,6 @@ async function maintTab(box, sc) {
     <h3>Trash bin</h3>${trash.map(t => `<div class=item><div class=grow>${esc(t.original_path)}<div class=muted>${esc(t.deleted_at)}</div></div><button onclick="act(()=>send('POST','/api/v2/maintenance/trash/${t.id}/restore')).then(()=>route())">Restore</button></div>`).join('') || '<p class=muted>The trash is empty.</p>'}
     ${trash.length ? `<div class=acts><button class=danger onclick="if(confirm('Delete trashed files for good?'))act(()=>send('POST','/api/v2/maintenance/trash/empty?confirm=true')).then(()=>route())">Empty trash</button></div>` : ''}`;
   box.appendChild(tools);
-}
-
-// ---------------------------------------------------------------- help
-let HELP = null;
-async function helpPage(id) {
-  if (!HELP) HELP = await api('/api/v2/help');
-  const cur = HELP.find(s => s.id == id) || HELP[0];
-  let toc = '', group = '';
-  for (const s of HELP) { if (s.group != group) { group = s.group; toc += `<h4>${esc(group)}</h4>`; } toc += `<a class="${s.id == cur.id ? 'on' : ''}" href="#/help/${s.id}">${esc(s.title)}</a>`; }
-  const steps = cur.steps.map(st => `<li>${esc(st.text)}${st.image ? `<img src="${st.image}" alt="Screenshot"><span class=muted>Screenshot of ComicsCache with example values; your addresses and keys will differ.</span>` : ''}</li>`).join('');
-  const trouble = cur.trouble.map(t => `<div class=panel><b class=danger>⚠ ${esc(t.problem)}</b><p>${esc(t.fix)}</p></div>`).join('');
-  const goto = me && me.is_admin && ['sabnzbd', 'nzbget', 'qbittorrent', 'transmission', 'deluge', 'rtorrent', 'blackhole', 'jdownloader', 'jdownloader_folder'].includes(cur.id) ? `<p><a class=helpbtn href="#/settings/clients">Go to Settings › Download clients ›</a></p>` : '';
-  app.innerHTML = header() + `<main><h2>Help &amp; troubleshooting</h2><div class=help><nav class=toc>${toc}</nav><article><h2 style="margin-top:0">${esc(cur.title)}</h2><p class=muted>${esc(cur.summary)}</p><ol class=steps>${steps}</ol>${goto}${trouble ? '<h3>Troubleshooting</h3>' + trouble : ''}</article></div></main>`;
-  scrollTo(0, 0);
 }
 
 addEventListener('hashchange', route); route();

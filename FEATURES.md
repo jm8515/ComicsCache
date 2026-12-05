@@ -157,16 +157,23 @@ outside service or device (no account, hardware or network was available) · ☐
   clients, indexers, notifications, users, API keys, jobs, settings, maintenance, trash, logs). The shared code
   (server client, formats, offline store, settings forms, themes, page-turn maths) has 49 tests; the app itself is built on
   GitHub Actions and hasn't been tried on a phone yet.
-- ☑ Built-in Help & troubleshooting guide with step-by-step setup and screenshots for every download client,
-  indexers, Prowlarr, ComicVine and the watch folder. Guide buttons sit next to each client in Settings, and the
-  same guide is in the web app.
+- ☑ Help website (`site/`, for https://comicscache.app): a wiki with step-by-step setup guides and screenshots for
+  every download client, indexers, Prowlarr, ComicVine, the watch folder, installing, Docker and Podman, and the
+  Android app, plus a Download page. The window's Help buttons and the web app's Help link open the matching wiki
+  page in the browser (`COMICCOLLECT_HELP_URL` changes the address); the guide built into the program was removed.
+  Every Linux command is shown for Debian-based, RHEL-based and Arch-based distros, as tabs that remember the
+  reader's pick. Every command has a one-click Copy button.
+- ◐ Publishing the website: the **Website** workflow builds it on every pull request (with a preview to download)
+  and publishes it with GitHub Pages from `main`. GitHub Pages and the comicscache.app domain still need turning on.
+- ☐ Downloads on the website: no release is published yet, and the Android app isn't on Google Play, F-Droid or
+  Aurora Store yet (the Download page says "coming soon").
 - ☑ Every setting in the desktop window is also editable in the web app (Settings), including libraries, users and
   API keys, indexers, download clients, notifications and maintenance. A test checks no setting is missing.
 - ☑ “Open the web app” link in the desktop window, which opens the browser already signed in.
 - ◐ Windows (built and run), Linux, macOS, Raspberry Pi/ARM (portable Rust). GitHub Actions builds and tests it on
   Linux and builds it on Windows for every change; macOS and ARM not yet built.
 - ◐ Docker image (amd64 + arm64 via `docker buildx`) and sample `docker-compose.yml` (not built here: no Docker
-  on this machine). The build context now includes the `help/` pictures the program embeds.
+  on this machine).
 - ☑ `deploy/` folder: step-by-step Docker, Docker Compose, Podman and Podman Quadlet (systemd) instructions, a
   compose file driven by `.env`, and the full list of environment variables (`deploy/ENVIRONMENT.md`).
 - ☐ (optional) Tray app. The desktop window already runs the server while open; a tray icon isn't built.
