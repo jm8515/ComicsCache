@@ -1601,26 +1601,6 @@
         ]
       }
     },
-    "/api/v2/help": {
-      "get": {
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "404": {
-            "description": "Not found"
-          }
-        },
-        "summary": "The Help & troubleshooting guide.",
-        "tags": [
-          "Help"
-        ]
-      }
-    },
     "/api/v2/history": {
       "get": {
         "description": "Admin only.",

@@ -1,10 +1,10 @@
 //! A small, dependency-free responsive web app (served at `/`): reading on phones and tablets, plus
-//! every setting and the Help & troubleshooting guide (in `admin.js`).
+//! every setting (in `admin.js`). Help links open the ComicsCache website (`crate::help`).
 
 use super::Reply;
 
 pub fn index() -> Reply {
-    Reply::text(200, "text/html; charset=utf-8", PAGE.to_string()).with_header("Cache-Control", "no-cache")
+    Reply::text(200, "text/html; charset=utf-8", PAGE.replace("__HELP_URL__", &crate::help::site_url())).with_header("Cache-Control", "no-cache")
 }
 
 pub fn admin_js() -> Reply {
@@ -75,13 +75,8 @@ input[type=checkbox]{accent-color:var(--md-sys-color-primary)}
 .danger{color:var(--danger)}.ok{color:var(--success)}
 .msg{margin:var(--space-3) 0;padding:var(--space-3) var(--space-4);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-sm);background:var(--md-sys-color-tertiary-container);color:var(--md-sys-color-on-tertiary-container)}
 .msg.err{background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}
-.help{display:grid;grid-template-columns:var(--sidebar-width) 1fr;gap:var(--space-6)}.help .toc a{display:block;padding:var(--space-3) var(--space-4);border-radius:var(--radius-sm)}
-.help .toc a.on{background:var(--accent-secondary);color:var(--text-on-yellow)}.help .toc h4{margin:var(--space-5) 0 var(--space-2);color:var(--text-muted);font:var(--type-label);letter-spacing:var(--tracking-label);text-transform:uppercase}
-.steps{counter-reset:s;list-style:none;padding:0}.steps li{counter-increment:s;position:relative;padding:0 0 var(--space-5) var(--space-9)}
-.steps li:before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:var(--radius-pill);background:var(--accent-secondary);color:var(--text-on-yellow);border:var(--border-thin) solid var(--border-ink);text-align:center;font-family:var(--font-display);line-height:24px}
-.steps img{display:block;max-width:100%;margin-top:var(--space-3);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-sm)}
 .cdx-theme{font:var(--type-label);color:var(--text-inverse);display:flex;gap:var(--space-2);align-items:center;text-transform:uppercase;letter-spacing:var(--tracking-label)}
-@media(max-width:760px){.help{grid-template-columns:1fr}.frow{grid-template-columns:1fr}main{padding:var(--space-5)}}
+@media(max-width:760px){.frow{grid-template-columns:1fr}main{padding:var(--space-5)}}
 </style>
 <script type="module">
 import {initTheme,setTheme,getTheme,THEMES} from '/design-system/theme.js';
@@ -92,7 +87,8 @@ initTheme();window.cdx={setTheme,getTheme,THEMES};window.dispatchEvent(new Event
 const $=s=>document.querySelector(s);const app=$('#app');let me=null;
 async function api(p,o={}){const r=await fetch(p,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},o));if(r.status==401){location.hash='#/login';throw 'auth'}if(!r.ok){let e=await r.json().catch(()=>({error:r.statusText}));throw e.error}return r.status==204?null:r.json()}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function header(q=''){const h=location.hash;const on=p=>h.startsWith(p)?'class=on':'';return `<header><a href="#/"><b>ComicsCache</b></a><input id=q placeholder="Search" value="${esc(q)}" onkeydown="if(event.key=='Enter')location.hash='#/browse?q='+encodeURIComponent(this.value)"><nav><a ${on('#/browse')} href="#/browse">Browse</a>${me&&me.is_admin?`<a ${on('#/settings')} href="#/settings">Settings</a>`:''}<a ${on('#/help')} href="#/help">Help</a><a href="javascript:logout()">Sign out</a></nav>${themePicker()}</header>`}
+const HELP_URL='__HELP_URL__';function helpUrl(id){return HELP_URL+'/wiki/'+(id&&id!='overview'?id.replace(/_/g,'-')+'/':'')}
+function header(q=''){const h=location.hash;const on=p=>h.startsWith(p)?'class=on':'';return `<header><a href="#/"><b>ComicsCache</b></a><input id=q placeholder="Search" value="${esc(q)}" onkeydown="if(event.key=='Enter')location.hash='#/browse?q='+encodeURIComponent(this.value)"><nav><a ${on('#/browse')} href="#/browse">Browse</a>${me&&me.is_admin?`<a ${on('#/settings')} href="#/settings">Settings</a>`:''}<a href="${helpUrl()}" target=_blank rel=noopener>Help ↗</a><a href="javascript:logout()">Sign out</a></nav>${themePicker()}</header>`}
 function themePicker(){const c=window.cdx;if(!c)return '';return `<label class=cdx-theme>Theme <select onchange="cdx.setTheme(this.value)">${c.THEMES.map(t=>`<option value="${t.id}" ${t.id==c.getTheme()?'selected':''}>${t.name}</option>`).join('')}</select></label>`}
 window.addEventListener('cdx-ready',()=>{const h=document.querySelector('header');if(h&&!h.querySelector('.cdx-theme'))h.insertAdjacentHTML('beforeend',themePicker())});
 function bookCard(c){const b=c.book,p=c.progress;const pct=p?(p.completed?100:Math.round(100*(p.page+1)/Math.max(1,b.page_count))):0;
@@ -192,7 +188,7 @@ function eturn(forward){if(!E)return;const k=E.k+(forward?1:-1);
 async function route(){const h=location.hash.slice(1)||'/';const [path,query]=h.split('?');const qs=new URLSearchParams(query||'');const parts=path.split('/').filter(Boolean);
  if(parts[0]!='read'){R=null;E=null;bareOn=false;document.onkeydown=null;fullscreen(false)}
  try{if(parts[0]=='login')return loginView();if(!me)me=await api('/api/v2/me');
-  if(!parts.length)return home();if(parts[0]=='browse')return browse(qs);if(parts[0]=='series')return series(parts[1]);if(parts[0]=='read')return reader(parts[1],qs);if(parts[0]=='help')return helpPage(parts[1]);if(parts[0]=='settings')return settingsPage(parts[1]||'server',parts[2])}
+  if(!parts.length)return home();if(parts[0]=='browse')return browse(qs);if(parts[0]=='series')return series(parts[1]);if(parts[0]=='read')return reader(parts[1],qs);if(parts[0]=='help'){location.replace(helpUrl(parts[1]));return}if(parts[0]=='settings')return settingsPage(parts[1]||'server',parts[2])}
  catch(e){if(e!='auth')app.innerHTML=header()+`<main><p>${esc(e)}</p></main>`}}
 </script><script src="/admin.js"></script></body></html>"##;
 
