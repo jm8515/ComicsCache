@@ -173,7 +173,8 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ Ready for translation: interface text comes from `i18n/en.json`; drop `<code>.json` files into the data
   folder's `i18n` folder. A test checks every key has English text.
 - ☑ ComiDex design system: one set of tokens styles the desktop window, the web app and the Android app, with 8
-  switchable themes.
+  switchable themes. Sidebar and top-bar text uses `paper-50`, so it reads in Noir and the other dark themes
+  (a test checks the contrast in all 8). The window, web app and Android sign-in show the ComicsCache name.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
 - ☑ Update check (daily, configurable feed) with a notice in the top bar. Saved defaults from before the repository rename move to the ComicsCache address.

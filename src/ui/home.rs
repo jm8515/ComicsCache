@@ -70,7 +70,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         ui.add_space(6.0);
         if let Some(enc) = app.core.db.setting("first_run_password").filter(|_| app.is_admin()) {
             frame_panel().show(ui, |ui| {
-                ui.label(RichText::new(t("home.first_password")).strong());
+                ui.label(RichText::new(t("home.first_password")).strong().color(pal().text));
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(crate::secrets::decrypt(&enc)).monospace().size(18.0).color(pal().accent));
                     if dex_button(ui, t("action.ok")).clicked() {
@@ -83,7 +83,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         }
         if app.home.stats.libraries == 0 {
             frame_panel().show(ui, |ui| {
-                ui.label(RichText::new(t("home.empty.title")).size(18.0).strong());
+                ui.label(RichText::new(t("home.empty.title")).size(18.0).strong().color(pal().text));
                 muted(ui, t("home.empty.body"));
                 ui.horizontal(|ui| {
                     if app.is_admin() && primary_button(ui, t("home.empty.add")).clicked() {

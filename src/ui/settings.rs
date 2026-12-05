@@ -433,7 +433,7 @@ fn libraries(app: &mut App, ui: &mut egui::Ui) {
         frame_panel().show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
-                    ui.label(RichText::new(&l.name).strong().size(16.0));
+                    ui.label(RichText::new(&l.name).strong().color(pal().text).size(16.0));
                     muted(ui, &l.root_path);
                     muted(ui, format!("{}: {}", t("set.last_scan"), l.last_scan.clone().unwrap_or_else(|| "—".into())));
                 });
@@ -467,7 +467,7 @@ fn libraries(app: &mut App, ui: &mut egui::Ui) {
     }
     if let Some(mut l) = app.settings_ui.lib_edit.take() {
         frame_panel().show(ui, |ui| {
-            ui.label(RichText::new(if l.id == 0 { t("set.add_lib") } else { t("action.edit") }).strong());
+            ui.label(RichText::new(if l.id == 0 { t("set.add_lib") } else { t("action.edit") }).strong().color(pal().text));
             library_form(ui, &mut l);
             ui.horizontal(|ui| {
                 let mut keep = true;
@@ -501,7 +501,7 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
     for u in crate::auth::list_users(&core.db) {
         frame_panel().show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(&u.username).strong().size(16.0));
+                ui.label(RichText::new(&u.username).strong().color(pal().text).size(16.0));
                 ui.label(RichText::new(if u.is_admin { t("user.admin") } else { t("user.reader") }).color(if u.is_admin { pal().accent } else { pal().muted }));
                 let mut limits = Vec::new();
                 if !u.all_libraries {
@@ -541,7 +541,7 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
     if let Some(mut u) = app.settings_ui.user_edit.take() {
         let mut keep = true;
         frame_panel().show(ui, |ui| {
-            ui.label(RichText::new(format!("{} {}", t("action.edit"), u.username)).strong());
+            ui.label(RichText::new(format!("{} {}", t("action.edit"), u.username)).strong().color(pal().text));
             form(ui, "useredit", |ui| {
                 check(ui, t("user.admin"), &mut u.is_admin, t("set.admin_help"));
                 text(ui, "E-mail", &mut u.email);
@@ -616,7 +616,7 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
                 }
             });
             ui.add_space(8.0);
-            ui.label(RichText::new(t("rule.title")).strong());
+            ui.label(RichText::new(t("rule.title")).strong().color(pal().text));
             if u.is_admin {
                 muted(ui, t("rule.admin_exempt"));
             } else {
@@ -632,7 +632,7 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
                 app.settings_ui.visible = None;
             }
             ui.add_space(8.0);
-            ui.label(RichText::new(t("set.api_keys")).strong());
+            ui.label(RichText::new(t("set.api_keys")).strong().color(pal().text));
             for k in crate::auth::list_api_keys(&core.db, u.id) {
                 ui.horizontal(|ui| {
                     ui.label(format!("{}  {}…  {}", k.name, k.prefix, k.last_used.clone().map(|l| format!("used {l}")).unwrap_or_else(|| "never used".into())));
@@ -667,7 +667,7 @@ fn users(app: &mut App, ui: &mut egui::Ui) {
     }
     ui.add_space(8.0);
     frame_panel().show(ui, |ui| {
-        ui.label(RichText::new(t("set.add_user")).strong());
+        ui.label(RichText::new(t("set.add_user")).strong().color(pal().text));
         ui.horizontal(|ui| {
             let nu = &mut app.settings_ui.new_user;
             ui.add(egui::TextEdit::singleline(&mut nu.0).hint_text(t("user.username")).desired_width(160.0));
@@ -707,7 +707,7 @@ fn groups_tab(app: &mut App, ui: &mut egui::Ui) {
     for g in &all_groups {
         frame_panel().show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(&g.name).strong().size(16.0));
+                ui.label(RichText::new(&g.name).strong().color(pal().text).size(16.0));
                 let members: Vec<&str> = users.iter().filter(|u| g.member_ids.contains(&u.id)).map(|u| u.username.as_str()).collect();
                 let mut info = vec![if members.is_empty() { t("group.no_members").to_string() } else { members.join(", ") }, format!("{} {}", g.rules.len(), t("rule.count"))];
                 if !g.description.is_empty() {
@@ -732,7 +732,7 @@ fn groups_tab(app: &mut App, ui: &mut egui::Ui) {
         if keep {
             ui.add_space(4.0);
             frame_panel().show(ui, |ui| {
-                ui.label(RichText::new(format!("{} {}", t("action.edit"), g.name)).strong());
+                ui.label(RichText::new(format!("{} {}", t("action.edit"), g.name)).strong().color(pal().text));
                 form(ui, "groupedit", |ui| {
                     text(ui, t("field.name"), &mut g.name);
                     text(ui, t("group.description"), &mut g.description);
@@ -764,7 +764,7 @@ fn groups_tab(app: &mut App, ui: &mut egui::Ui) {
                     }
                 });
                 ui.add_space(8.0);
-                ui.label(RichText::new(format!("{} {}", t("group.rules_for"), g.name)).strong());
+                ui.label(RichText::new(format!("{} {}", t("group.rules_for"), g.name)).strong().color(pal().text));
                 let rules = groups::group_rules(&core.db, g.id);
                 rule_editor(app, ui, Owner::Group(g.id), &rules, &all_groups);
             });
@@ -775,7 +775,7 @@ fn groups_tab(app: &mut App, ui: &mut egui::Ui) {
     }
     ui.add_space(8.0);
     frame_panel().show(ui, |ui| {
-        ui.label(RichText::new(t("group.add")).strong());
+        ui.label(RichText::new(t("group.add")).strong().color(pal().text));
         ui.horizontal(|ui| {
             let ng = &mut app.settings_ui.new_group;
             ui.add(egui::TextEdit::singleline(&mut ng.0).hint_text(t("field.name")).desired_width(180.0));
@@ -985,7 +985,7 @@ fn indexers_tab(app: &mut App, ui: &mut egui::Ui) {
     for ix in indexers::list(&core.db) {
         ui.horizontal(|ui| {
             ui.label(RichText::new(if ix.enabled { "✔" } else { "○" }).color(if ix.enabled { pal().good } else { pal().muted }));
-            ui.label(RichText::new(&ix.name).strong());
+            ui.label(RichText::new(&ix.name).strong().color(pal().text));
             muted(ui, format!("{} · {} · priority {}{}", ix.kind, ix.url, ix.priority, if ix.source == "prowlarr" { " · from Prowlarr" } else { "" }));
             if small_dex_button(ui, t("action.test")).clicked() && app.settings_ui.test.is_none() {
                 let ix2 = ix.clone();
@@ -1049,7 +1049,7 @@ fn indexers_tab(app: &mut App, ui: &mut egui::Ui) {
     }
     ui.add_space(12.0);
     frame_panel().show(ui, |ui| {
-        ui.label(RichText::new("Prowlarr").strong());
+        ui.label(RichText::new("Prowlarr").strong().color(pal().text));
         {
             let d = &mut app.settings_ui.draft;
             form(ui, "prowlarr", |ui| {
@@ -1076,7 +1076,7 @@ fn clients_tab(app: &mut App, ui: &mut egui::Ui) {
     for cl in clients::list(&core.db) {
         ui.horizontal(|ui| {
             ui.label(RichText::new(if cl.enabled { "✔" } else { "○" }).color(if cl.enabled { pal().good } else { pal().muted }));
-            ui.label(RichText::new(&cl.name).strong());
+            ui.label(RichText::new(&cl.name).strong().color(pal().text));
             muted(ui, format!("{} · {}", clients::KINDS.iter().find(|k| k.0 == cl.kind).map(|k| k.1).unwrap_or(""), if clients::is_folder_kind(&cl.kind) { &cl.directory } else { &cl.url }));
             if small_dex_button(ui, t("action.test")).clicked() && app.settings_ui.test.is_none() {
                 let c2 = cl.clone();
@@ -1177,7 +1177,7 @@ fn notifications_tab(app: &mut App, ui: &mut egui::Ui) {
     for n in crate::notify::list(&core) {
         ui.horizontal(|ui| {
             ui.label(RichText::new(if n.enabled { "✔" } else { "○" }).color(if n.enabled { pal().good } else { pal().muted }));
-            ui.label(RichText::new(&n.name).strong());
+            ui.label(RichText::new(&n.name).strong().color(pal().text));
             let evs: Vec<&str> = [(n.on_snatch, "snatches"), (n.on_download, "downloads"), (n.on_fail, "failures")].iter().filter(|x| x.0).map(|x| x.1).collect();
             muted(ui, format!("{} · {}", n.kind, evs.join(", ")));
             if small_dex_button(ui, t("action.test")).clicked() && app.settings_ui.test.is_none() {

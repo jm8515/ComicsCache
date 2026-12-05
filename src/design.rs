@@ -17,6 +17,12 @@ pub const THEMES: [(&str, &str, bool); 8] = [
     ("carnival", "Carnival", false),
 ];
 
+/// Text on the ink sidebar and top chrome (`surface-chrome`). ComiDex: "text on the sidebar uses
+/// `paper-50`"; `text-inverse` is only for `surface-inverse`, and in the ink themes (Noir, Knight,
+/// Wildcard, Tycoon) it is near-black, which would vanish on the black sidebar.
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
+pub const CHROME_TEXT: &str = "paper-50";
+
 pub fn theme_id(id: &str) -> &'static str {
     THEMES.iter().find(|t| t.0 == id).map(|t| t.0).unwrap_or("light")
 }
@@ -153,6 +159,30 @@ mod tests {
             }
             assert!(parse_shadow(&t["shadow-pop"]).is_some(), "{id}: shadow-pop");
             assert_eq!(parse_px(&t["border-base"]), Some(3.0));
+        }
+    }
+
+    fn luminance(c: [u8; 4]) -> f64 {
+        let ch = |v: u8| {
+            let v = v as f64 / 255.0;
+            if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2])
+    }
+
+    fn contrast(a: [u8; 4], b: [u8; 4]) -> f64 {
+        let (x, y) = (luminance(a), luminance(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    #[test]
+    fn sidebar_text_reads_in_every_theme() {
+        for (id, _, _) in THEMES {
+            let t = tokens(id);
+            let chrome = parse_color(&t["surface-chrome"]).unwrap();
+            let text = parse_color(&t[CHROME_TEXT]).unwrap();
+            let ratio = contrast(chrome, text);
+            assert!(ratio >= 4.5, "{id}: sidebar text {} on {} is only {ratio:.1}:1", t[CHROME_TEXT], t["surface-chrome"]);
         }
     }
 
