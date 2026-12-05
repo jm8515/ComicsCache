@@ -245,6 +245,12 @@ ComicVine, GCD), `src/downloader` (indexers, clients, post-processing, watchlist
 `src/server` (REST, OPDS, KOReader, SSO, web reader), `src/ui` (desktop window),
 `src/jobs.rs` + `src/tasks.rs` (background jobs and scheduler).
 
+### Website
+
+The website at <https://comicscache.app> (home page, Download page and wiki) is built from `site/` by
+`python3 site/build.py` and published with GitHub Pages by the **Website** workflow whenever `site/` changes on
+`main`. See `site/README.md`.
+
 ## Licence
 
 MIT (see [LICENSE](LICENSE)). The code is original. CBR support compiles RARLAB's freeware **UnRAR** source
