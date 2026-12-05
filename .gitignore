@@ -10,3 +10,7 @@
 /deploy/comics/
 /deploy/manga/
 /deploy/downloads/
+
+# The website build (see site/README.md)
+/site/public/
+/site/preview/
