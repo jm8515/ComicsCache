@@ -42,7 +42,7 @@ What you can write in a page:
 - Headings (`##`, `###`), paragraphs, **bold**, *italic*, `code`, [links](/wiki/) and pictures (`![what it shows](/img/wiki/x.png)`).
 - Numbered lists become yellow numbered steps. Indent a picture, a paragraph or a code block by 3 spaces to keep
   it inside a step.
-- Code blocks with three backticks, tables with `|`, and notes with `>`.
+- Code blocks with three backticks, tables with `|`, and notes with `>`. Every code block gets a Copy button (`static/site.js`).
 - A `## Troubleshooting` section turns each `###` under it into a card.
 - `## Windows {#windows}` gives a heading its own anchor.
 - `{{repo}}` is the GitHub address, `{{site_url}}` the site's.

@@ -54,7 +54,14 @@ tr:last-child td{border-bottom:0}
 .note{margin:var(--space-5) 0;padding:var(--space-4) var(--space-5);background:var(--md-sys-color-tertiary-container);color:var(--md-sys-color-on-tertiary-container);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-sm)}
 .note p{margin:var(--space-2) 0}
 .note a{color:inherit}
-/* Linux commands for each distro family (":::distro" blocks, made into tabs by distro.js) */
+/* Copy button on code blocks (added by site.js) */
+.code{position:relative}
+.code pre{padding-right:calc(var(--space-5) + 5.5rem)}
+.code .copy{position:absolute;top:var(--space-3);right:var(--space-3);font:var(--type-label);letter-spacing:var(--tracking-label);text-transform:uppercase;padding:var(--space-1) var(--space-3);background:var(--surface-card);color:var(--text-primary);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-sm);box-shadow:var(--shadow-pop-sm);cursor:pointer}
+.code .copy:hover{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}
+.code .copy.done{background:var(--md-sys-color-primary);color:var(--md-sys-color-on-primary)}
+
+/* Linux commands for each distro family (":::distro" blocks, made into tabs by site.js) */
 .distros{margin:var(--space-5) 0}
 .distro-tabs{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-bottom:var(--space-3)}
 .distro-tabs button{font:var(--type-label);letter-spacing:var(--tracking-label);text-transform:uppercase;padding:var(--space-2) var(--space-4);background:var(--surface-card);color:var(--text-primary);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-pill);cursor:pointer}

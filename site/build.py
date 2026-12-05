@@ -202,7 +202,7 @@ def markdown(src: str) -> str:
 
 def distro_tabs(sections: dict[str, list[str]]) -> str:
     """A command (or a few steps) for each Linux family. Without JavaScript all three show one after another;
-    site/static/distro.js turns them into tabs and remembers the reader's pick."""
+    site/static/site.js turns them into tabs and remembers the reader's pick."""
     missing = [d[0] for d in DISTROS if d[0] not in sections]
     if missing:
         raise ValueError(":::distro block is missing " + ", ".join("@" + m for m in missing))
@@ -352,7 +352,7 @@ def layout(page: Page, content: str, wide: bool = False) -> str:
 import {{initTheme,setTheme,getTheme}} from '/design-system/theme.js';
 initTheme();const s=document.getElementById('theme');s.value=getTheme();s.onchange=()=>setTheme(s.value);
 </script>
-<script src="/distro.js" defer></script>
+<script src="/site.js" defer></script>
 </body></html>
 """
 
