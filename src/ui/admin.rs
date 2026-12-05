@@ -31,7 +31,7 @@ pub fn show_jobs(app: &mut App, ui: &mut egui::Ui) {
     });
     ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-        ui.label(RichText::new(format!("{} ({})", t("jobs.running"), snap.running.len())).strong());
+        ui.label(RichText::new(format!("{} ({})", t("jobs.running"), snap.running.len())).strong().color(pal().text));
         if snap.running.is_empty() {
             muted(ui, t("jobs.none_running"));
         }
@@ -39,7 +39,7 @@ pub fn show_jobs(app: &mut App, ui: &mut egui::Ui) {
             frame_panel().show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(RichText::new(&j.title).strong());
+                    ui.label(RichText::new(&j.title).strong().color(pal().text));
                     ui.label(RichText::new(&j.kind).color(pal().muted));
                     ui.label(RichText::new(format!("{}s", j.elapsed.as_secs())).color(pal().muted));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -56,7 +56,7 @@ pub fn show_jobs(app: &mut App, ui: &mut egui::Ui) {
             ui.add_space(4.0);
         }
         ui.add_space(8.0);
-        ui.label(RichText::new(format!("{} ({})", t("jobs.queued"), snap.queued.len())).strong());
+        ui.label(RichText::new(format!("{} ({})", t("jobs.queued"), snap.queued.len())).strong().color(pal().text));
         for j in &snap.queued {
             ui.horizontal(|ui| {
                 ui.label(&j.title);
@@ -67,7 +67,7 @@ pub fn show_jobs(app: &mut App, ui: &mut egui::Ui) {
             });
         }
         ui.add_space(8.0);
-        ui.label(RichText::new(t("jobs.finished")).strong());
+        ui.label(RichText::new(t("jobs.finished")).strong().color(pal().text));
         egui::Grid::new("finished").striped(true).num_columns(5).spacing([14.0, 5.0]).show(ui, |ui| {
             for j in snap.finished.iter().take(150) {
                 ui.label(RichText::new(j.queued_at.format("%H:%M:%S").to_string()).monospace().color(pal().muted));
@@ -107,7 +107,7 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
         ui.columns(2, |cols| {
             let ui = &mut cols[0];
             frame_panel().show(ui, |ui| {
-                ui.label(RichText::new(t("maint.database")).strong().size(16.0));
+                ui.label(RichText::new(t("maint.database")).strong().color(pal().text).size(16.0));
                 ui.horizontal_wrapped(|ui| {
                     if dex_button(ui, t("maint.backup")).clicked() {
                         let p = crate::maintenance::default_backup_path(&core);
@@ -155,7 +155,7 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
             });
             ui.add_space(8.0);
             frame_panel().show(ui, |ui| {
-                ui.label(RichText::new(t("maint.files")).strong().size(16.0));
+                ui.label(RichText::new(t("maint.files")).strong().color(pal().text).size(16.0));
                 muted(ui, if core.settings().allow_file_changes { t("maint.changes_on") } else { t("maint.changes_off") });
                 ui.horizontal_wrapped(|ui| {
                     if dex_button(ui, t("maint.convert")).clicked() {
@@ -173,7 +173,7 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
             });
             ui.add_space(8.0);
             frame_panel().show(ui, |ui| {
-                ui.label(RichText::new(t("maint.support")).strong().size(16.0));
+                ui.label(RichText::new(t("maint.support")).strong().color(pal().text).size(16.0));
                 ui.horizontal_wrapped(|ui| {
                     if dex_button(ui, t("maint.diag")).clicked() {
                         if let Some(p) = rfd::FileDialog::new().set_file_name("comicscache-diagnostics.zip").save_file() {
@@ -197,7 +197,7 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
             });
             let ui = &mut cols[1];
             frame_panel().show(ui, |ui| {
-                ui.label(RichText::new(t("maint.trash")).strong().size(16.0));
+                ui.label(RichText::new(t("maint.trash")).strong().color(pal().text).size(16.0));
                 let items = crate::maintenance::trash_items(&core);
                 let missing = crate::maintenance::missing_books(&core);
                 muted(ui, format!("{} {} · {} {}", items.len(), t("maint.trashed"), missing.len(), t("maint.missing")));
@@ -219,7 +219,7 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
             });
             ui.add_space(8.0);
             frame_panel().show(ui, |ui| {
-                ui.label(RichText::new(t("maint.dupes")).strong().size(16.0));
+                ui.label(RichText::new(t("maint.dupes")).strong().color(pal().text).size(16.0));
                 ui.horizontal(|ui| {
                     if dex_button(ui, t("maint.find_dupes")).clicked() && app.admin.dupes_pending.is_none() {
                         let c = crate::tasks::core_arc(&core);

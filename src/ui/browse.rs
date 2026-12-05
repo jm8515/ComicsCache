@@ -149,13 +149,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let mut open_series = None;
     let mut open_book = None;
     if searching && !app.browse.books.is_empty() {
-        ui.label(RichText::new(format!("{} ({})", t("search.books"), app.browse.books_total)).strong());
+        ui.label(RichText::new(format!("{} ({})", t("search.books"), app.browse.books_total)).strong().color(pal().text));
         shelf(ui, "search-books", "", &app.browse.books, &mut app.thumbs, book_info, |c, r| {
             if r.clicked() {
                 open_book = Some(c.book.id);
             }
         });
-        ui.label(RichText::new(format!("{} ({})", t("search.series"), app.browse.total)).strong());
+        ui.label(RichText::new(format!("{} ({})", t("search.series"), app.browse.total)).strong().color(pal().text));
     }
     let pages = (app.browse.total + PAGE_SIZE - 1) / PAGE_SIZE;
     if pages > 1 {

@@ -193,7 +193,7 @@ fn watchlist(app: &mut App, ui: &mut egui::Ui) {
             }
             ui.end_row();
             for (s, wanted, have) in rows {
-                ui.label(RichText::new(&s.name).strong());
+                ui.label(RichText::new(&s.name).strong().color(pal().text));
                 ui.label(s.year.map(|y| y.to_string()).unwrap_or_default());
                 ui.label(&s.publisher);
                 ui.label(format!("{have} / {}", s.total_issues.unwrap_or(0)));
@@ -232,7 +232,7 @@ fn wanted(app: &mut App, ui: &mut egui::Ui) {
     egui::ScrollArea::vertical().auto_shrink([false, false]).show_rows(ui, 30.0, rows.len(), |ui, range| {
         for (i, name) in &rows[range] {
             ui.horizontal(|ui| {
-                ui.add_sized([280.0, 22.0], egui::Label::new(RichText::new(name).strong()).truncate());
+                ui.add_sized([280.0, 22.0], egui::Label::new(RichText::new(name).strong().color(pal().text)).truncate());
                 ui.add_sized([90.0, 22.0], egui::Label::new(if i.is_annual { format!("Annual {}", i.number) } else { format!("#{}", i.number) }));
                 ui.add_sized([110.0, 22.0], egui::Label::new(RichText::new(if i.store_date.is_empty() { &i.cover_date } else { &i.store_date }).color(pal().muted)));
                 ui.add_sized([220.0, 22.0], egui::Label::new(&i.title).truncate());
@@ -262,7 +262,7 @@ fn pull(app: &mut App, ui: &mut egui::Ui) {
             app.dl.week = start - chrono::Duration::weeks(1);
             app.dl.dirty = true;
         }
-        ui.label(RichText::new(format!("{} {}", t("dl.week_of"), start.format("%d %b %Y"))).strong());
+        ui.label(RichText::new(format!("{} {}", t("dl.week_of"), start.format("%d %b %Y"))).strong().color(pal().text));
         if ui.add_enabled(start < max, DexButton::icon(Variant::Outline, "▶").small()).clicked() {
             app.dl.week = start + chrono::Duration::weeks(1);
             app.dl.dirty = true;
@@ -337,7 +337,7 @@ fn arcs(app: &mut App, ui: &mut egui::Ui) {
                 muted(ui, t("dl.no_arcs"));
             }
             ui.add_space(8.0);
-            ui.label(RichText::new(t("dl.find_arc")).strong());
+            ui.label(RichText::new(t("dl.find_arc")).strong().color(pal().text));
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut app.dl.arc_query).desired_width(200.0));
                 if dex_button(ui, t("action.search")).clicked() && app.dl.arc_pending.is_none() {
@@ -365,7 +365,7 @@ fn arcs(app: &mut App, ui: &mut egui::Ui) {
                 });
             }
             ui.add_space(8.0);
-            ui.label(RichText::new(t("dl.manual_arc")).strong());
+            ui.label(RichText::new(t("dl.manual_arc")).strong().color(pal().text));
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut app.dl.arc_name).desired_width(200.0));
                 if dex_button(ui, t("lists.create")).clicked() && !app.dl.arc_name.trim().is_empty() {
@@ -380,7 +380,7 @@ fn arcs(app: &mut App, ui: &mut egui::Ui) {
             let Some(aid) = app.dl.arc_sel else { return };
             let Some(a) = app.dl.arcs.iter().find(|x| x.id == aid).cloned() else { return };
             ui.horizontal(|ui| {
-                ui.label(RichText::new(&a.name).size(18.0).strong());
+                ui.label(RichText::new(&a.name).size(18.0).strong().color(pal().text));
                 ui.label(RichText::new(format!("{} · {}/{} {}", a.publisher, a.owned, a.total, t("series.issues_owned"))).color(pal().muted));
             });
             ui.horizontal_wrapped(|ui| {
@@ -438,7 +438,7 @@ fn arcs(app: &mut App, ui: &mut egui::Ui) {
 fn activity(app: &mut App, ui: &mut egui::Ui) {
     let core = app.core.clone();
     ui.horizontal(|ui| {
-        ui.label(RichText::new(t("dl.manual_pp")).strong());
+        ui.label(RichText::new(t("dl.manual_pp")).strong().color(pal().text));
         ui.add(egui::TextEdit::singleline(&mut app.dl.pp_path).hint_text(t("dl.pp_hint")).desired_width(360.0));
         if dex_button(ui, "📁").clicked() {
             if let Some(p) = rfd::FileDialog::new().pick_folder() {
@@ -456,7 +456,7 @@ fn activity(app: &mut App, ui: &mut egui::Ui) {
     });
     // The built-in torrent client: a magnet link or a .torrent file.
     ui.horizontal(|ui| {
-        ui.label(RichText::new(t("dl.torrent_add")).strong());
+        ui.label(RichText::new(t("dl.torrent_add")).strong().color(pal().text));
         let r = ui.add(egui::TextEdit::singleline(&mut app.dl.torrent_link).hint_text(t("dl.torrent_hint")).desired_width(360.0));
         let go = dex_button(ui, t("dl.torrent_add_btn")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
         if go && !app.dl.torrent_link.trim().is_empty() {
@@ -485,14 +485,14 @@ fn activity(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(8.0);
     let mut live = false;
     ui.columns(2, |cols| {
-        cols[0].label(RichText::new(t("dl.queue")).strong());
+        cols[0].label(RichText::new(t("dl.queue")).strong().color(pal().text));
         egui::ScrollArea::vertical().id_salt("dlq").auto_shrink([false, false]).show(&mut cols[0], |ui| {
             for d in app.dl.downloads.as_array().cloned().unwrap_or_default() {
                 let status = d["status"].as_str().unwrap_or("").to_string();
                 egui::Frame::NONE.fill(pal().card).corner_radius(6).inner_margin(8).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(&status).color(status_color(&status)).strong());
-                        ui.label(RichText::new(d["title"].as_str().unwrap_or("")).strong());
+                        ui.label(RichText::new(d["title"].as_str().unwrap_or("")).strong().color(pal().text));
                     });
                     ui.label(RichText::new(format!("{} · {} · {} · {}", d["indexer"].as_str().unwrap_or(""), d["kind"].as_str().unwrap_or(""), crate::repo::human_size(d["size"].as_i64().unwrap_or(0)), d["updated_at"].as_str().unwrap_or(""))).color(pal().muted).size(12.0));
                     let msg = d["message"].as_str().unwrap_or("");
@@ -539,7 +539,7 @@ fn activity(app: &mut App, ui: &mut egui::Ui) {
                 muted(ui, t("dl.no_downloads"));
             }
         });
-        cols[1].label(RichText::new(t("dl.history")).strong());
+        cols[1].label(RichText::new(t("dl.history")).strong().color(pal().text));
         egui::ScrollArea::vertical().id_salt("dlh").auto_shrink([false, false]).show(&mut cols[1], |ui| {
             for h in &app.dl.history {
                 ui.horizontal_wrapped(|ui| {
@@ -593,7 +593,7 @@ fn add(app: &mut App, ui: &mut egui::Ui) {
             egui::Frame::NONE.fill(pal().card).corner_radius(8).inner_margin(10).show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
-                        ui.label(RichText::new(format!("{} ({})", v.name, v.start_year.map(|y| y.to_string()).unwrap_or_else(|| "?".into()))).strong().size(16.0));
+                        ui.label(RichText::new(format!("{} ({})", v.name, v.start_year.map(|y| y.to_string()).unwrap_or_else(|| "?".into()))).strong().color(pal().text).size(16.0));
                         ui.label(RichText::new(format!("{} · {} issues · ComicVine {}", v.publisher, v.count_of_issues.unwrap_or(0), v.id)).color(pal().muted));
                         if !v.description.is_empty() {
                             ui.label(RichText::new(v.description.chars().take(260).collect::<String>()).size(12.5));
