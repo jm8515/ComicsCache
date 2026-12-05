@@ -176,7 +176,7 @@ outside service or device (no account, hardware or network was available) · ☐
   switchable themes.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
-- ☑ Update check (daily, configurable feed) with a notice in the top bar.
+- ☑ Update check (daily, configurable feed) with a notice in the top bar. Saved defaults from before the repository rename move to the ComicsCache address.
 - ☑ Maintenance mode, database backup / restore, JSON export / import.
 - ☑ One-click diagnostic bundle (sanitised settings, system info, job log, redacted logs).
 - ☑ Background job dashboard (running, queued, finished; progress; cancel).
