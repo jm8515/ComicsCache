@@ -178,9 +178,9 @@ impl Default for AppSettings {
 
 /// Where the update check looks for the newest release.
 pub const UPDATE_URL: &str = "https://api.github.com/repos/jm8515/ComicsCache/releases/latest";
-/// Addresses older versions saved as their default: one that never existed and the repository's name
-/// before it became ComicsCache. They are swapped for UPDATE_URL when settings load; an address someone
-/// typed themselves is left alone.
+/// Addresses older versions saved as their default: one that never existed, and the repository's
+/// name before it was renamed. They are swapped for UPDATE_URL when settings load; an address
+/// someone typed themselves is left alone.
 const OLD_UPDATE_URLS: [&str; 2] = [
     "https://api.github.com/repos/comiccollect/comiccollect/releases/latest",
     "https://api.github.com/repos/jm8515/ComicCollect/releases/latest",

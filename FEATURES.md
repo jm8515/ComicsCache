@@ -167,11 +167,6 @@ outside service or device (no account, hardware or network was available) · ☐
   Linux and builds it on Windows for every change; macOS and ARM not yet built.
 - ◐ Docker image (amd64 + arm64 via `docker buildx`) and sample `docker-compose.yml` (not built here: no Docker
   on this machine). The build context now includes the `help/` pictures the program embeds.
-- ◐ Release workflow (`.github/workflows/release.yml`): pushing a `v*` tag builds the Windows and Linux desktop
-  apps, Linux server builds for x64 and arm64, the Android APK (signed when the key is set up) and a multi-arch
-  Docker image on `ghcr.io/jm8515/comicscache`, then makes a draft GitHub release with the notes from
-  `docs/releases/` and SHA-256 checksums. Pull requests that change it run the same builds as a dry run. Steps
-  in `docs/RELEASING.md`. (Not yet run on GitHub.)
 - ☑ `deploy/` folder: step-by-step Docker, Docker Compose, Podman and Podman Quadlet (systemd) instructions, a
   compose file driven by `.env`, and the full list of environment variables (`deploy/ENVIRONMENT.md`).
 - ☐ (optional) Tray app. The desktop window already runs the server while open; a tray icon isn't built.
@@ -181,8 +176,7 @@ outside service or device (no account, hardware or network was available) · ☐
   switchable themes.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
-- ☑ Update check (daily, configurable feed) with a notice in the top bar. It reads this repository's latest
-  GitHub release; settings saved with the repository's old ComicCollect address move to the new one.
+- ☑ Update check (daily, configurable feed) with a notice in the top bar. Saved defaults from before the repository rename move to the ComicsCache address.
 - ☑ Maintenance mode, database backup / restore, JSON export / import.
 - ☑ One-click diagnostic bundle (sanitised settings, system info, job log, redacted logs).
 - ☑ Background job dashboard (running, queued, finished; progress; cancel).
