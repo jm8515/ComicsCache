@@ -176,6 +176,9 @@ outside service or device (no account, hardware or network was available) · ☐
   on this machine).
 - ☑ `deploy/` folder: step-by-step Docker, Docker Compose, Podman and Podman Quadlet (systemd) instructions, a
   compose file driven by `.env`, and the full list of environment variables (`deploy/ENVIRONMENT.md`).
+- ◐ Website at https://comicscache.app (home page, Download page, wiki with every help page), built from `site/`
+  and published with GitHub Pages by `.github/workflows/site.yml`. The in-app Help still works until the site is
+  confirmed live; then the Help buttons move to the wiki (PR 61).
 - ☐ (optional) Tray app. The desktop window already runs the server while open; a tray icon isn't built.
 - ☑ Ready for translation: interface text comes from `i18n/en.json`; drop `<code>.json` files into the data
   folder's `i18n` folder. A test checks every key has English text.
@@ -183,7 +186,7 @@ outside service or device (no account, hardware or network was available) · ☐
   switchable themes.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
-- ☑ Update check (daily, configurable feed) with a notice in the top bar.
+- ☑ Update check (daily, configurable feed) with a notice in the top bar. Saved defaults from before the repository rename move to the ComicsCache address.
 - ☑ Maintenance mode, database backup / restore, JSON export / import.
 - ☑ One-click diagnostic bundle (sanitised settings, system info, job log, redacted logs).
 - ☑ Background job dashboard (running, queued, finished; progress; cancel).
