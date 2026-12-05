@@ -38,7 +38,9 @@ design, data model and build phases.
 ### Desktop (Windows, macOS, Linux)
 
 1. Install Rust from <https://rustup.rs> (on Windows also install "Visual Studio Build Tools" with the C++ workload;
-   on Linux install `build-essential pkg-config libgtk-3-dev`).
+   on Linux install a compiler and Git: Debian-based `sudo apt install build-essential pkg-config git`,
+   RHEL-based `sudo dnf install gcc gcc-c++ make pkgconf-pkg-config git`, Arch-based
+   `sudo pacman -S --needed base-devel git`).
 2. Build: `cargo build --release`
 3. Run: `target/release/comiccollect` (`comiccollect.exe` on Windows).
 

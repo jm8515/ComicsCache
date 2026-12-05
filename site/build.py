@@ -34,6 +34,12 @@ REPO = "https://github.com/jm8515/ComicsCache"
 GROUPS = ["Install", "Start here", "Finding comics", "Download clients", "Other help"]
 # The links in the top bar: (path, label).
 NAV = [("/", "Home"), ("/download/", "Download"), ("/wiki/docker/", "Docker & Podman"), ("/wiki/", "Wiki")]
+# Linux commands are shown for these three families, as tabs (see "Commands for each Linux" in site/README.md).
+DISTROS = [
+    ("debian", "Debian-based", "Debian, Ubuntu, Linux Mint, Pop!_OS, Raspberry Pi OS"),
+    ("rhel", "RHEL-based", "RHEL, Fedora, Rocky Linux, AlmaLinux, CentOS Stream"),
+    ("arch", "Arch-based", "Arch Linux, Manjaro, EndeavourOS, CachyOS"),
+]
 THEMES = [("light", "Light"), ("dark", "Noir"), ("steel", "Steel"), ("bolt", "Bolt"), ("knight", "Knight"),
           ("wildcard", "Wildcard"), ("tycoon", "Tycoon"), ("carnival", "Carnival")]
 
@@ -41,7 +47,8 @@ THEMES = [("light", "Light"), ("dark", "Noir"), ("steel", "Steel"), ("bolt", "Bo
 # ── Markdown ─────────────────────────────────────────────────────────────────────────────────────
 # A small Markdown reader for the pages on this site: headings, paragraphs, numbered and bulleted lists
 # (with indented pictures, paragraphs and code inside an item), fenced code, tables, quotes, pictures,
-# links, **bold**, *italic*, `code`, and raw HTML blocks (lines starting with "<").
+# links, **bold**, *italic*, `code`, raw HTML blocks (lines starting with "<"), and ":::distro" blocks that
+# show a command for each Linux family as tabs.
 
 def inline(text: str) -> str:
     codes: list[str] = []
@@ -85,6 +92,27 @@ def markdown(src: str) -> str:
         s = line.strip()
         if not s:
             i += 1
+            continue
+        if s == ":::distro":
+            sections: dict[str, list[str]] = {}
+            cur = None
+            i += 1
+            while i < n and lines[i].strip() != ":::":
+                m = re.fullmatch(r"@([a-z]+)", lines[i].strip())
+                if m:
+                    cur = m.group(1)
+                    if cur not in dict((d[0], d) for d in DISTROS) or cur in sections:
+                        raise ValueError(f"unknown or repeated distro @{cur}")
+                    sections[cur] = []
+                elif cur:
+                    sections[cur].append(lines[i])
+                elif lines[i].strip():
+                    raise ValueError(":::distro text must come after @debian, @rhel or @arch")
+                i += 1
+            if i >= n:
+                raise ValueError(":::distro block has no closing :::")
+            i += 1
+            out.append(distro_tabs(sections))
             continue
         if s.startswith("```"):
             lang = s[3:].strip()
@@ -161,7 +189,7 @@ def markdown(src: str) -> str:
             out.append("".join(parts))
             continue
         para = []
-        while i < n and lines[i].strip() and not re.match(r"^(#{1,4}\s|```|<|\||>)", lines[i].strip()) and not LIST_RE.match(lines[i]):
+        while i < n and lines[i].strip() and not re.match(r"^(#{1,4}\s|```|<|\||>|:::)", lines[i].strip()) and not LIST_RE.match(lines[i]):
             para.append(lines[i].strip())
             i += 1
         text = " ".join(para)
@@ -170,6 +198,37 @@ def markdown(src: str) -> str:
         else:
             out.append(f"<p>{inline(text)}</p>")
     return "\n".join(out)
+
+
+def distro_tabs(sections: dict[str, list[str]]) -> str:
+    """A command (or a few steps) for each Linux family. Without JavaScript all three show one after another;
+    site/static/distro.js turns them into tabs and remembers the reader's pick."""
+    missing = [d[0] for d in DISTROS if d[0] not in sections]
+    if missing:
+        raise ValueError(":::distro block is missing " + ", ".join("@" + m for m in missing))
+    tabs = "".join(
+        f'<button type="button" role="tab" id="tab-{{n}}-{key}" data-distro="{key}" title="{html.escape(examples)}">{label}</button>'
+        for key, label, examples in DISTROS)
+    panels = "".join(
+        f'<section class="distro" role="tabpanel" data-distro="{key}" aria-labelledby="tab-{{n}}-{key}">'
+        f'<p class="distro-for"><strong>{label}:</strong> {html.escape(examples)}</p>{markdown(chr(10).join(sections[key]))}</section>'
+        for key, label, examples in DISTROS)
+    return f'<div class="distros"><div class="distro-tabs" role="tablist" aria-label="Linux distribution" hidden>{tabs}</div>{panels}</div>'
+
+
+PACKAGE_MANAGERS = re.compile(r"\b(apt|apt-get|dnf|yum|pacman|zypper)\s+(install|-S)")
+
+
+def number_distro_blocks(doc: str) -> str:
+    """Gives every tab group on a page its own ids, and fails the build if a package-manager command is shown
+    outside one (a Linux command must be shown for Debian-, RHEL- and Arch-based systems)."""
+    outside = re.sub(r'<div class="distros">.*?</section></div>', "", doc, flags=re.S)
+    for code in re.findall(r"<pre>(.*?)</pre>", outside, flags=re.S):
+        if PACKAGE_MANAGERS.search(html.unescape(code)):
+            raise ValueError("a package install command is shown outside a :::distro block:\n" + html.unescape(code)[:200])
+    count = iter(range(1, 10_000))
+    return re.sub(r'<div class="distros">.*?</section></div>',
+                  lambda m: m.group(0).replace("{n}", str(next(count))), doc, flags=re.S)
 
 
 def troubleshooting_cards(body: str) -> str:
@@ -293,6 +352,7 @@ def layout(page: Page, content: str, wide: bool = False) -> str:
 import {{initTheme,setTheme,getTheme}} from '/design-system/theme.js';
 initTheme();const s=document.getElementById('theme');s.value=getTheme();s.onchange=()=>setTheme(s.value);
 </script>
+<script src="/distro.js" defer></script>
 </body></html>
 """
 
@@ -301,7 +361,7 @@ def render(page: Page, wiki: list[Page]) -> str:
     body = expand(page.body)
     if page.src.suffix == ".html":
         return layout(page, body, wide=True)
-    content = troubleshooting_cards(markdown(body))
+    content = number_distro_blocks(troubleshooting_cards(markdown(body)))
     head = f"<h1>{inline(page.title)}</h1>"
     if page.meta.get("summary"):
         head += f'<p class="lede">{inline(page.meta["summary"])}</p>'

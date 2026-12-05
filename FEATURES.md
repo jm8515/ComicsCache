@@ -161,6 +161,8 @@ outside service or device (no account, hardware or network was available) · ☐
   every download client, indexers, Prowlarr, ComicVine, the watch folder, installing, Docker and Podman, and the
   Android app, plus a Download page. The window's Help buttons and the web app's Help link open the matching wiki
   page in the browser (`COMICCOLLECT_HELP_URL` changes the address); the guide built into the program was removed.
+  Every Linux command is shown for Debian-based, RHEL-based and Arch-based distros, as tabs that remember the
+  reader's pick.
 - ◐ Publishing the website: the **Website** workflow builds it on every pull request (with a preview to download)
   and publishes it with GitHub Pages from `main`. GitHub Pages and the comicscache.app domain still need turning on.
 - ☐ Downloads on the website: no release is published yet, and the Android app isn't on Google Play, F-Droid or

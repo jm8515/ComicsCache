@@ -15,7 +15,23 @@ Use the installer from the [Download page](/download/#windows). It installs for 
 
 ## Build it yourself
 
-1. Install Rust from [rustup.rs](https://rustup.rs). On Windows, also install "Visual Studio Build Tools" with the C++ workload. On Linux, install `build-essential pkg-config libgtk-3-dev`.
+1. Install Rust from [rustup.rs](https://rustup.rs). On Windows, also install "Visual Studio Build Tools" with the C++ workload. On Linux, install a compiler and Git:
+
+   :::distro
+   @debian
+   ```sh
+   sudo apt update
+   sudo apt install build-essential pkg-config git curl
+   ```
+   @rhel
+   ```sh
+   sudo dnf install gcc gcc-c++ make pkgconf-pkg-config git
+   ```
+   @arch
+   ```sh
+   sudo pacman -S --needed base-devel git
+   ```
+   :::
 2. Get the code and build it:
 
    ```sh

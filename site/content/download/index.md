@@ -22,11 +22,29 @@ Your library, settings and database live in `%APPDATA%\ComicsCache`. Installing 
 
 Ready-made Linux downloads aren't available yet. You can build it yourself, or run the server in a container with [Docker or Podman](/wiki/docker/), which also works on a NAS or a Raspberry Pi (arm64).
 
-To build the desktop window on Debian or Ubuntu:
+To build the desktop window, first install a compiler and Git:
+
+:::distro
+@debian
+```sh
+sudo apt update
+sudo apt install build-essential pkg-config git curl
+```
+@rhel
+```sh
+sudo dnf install gcc gcc-c++ make pkgconf-pkg-config git
+```
+@arch
+```sh
+sudo pacman -S --needed base-devel git
+```
+:::
+
+Then install Rust and build it. These steps are the same on every Linux:
 
 ```sh
-sudo apt install build-essential pkg-config libgtk-3-dev git
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+. "$HOME/.cargo/env"
 git clone {{repo}}.git
 cd ComicsCache
 cargo build --release

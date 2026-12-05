@@ -30,9 +30,50 @@ The container runs as user ID 1000. That user must be able to write to the `/con
 
 ## Docker
 
-1. Install Docker Engine and the Compose plugin, then check that both work:
+1. Install Docker Engine, the Compose plugin and Git:
+
+   :::distro
+   @debian
+   These are Docker's own steps for Debian and Ubuntu, written so the same lines also work on Linux Mint and Pop!_OS:
 
    ```sh
+   sudo apt update
+   sudo apt install ca-certificates curl git nano
+   sudo install -m 0755 -d /etc/apt/keyrings
+   . /etc/os-release
+   DOCKER_OS=$([ "$ID" = debian ] && echo debian || echo ubuntu)
+   sudo curl -fsSL "https://download.docker.com/linux/$DOCKER_OS/gpg" -o /etc/apt/keyrings/docker.asc
+   echo "deb [signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/$DOCKER_OS ${UBUNTU_CODENAME:-$VERSION_CODENAME} stable" \
+     | sudo tee /etc/apt/sources.list.d/docker.list
+   sudo apt update
+   sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+   ```
+   @rhel
+   RHEL, Rocky Linux and AlmaLinux already come with [Podman](#podman), which runs ComicsCache too. For Docker, use Docker's own repository:
+
+   ```sh
+   sudo dnf -y install dnf-plugins-core git nano
+   sudo dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker-ce.repo
+   sudo dnf install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+   ```
+
+   On Rocky Linux or AlmaLinux, write `rocky` or `alma` in place of `rhel` in the second line. On Fedora, the second line is:
+
+   ```sh
+   sudo dnf config-manager addrepo --from-repofile https://download.docker.com/linux/fedora/docker-ce.repo
+   ```
+
+   If dnf reports a conflict with `podman` or `runc`, remove those first, as [Docker's install guide](https://docs.docker.com/engine/install/) explains for your system.
+   @arch
+   ```sh
+   sudo pacman -S --needed docker docker-compose docker-buildx git nano
+   ```
+   :::
+
+   Start Docker now and at every boot, then check that Docker and Compose work. This is the same on every Linux:
+
+   ```sh
+   sudo systemctl enable --now docker
    docker --version
    docker compose version
    ```
@@ -127,7 +168,34 @@ docker buildx build --platform linux/amd64,linux/arm64 -t comicscache:latest .
 
 Podman runs the same image without a background service, and normally without root.
 
-1. Install `podman`, and `podman-compose` if you want to use the compose file. Check it with `podman --version`.
+1. Install Podman, `podman-compose` (only needed for the compose file in step 3) and Git:
+
+   :::distro
+   @debian
+   ```sh
+   sudo apt update
+   sudo apt install podman podman-compose git nano
+   ```
+   @rhel
+   On Fedora:
+
+   ```sh
+   sudo dnf install podman podman-compose git nano
+   ```
+
+   On RHEL, Rocky Linux and AlmaLinux, `podman-compose` comes from EPEL. Rocky and Alma can turn EPEL on with `epel-release`; on RHEL, follow the [EPEL instructions](https://docs.fedoraproject.org/en-US/epel/). Or skip compose and use the single command in step 4 or the [systemd service](#podman-as-a-systemd-service).
+
+   ```sh
+   sudo dnf install epel-release
+   sudo dnf install podman podman-compose git nano
+   ```
+   @arch
+   ```sh
+   sudo pacman -S --needed podman podman-compose git nano
+   ```
+   :::
+
+   Check it with `podman --version`. Debian 12 and Ubuntu 22.04 have Podman 4.3 and older, which can't run the systemd service below (it needs 4.4).
 
 2. Get the code and build the image:
 

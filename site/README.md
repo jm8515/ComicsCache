@@ -48,6 +48,34 @@ What you can write in a page:
 - `{{repo}}` is the GitHub address, `{{site_url}}` the site's.
 - Lines that start with `<` are kept as HTML, for buttons (`class="btn"`) and the like.
 
+### Commands for each Linux
+
+Any Linux command whose steps differ between distros goes in a `:::distro` block, with one section for each
+family: `@debian` (Debian, Ubuntu, Mint), `@rhel` (RHEL, Fedora, Rocky, Alma) and `@arch` (Arch, Manjaro,
+EndeavourOS). The page shows them as tabs; the reader's pick switches every block on the page and is remembered.
+A section can hold text and code. Indent the whole block by 3 spaces to keep it inside a step:
+
+````
+:::distro
+@debian
+```sh
+sudo apt install podman git
+```
+@rhel
+```sh
+sudo dnf install podman git
+```
+@arch
+```sh
+sudo pacman -S --needed podman git
+```
+:::
+````
+
+The build fails if a block is missing one of the three, or if an `apt`, `dnf`, `yum`, `pacman` or `zypper` install
+command is shown outside a block. Commands that are the same everywhere (`docker compose`, `systemctl`, `git`) stay
+in an ordinary code block.
+
 Pictures go in `static/img/`. Links to other pages start with `/`; the build makes them relative.
 
 If you add a page that the program links to, add its name to `PAGES` in `src/help.rs` too. A test checks that
