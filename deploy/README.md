@@ -12,8 +12,11 @@ This folder has everything you need to run the ComicsCache server in a container
 The container runs the server only (no desktop window). You use it from a browser at
 `http://<server>:8585/`, from OPDS apps and from KOReader, as described in the main [README](../README.md).
 
-There's no published image yet, so you build it from this repository. The first build compiles the Rust program
-and takes several minutes; later builds are faster.
+From version 0.1.0 each release also publishes a ready-made image for amd64 and arm64 at
+`ghcr.io/jm8515/comicscache` (tags `latest` and the version, such as `0.1.0`). To use it instead of building,
+change `compose.yaml`'s `image:` line to `ghcr.io/jm8515/comicscache:latest`, delete its `build:` section and
+run `docker compose up -d` without `--build`. The steps below build the image from this repository instead; the
+first build compiles the Rust program and takes several minutes, and later builds are faster.
 
 ## What gets stored where
 
