@@ -145,7 +145,7 @@ outside service or device (no account, hardware or network was available) · ☐
   through its HTTP API instead of being built in.
 
 ## 9. Platform & administration
-- ◐ Android app (`android/`, Android 8.0+): reader for CBZ, CBR (RAR4 for files on the phone), PDF, EPUB and MOBI
+- ◐ Android app (`android/`, Android 8.0+): reader for CBZ, CBR (RAR4 and RAR5, through libarchive), PDF, EPUB and MOBI
   with paged, right-to-left and long-strip modes, zoom, fit options and a text reader; a tablet mode (automatic on
   tablets, switchable anywhere) with two-page spreads for comics and two pages of text side by side when the
   screen is sideways, and text turned page by page when upright; page turns that curl like paper (or flip, or
@@ -155,7 +155,7 @@ outside service or device (no account, hardware or network was available) · ☐
   the phone with no server; browsing, search and filters, collections, read lists and story arcs; and every
   admin screen the web app has (libraries, series and book editing, wanted, downloads, pull list, history,
   clients, indexers, notifications, users, API keys, jobs, settings, maintenance, trash, logs). The shared code
-  (server client, formats, offline store, settings forms, themes, page-turn maths) has 49 tests; the app itself is built on
+  (server client, formats, offline store, settings forms, themes, page-turn maths) has 55 tests, RAR4 and RAR5 reading among them; the app itself is built on
   GitHub Actions and hasn't been tried on a phone yet.
 - ☑ Help website (`site/`, for https://comicscache.app): a wiki with step-by-step setup guides and screenshots for
   every download client, indexers, Prowlarr, ComicVine, the watch folder, installing, Docker and Podman, and the
@@ -214,4 +214,4 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## Deliverables
 - ☑ Source in a Git repository · ☑ README with install steps and screenshots · ☑ this checklist ·
-  ☑ automated tests (96 server, 39 Android) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).
+  ☑ automated tests (96 server, 55 Android) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).

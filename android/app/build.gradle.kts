@@ -22,6 +22,13 @@ android {
         // The release workflow passes -PappVersionName=<tag version> and -PappVersionCode=<n>.
         versionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 1
         versionName = (findProperty("appVersionName") as String?) ?: "0.1.0"
+
+        externalNativeBuild {
+            cmake {
+                // The JNI layer is plain C, so no C++ runtime is bundled.
+                arguments += listOf("-DANDROID_STL=none")
+            }
+        }
     }
 
     // Release signing, used only when the release workflow provides a keystore (docs/RELEASING.md).
@@ -51,6 +58,14 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    // CBR (RAR) files are read by libarchive (BSD), built here from the source in
+    // android/native/libarchive (a git submodule) for every phone ABI, with no prebuilt parts.
+    externalNativeBuild {
+        cmake {
+            path = file("../native/CMakeLists.txt")
+        }
     }
 
     packaging {
