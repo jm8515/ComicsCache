@@ -17,11 +17,12 @@ endif()
 # Only the RAR 4 and RAR 5 readers are used, and they need no outside libraries, so every
 # optional library and every libarchive program is turned off. That keeps the build the same on
 # every machine and links nothing that isn't in this repository.
+# Warnings in libarchive are not made errors (its Debug default), since a new compiler can add some.
 foreach(opt
     ENABLE_MBEDTLS ENABLE_NETTLE ENABLE_OPENSSL ENABLE_LIBB2 ENABLE_LZ4 ENABLE_LZO ENABLE_LZMA
     ENABLE_ZSTD ENABLE_ZLIB ENABLE_BZip2 ENABLE_LIBXML2 ENABLE_EXPAT ENABLE_WIN32_XMLLITE
     ENABLE_PCREPOSIX ENABLE_PCRE2POSIX ENABLE_LIBGCC ENABLE_CNG ENABLE_TAR ENABLE_CPIO ENABLE_CAT
-    ENABLE_UNZIP ENABLE_XATTR ENABLE_ACL ENABLE_ICONV ENABLE_TEST ENABLE_COVERAGE ENABLE_INSTALL)
+    ENABLE_UNZIP ENABLE_XATTR ENABLE_ACL ENABLE_ICONV ENABLE_TEST ENABLE_COVERAGE ENABLE_INSTALL ENABLE_WERROR)
   set(${opt} OFF CACHE BOOL "" FORCE)
 endforeach()
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
