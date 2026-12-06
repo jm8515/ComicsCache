@@ -4,12 +4,12 @@
 *.db-wal
 *.db-shm
 
-# Local container settings and data (see deploy/README.md)
-/deploy/.env
-/deploy/config/
-/deploy/comics/
-/deploy/manga/
-/deploy/downloads/
+# Local container settings and data (see docker/README.md)
+/docker/.env
+/docker/config/
+/docker/comics/
+/docker/manga/
+/docker/downloads/
 
 # The website build (see site/README.md)
 /site/public/

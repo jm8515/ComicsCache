@@ -88,7 +88,7 @@ The container runs as user ID 1000. That user must be able to write to the `/con
 
    ```sh
    git clone {{repo}}.git
-   cd ComicsCache/deploy
+   cd ComicsCache/docker
    ```
 
 3. Make your settings file and edit it:
@@ -137,10 +137,26 @@ docker compose down        # remove the container (your config folder stays)
 
 ### Updating
 
+If you set ComicsCache up before this folder was renamed from `deploy` to `docker`, `git pull` leaves your
+`.env` and your data folders behind in `deploy/`, because git doesn't track them. Stop the container and move
+them across once, or the new folder starts with an empty library:
+
+```sh
+cd ComicsCache/deploy
+docker compose down                  # or: podman compose down
+cd ..
+git pull
+mv deploy/.env deploy/config deploy/comics deploy/manga deploy/downloads docker/ 2>/dev/null
+cd ..
+```
+
+Folders you pointed elsewhere in `.env` (for example `COMICS_DIR=/mnt/comics`) stay where they are. Then
+update as usual:
+
 ```sh
 cd ComicsCache
 git pull
-cd deploy
+cd docker
 docker compose up -d --build
 ```
 
@@ -210,7 +226,7 @@ Podman runs the same image without a background service, and normally without ro
 3. Start it, either with compose:
 
    ```sh
-   cd deploy
+   cd docker
    cp .env.example .env
    nano .env
    mkdir -p config comics manga downloads
@@ -243,7 +259,7 @@ Podman runs the same image without a background service, and normally without ro
 
 ### Podman as a systemd service
 
-Quadlet (Podman 4.4 or newer) turns the file `deploy/podman/comiccollect.container` into a service that starts at boot.
+Quadlet (Podman 4.4 or newer) turns the file `docker/podman/comiccollect.container` into a service that starts at boot.
 
 1. Build the image (Podman step 2) and create the folders:
 
@@ -255,7 +271,7 @@ Quadlet (Podman 4.4 or newer) turns the file `deploy/podman/comiccollect.contain
 
    ```sh
    mkdir -p ~/.config/containers/systemd
-   cp deploy/podman/comiccollect.container ~/.config/containers/systemd/
+   cp docker/podman/comiccollect.container ~/.config/containers/systemd/
    nano ~/.config/containers/systemd/comiccollect.container
    ```
 
@@ -290,7 +306,7 @@ ComicsCache reads only these environment variables. Everything else is a setting
 | `COMICCOLLECT_DATA` | Every start | The data folder. The image sets it to `/config`, so you normally leave it alone. |
 | `TZ` | Every start | Your time zone, for the pull list week, backup dates and job times. Without it the container uses UTC. |
 
-The compose file also reads these from `deploy/.env`. They only fill in `compose.yaml` and never reach the program.
+The compose file also reads these from `docker/.env`. They only fill in `compose.yaml` and never reach the program.
 
 | Variable | Default | What it does |
 |---|---|---|

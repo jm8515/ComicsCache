@@ -182,8 +182,9 @@ outside service or device (no account, hardware or network was available) · ☐
   Docker image on `ghcr.io/jm8515/comicscache`, then makes a draft GitHub release with the notes from
   `docs/releases/` and SHA-256 checksums. Pull requests that change it run the same builds as a dry run (all
   green on PR 63); a real tagged release hasn't run yet. Steps in `docs/RELEASING.md`.
-- ☑ `deploy/` folder: step-by-step Docker, Docker Compose, Podman and Podman Quadlet (systemd) instructions, a
-  compose file driven by `.env`, and the full list of environment variables (`deploy/ENVIRONMENT.md`).
+- ☑ `docker/` folder (renamed from `deploy/` after v0.1.0): step-by-step Docker, Docker Compose, Podman and
+  Podman Quadlet (systemd) instructions, a compose file driven by `.env`, the full list of environment variables
+  (`docker/ENVIRONMENT.md`), and how to move an older `deploy/` setup across.
 - ☐ (optional) Tray app. The desktop window already runs the server while open; a tray icon isn't built.
 - ☑ Ready for translation: interface text comes from `i18n/en.json`; drop `<code>.json` files into the data
   folder's `i18n` folder. A test checks every key has English text.

@@ -56,7 +56,7 @@ sudo usermod -aG docker "$USER"
 
 ```sh
 git clone https://github.com/jm8515/ComicsCache.git
-cd ComicsCache/deploy
+cd ComicsCache/docker
 ```
 
 ### 3. Make your settings file
@@ -128,10 +128,26 @@ docker compose down                 # remove the container (your /config folder 
 
 ### Updating
 
+If you set ComicsCache up before this folder was renamed from `deploy` to `docker`, `git pull` leaves your
+`.env` and your data folders behind in `deploy/`, because git doesn't track them. Stop the container and move
+them across once, or the new folder starts with an empty library:
+
+```sh
+cd ComicsCache/deploy
+docker compose down                  # or: podman compose down
+cd ..
+git pull
+mv deploy/.env deploy/config deploy/comics deploy/manga deploy/downloads docker/ 2>/dev/null
+cd ..
+```
+
+Folders you pointed elsewhere in `.env` (for example `COMICS_DIR=/mnt/comics`) stay where they are. Then
+update as usual:
+
 ```sh
 cd ComicsCache
 git pull
-cd deploy
+cd docker
 docker compose up -d --build
 ```
 
@@ -184,7 +200,7 @@ podman build --format docker -t localhost/comicscache:latest .
 ### 3a. Run it with compose
 
 ```sh
-cd deploy
+cd docker
 cp .env.example .env
 nano .env
 mkdir -p config comics manga downloads
@@ -239,7 +255,7 @@ Quadlet (Podman 4.4 or newer) turns `podman/comiccollect.container` into a syste
 
    ```sh
    mkdir -p ~/.config/containers/systemd
-   cp deploy/podman/comiccollect.container ~/.config/containers/systemd/
+   cp docker/podman/comiccollect.container ~/.config/containers/systemd/
    nano ~/.config/containers/systemd/comiccollect.container
    ```
 

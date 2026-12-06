@@ -22,7 +22,7 @@ the database and edited in **Settings** (web app or desktop window) or through `
 
 ## Used only by the compose file in this folder
 
-These go in `deploy/.env`. They never reach the program; they just fill in `compose.yaml`.
+These go in `docker/.env`. They never reach the program; they just fill in `compose.yaml`.
 
 | Variable | Default | What it does |
 |---|---|---|

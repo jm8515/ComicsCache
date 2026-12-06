@@ -48,7 +48,7 @@ you don't need Rust:
 | `comicscache-server-<version>-linux-x64.tar.gz` | Server only, no window (NAS boxes, servers). |
 | `comicscache-server-<version>-linux-arm64.tar.gz` | Server only for Raspberry Pi 4/5 and other 64-bit ARM. |
 | `comicscache-<version>-android.apk` | The Android app (Android 8.0+), installed from the file. |
-| `ghcr.io/jm8515/comicscache:<version>` | Docker/Podman image for amd64 and arm64 (see [deploy/README.md](deploy/README.md)). |
+| `ghcr.io/jm8515/comicscache:<version>` | Docker/Podman image for amd64 and arm64 (see [docker/README.md](docker/README.md)). |
 
 `SHA256SUMS.txt` lists each file's checksum. To build from source instead, follow the steps below.
 
@@ -84,11 +84,11 @@ Windows, launchd on macOS) to keep it running.
 ### Docker or Podman (amd64 and arm64)
 
 Step-by-step instructions for Docker, Docker Compose, Podman and Podman as a systemd service are in
-[deploy/README.md](deploy/README.md), and every environment variable is listed in
-[deploy/ENVIRONMENT.md](deploy/ENVIRONMENT.md). The short version:
+[docker/README.md](docker/README.md), and every environment variable is listed in
+[docker/ENVIRONMENT.md](docker/ENVIRONMENT.md). The short version:
 
 ```sh
-cd deploy
+cd docker
 cp .env.example .env                 # set the admin password, time zone and your folders
 mkdir -p config && sudo chown -R 1000:1000 config
 docker compose up -d --build         # or: podman compose up -d --build
@@ -212,7 +212,7 @@ database, and secrets (API keys, passwords) are encrypted with a key kept in `se
 | `COMICCOLLECT_LIBRARIES` | First start: `Name=/path;Other=/path2` libraries to create. |
 | `COMICCOLLECT_COMICVINE_KEY` | Your ComicVine API key (used until a key is saved in Settings). |
 | `COMICCOLLECT_HELP_URL` | Where the Help buttons go (default `https://comicscache.app`). |
-| `TZ` | Time zone in containers. Full details of every variable: [deploy/ENVIRONMENT.md](deploy/ENVIRONMENT.md). |
+| `TZ` | Time zone in containers. Full details of every variable: [docker/ENVIRONMENT.md](docker/ENVIRONMENT.md). |
 | `--port` | Network server port (default 8585). |
 
 **Safety:** ComicsCache never renames, tags, converts or deletes files in your libraries unless **Settings ›
