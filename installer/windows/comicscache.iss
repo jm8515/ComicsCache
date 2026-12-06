@@ -12,11 +12,11 @@
   #define AppVersion "0.0.0"
 #endif
 #ifndef SourceExe
-  #define SourceExe "..\..\target\release\comiccollect.exe"
+  #define SourceExe "..\..\target\release\comicscache.exe"
 #endif
 
 #define AppName "ComicsCache"
-#define AppExe "comiccollect.exe"
+#define AppExe "comicscache.exe"
 
 [Setup]
 ; Keep this AppId the same in every release so new versions upgrade the old install instead of adding a second one.
@@ -25,9 +25,9 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=ComicsCache
-AppPublisherURL=https://github.com/jm8515/ComicCollect
-AppSupportURL=https://github.com/jm8515/ComicCollect/issues
-AppUpdatesURL=https://github.com/jm8515/ComicCollect/releases
+AppPublisherURL=https://github.com/jm8515/ComicsCache
+AppSupportURL=https://github.com/jm8515/ComicsCache/issues
+AppUpdatesURL=https://github.com/jm8515/ComicsCache/releases
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes

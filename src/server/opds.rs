@@ -50,7 +50,7 @@ fn series_entry(c: &SeriesCard) -> String {
     let s = &c.series;
     let year = s.year.map(|y| format!(" ({y})")).unwrap_or_default();
     format!(
-        r#"<entry><id>urn:comiccollect:series:{id}</id><title>{t}</title><updated>{u}</updated><content type="text">{sum}</content>
+        r#"<entry><id>urn:comicscache:series:{id}</id><title>{t}</title><updated>{u}</updated><content type="text">{sum}</content>
 <link rel="subsection" href="/opds/v1.2/series/{id}" type="{ACQ}"/>
 <link rel="http://opds-spec.org/image/thumbnail" href="/api/v2/series/{id}/thumbnail" type="image/jpeg"/>
 <link rel="http://opds-spec.org/image" href="/api/v2/series/{id}/thumbnail" type="image/jpeg"/></entry>"#,
@@ -72,7 +72,7 @@ fn book_entry(c: &BookCard) -> String {
         format!(r#"<link rel="http://vaemendis.net/opds-pse/stream" type="image/jpeg" pse:count="{}"{last_read} href="/opds/v1.2/books/{}/pages/{{pageNumber}}?zero_based=true"/>"#, b.page_count, b.id)
     };
     format!(
-        r#"<entry><id>urn:comiccollect:book:{id}</id><title>{t}</title><updated>{u}</updated>{authors}<content type="text">{sum}</content>
+        r#"<entry><id>urn:comicscache:book:{id}</id><title>{t}</title><updated>{u}</updated>{authors}<content type="text">{sum}</content>
 {issued}<link rel="http://opds-spec.org/image" href="/api/v2/books/{id}/thumbnail" type="image/jpeg"/>
 <link rel="http://opds-spec.org/image/thumbnail" href="/api/v2/books/{id}/thumbnail" type="image/jpeg"/>
 <link rel="http://opds-spec.org/acquisition" href="/api/v2/books/{id}/file" type="{mime}" title="{fname}"/>
@@ -113,7 +113,7 @@ fn v1(req: &Req, rest: &[&str]) -> Handled {
             e.push_str(&nav_entry("libraries", "Libraries", "/opds/v1.2/libraries", "Browse by library", ATOM));
             e.push_str(&nav_entry("collections", "Collections", "/opds/v1.2/collections", "Groups of series", ATOM));
             e.push_str(&nav_entry("readlists", "Read Lists", "/opds/v1.2/readlists", "Ordered lists of books", ATOM));
-            Ok(feed("urn:comiccollect:catalog", "ComicsCache", "/opds/v1.2/catalog", ATOM, &e, ""))
+            Ok(feed("urn:comicscache:catalog", "ComicsCache", "/opds/v1.2/catalog", ATOM, &e, ""))
         }
         ["search"] => Ok(Reply::text(
             200,
@@ -126,50 +126,50 @@ fn v1(req: &Req, rest: &[&str]) -> Handled {
             let (items, total) = repo::list_series(db, &access, &f, page * PAGE, PAGE).map_err(err)?;
             let entries: String = items.iter().map(series_entry).collect();
             let base = format!("/opds/v1.2/series?search={}{}", urlencoding::encode(&q), req.q_i64("library_id").map(|l| format!("&library_id={l}")).unwrap_or_default());
-            Ok(feed("urn:comiccollect:series", if q.is_empty() { "All Series" } else { "Search results" }, &base, ATOM, &entries, &paging_links(&base, page, total, '&')))
+            Ok(feed("urn:comicscache:series", if q.is_empty() { "All Series" } else { "Search results" }, &base, ATOM, &entries, &paging_links(&base, page, total, '&')))
         }
         ["series", id] => {
             let s = visible_series(req, id.parse().map_err(|_| Reply::not_found())?)?;
             let (items, total) = repo::list_books(db, &access, &BookFilter { series_id: Some(s.id), ..Default::default() }, page * PAGE, PAGE).map_err(err)?;
             let entries: String = items.iter().map(book_entry).collect();
             let base = format!("/opds/v1.2/series/{}", s.id);
-            Ok(feed(&format!("urn:comiccollect:series:{}", s.id), &s.name, &base, ACQ, &entries, &paging_links(&base, page, total, '?')))
+            Ok(feed(&format!("urn:comicscache:series:{}", s.id), &s.name, &base, ACQ, &entries, &paging_links(&base, page, total, '?')))
         }
         ["libraries"] => {
             let entries: String = repo::libraries(db).into_iter().filter(|l| access.can_see_library(l.id)).map(|l| nav_entry(&format!("lib-{}", l.id), &l.name, &format!("/opds/v1.2/series?library_id={}", l.id), "Library", ATOM)).collect();
-            Ok(feed("urn:comiccollect:libraries", "Libraries", "/opds/v1.2/libraries", ATOM, &entries, ""))
+            Ok(feed("urn:comicscache:libraries", "Libraries", "/opds/v1.2/libraries", ATOM, &entries, ""))
         }
         ["collections"] => {
             let entries: String = repo::collections_for(db, &access).into_iter().map(|c| nav_entry(&format!("col-{}", c.id), &c.name, &format!("/opds/v1.2/collections/{}", c.id), &format!("{} series", c.series_count), ATOM)).collect();
-            Ok(feed("urn:comiccollect:collections", "Collections", "/opds/v1.2/collections", ATOM, &entries, ""))
+            Ok(feed("urn:comicscache:collections", "Collections", "/opds/v1.2/collections", ATOM, &entries, ""))
         }
         ["collections", id] => {
             let cid: i64 = id.parse().map_err(|_| Reply::not_found())?;
             let (items, _) = repo::list_series(db, &access, &SeriesFilter { collection_id: Some(cid), ..Default::default() }, 0, 10000).map_err(err)?;
             let entries: String = items.iter().map(series_entry).collect();
-            Ok(feed(&format!("urn:comiccollect:collection:{cid}"), "Collection", &format!("/opds/v1.2/collections/{cid}"), ATOM, &entries, ""))
+            Ok(feed(&format!("urn:comicscache:collection:{cid}"), "Collection", &format!("/opds/v1.2/collections/{cid}"), ATOM, &entries, ""))
         }
         ["readlists"] => {
             let entries: String = repo::readlists_for(db, &access).into_iter().map(|r| nav_entry(&format!("rl-{}", r.id), &r.name, &format!("/opds/v1.2/readlists/{}", r.id), &format!("{} books", r.book_count), ACQ)).collect();
-            Ok(feed("urn:comiccollect:readlists", "Read Lists", "/opds/v1.2/readlists", ATOM, &entries, ""))
+            Ok(feed("urn:comicscache:readlists", "Read Lists", "/opds/v1.2/readlists", ATOM, &entries, ""))
         }
         ["readlists", id] => {
             let rid: i64 = id.parse().map_err(|_| Reply::not_found())?;
             let (items, _) = repo::list_books(db, &access, &BookFilter { readlist_id: Some(rid), ..Default::default() }, 0, 10000).map_err(err)?;
             let entries: String = items.iter().map(book_entry).collect();
-            Ok(feed(&format!("urn:comiccollect:readlist:{rid}"), "Read list", &format!("/opds/v1.2/readlists/{rid}"), ACQ, &entries, ""))
+            Ok(feed(&format!("urn:comicscache:readlist:{rid}"), "Read list", &format!("/opds/v1.2/readlists/{rid}"), ACQ, &entries, ""))
         }
         ["keep-reading"] => {
             let entries: String = repo::keep_reading(db, &access, 50).iter().map(book_entry).collect();
-            Ok(feed("urn:comiccollect:keep-reading", "Keep Reading", "/opds/v1.2/keep-reading", ACQ, &entries, ""))
+            Ok(feed("urn:comicscache:keep-reading", "Keep Reading", "/opds/v1.2/keep-reading", ACQ, &entries, ""))
         }
         ["on-deck"] => {
             let entries: String = repo::on_deck(db, &access, 50).iter().map(book_entry).collect();
-            Ok(feed("urn:comiccollect:on-deck", "On Deck", "/opds/v1.2/on-deck", ACQ, &entries, ""))
+            Ok(feed("urn:comicscache:on-deck", "On Deck", "/opds/v1.2/on-deck", ACQ, &entries, ""))
         }
         ["recent"] => {
             let entries: String = repo::recently_added_books(db, &access, 50).iter().map(book_entry).collect();
-            Ok(feed("urn:comiccollect:recent", "Recently Added", "/opds/v1.2/recent", ACQ, &entries, ""))
+            Ok(feed("urn:comicscache:recent", "Recently Added", "/opds/v1.2/recent", ACQ, &entries, ""))
         }
         ["books", id, "pages", n] => {
             let c = visible_book(req, id.parse().map_err(|_| Reply::not_found())?)?;
@@ -195,7 +195,7 @@ fn publication(c: &BookCard) -> Value {
     json!({
         "metadata": {
             "@type": "http://schema.org/Book",
-            "identifier": format!("urn:comiccollect:book:{}", b.id),
+            "identifier": format!("urn:comicscache:book:{}", b.id),
             "title": format!("{} {}", c.series_name, b.display_title()),
             "modified": now(),
             "author": split_list(&b.writers),
@@ -284,7 +284,7 @@ fn v2(req: &Req, rest: &[&str]) -> Handled {
             let reading_order: Vec<Value> = (0..c.book.page_count).map(|i| json!({"href": format!("/api/v2/books/{}/pages/{i}", c.book.id), "type": "image/jpeg"})).collect();
             let v = json!({
                 "@context": "https://readium.org/webpub-manifest/context.jsonld",
-                "metadata": {"title": format!("{} {}", c.series_name, c.book.display_title()), "identifier": format!("urn:comiccollect:book:{}", c.book.id), "conformsTo": "https://readium.org/webpub-manifest/profiles/divina", "numberOfPages": c.book.page_count},
+                "metadata": {"title": format!("{} {}", c.series_name, c.book.display_title()), "identifier": format!("urn:comicscache:book:{}", c.book.id), "conformsTo": "https://readium.org/webpub-manifest/profiles/divina", "numberOfPages": c.book.page_count},
                 "links": [{"rel": "self", "href": format!("/opds/v2/books/{}/manifest", c.book.id), "type": "application/webpub+json"}],
                 "readingOrder": reading_order
             });
@@ -305,7 +305,7 @@ fn v2(req: &Req, rest: &[&str]) -> Handled {
             let Some(p) = repo::progress(db, u.id, c.book.id) else { return Ok(Reply::no_content()) };
             let v = json!({
                 "modified": p.updated_at,
-                "device": {"id": "comiccollect", "name": "ComicsCache"},
+                "device": {"id": "comicscache", "name": "ComicsCache"},
                 "locator": {"href": format!("/api/v2/books/{}/pages/{}", c.book.id, p.page), "type": "image/jpeg", "locations": {"position": p.page + 1, "progression": 0.0, "totalProgression": if p.completed { 1.0 } else { (p.page as f64 + 1.0) / total }}}
             });
             Ok(Reply::bytes(200, "application/vnd.readium.progression+json", serde_json::to_vec(&v).unwrap()))
@@ -317,7 +317,7 @@ fn v2(req: &Req, rest: &[&str]) -> Handled {
 pub fn handle(req: &Req, rest: &[&str]) -> Handled {
     if req.user.is_none() {
         // OPDS clients expect a Basic-auth challenge.
-        return Err(Reply::error(401, "Sign in with your ComicsCache username and password (or an API key as the password)").with_header("WWW-Authenticate", "Basic realm=\"ComicCollect\""));
+        return Err(Reply::error(401, "Sign in with your ComicsCache username and password (or an API key as the password)").with_header("WWW-Authenticate", "Basic realm=\"ComicsCache\""));
     }
     match rest {
         ["v1.2", r @ ..] => v1(req, r),

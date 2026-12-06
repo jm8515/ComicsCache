@@ -103,7 +103,7 @@ impl WindowSize {
 }
 
 fn reader_viewport() -> egui::ViewportId {
-    egui::ViewportId::from_hash_of("comiccollect-reader")
+    egui::ViewportId::from_hash_of("comicscache-reader")
 }
 
 pub struct Confirm {
@@ -331,7 +331,7 @@ impl App {
 
     pub fn toast_err(&mut self, msg: impl Into<String>) {
         let m = msg.into();
-        log::warn!(target: "comiccollect::ui", "{m}");
+        log::warn!(target: "comicscache::ui", "{m}");
         self.toasts.push((m, Instant::now(), true));
     }
 
@@ -680,7 +680,7 @@ impl App {
                     let _ = std::fs::create_dir_all(parent);
                 }
                 match buf.save(&path) {
-                    Ok(_) => log::info!(target: "comiccollect::ui", "Saved screenshot to {}", path.display()),
+                    Ok(_) => log::info!(target: "comicscache::ui", "Saved screenshot to {}", path.display()),
                     Err(e) => eprintln!("Couldn't save the screenshot: {e}"),
                 }
                 self.screenshot = Some((path, 2));

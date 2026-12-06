@@ -50,7 +50,7 @@ pub fn get_text(url: &str, min_interval: Duration) -> Result<String, String> {
             Ok(r) => return r.into_string().map_err(|e| format!("Couldn't read reply from {safe}: {e}")),
             Err(ureq::Error::Status(code, r)) if (code == 420 || code == 429 || code >= 500) && attempt < 3 => {
                 let retry = r.header("Retry-After").and_then(|v| v.parse::<u64>().ok()).map(Duration::from_secs).unwrap_or(delay);
-                log::warn!(target: "comiccollect::http", "{safe} answered {code}; retrying in {}s", retry.as_secs());
+                log::warn!(target: "comicscache::http", "{safe} answered {code}; retrying in {}s", retry.as_secs());
                 std::thread::sleep(retry.min(Duration::from_secs(60)));
                 delay *= 2;
             }

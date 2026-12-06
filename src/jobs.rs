@@ -263,7 +263,7 @@ impl JobManager {
                 }
             };
             let ctx = JobCtx { id: job.info.id, cancel: job.info.cancel.clone(), state: self.state.clone() };
-            log::info!(target: "comiccollect::jobs", "Started job {} ({})", job.info.title, job.info.kind);
+            log::info!(target: "comicscache::jobs", "Started job {} ({})", job.info.title, job.info.kind);
             let result = std::panic::catch_unwind(AssertUnwindSafe(|| (job.run)(&ctx)));
             let (status, message) = match result {
                 Ok(Ok(msg)) => (JobStatus::Done, msg),
@@ -290,8 +290,8 @@ impl JobManager {
                 info
             };
             match status {
-                JobStatus::Failed => log::warn!(target: "comiccollect::jobs", "Job {} failed: {}", finished.title, finished.message),
-                _ => log::info!(target: "comiccollect::jobs", "Job {} {}: {}", finished.title, status.label(), finished.message),
+                JobStatus::Failed => log::warn!(target: "comicscache::jobs", "Job {} failed: {}", finished.title, finished.message),
+                _ => log::info!(target: "comicscache::jobs", "Job {} {}: {}", finished.title, status.label(), finished.message),
             }
             if let Some(cb) = self.on_finish.lock().unwrap().as_ref() {
                 cb(&finished);

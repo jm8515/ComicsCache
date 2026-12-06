@@ -254,7 +254,7 @@ pub fn file_unwatched(core: &Core, file: &Path) -> Result<PathBuf, String> {
     }
     move_file(file, &dest)?;
     let r = crate::scanner::scan_library(core, &JobCtx::detached(), lib.id, Some(&folder))?;
-    log::info!(target: "comiccollect::postprocess", "Scanned {}: {}", folder.display(), r.summary());
+    log::info!(target: "comicscache::postprocess", "Scanned {}: {}", folder.display(), r.summary());
     Ok(dest)
 }
 
@@ -320,7 +320,7 @@ pub fn place_file(core: &Core, st: &crate::settings::AppSettings, file: &Path, s
     if let Ok(Some(s)) = crate::repo::series(&core.db, series.id) {
         if let Some(lib) = s.library_id {
             let r = crate::scanner::scan_library(core, &JobCtx::detached(), lib, Some(&folder))?;
-            log::info!(target: "comiccollect::postprocess", "Scanned {}: {}", folder.display(), r.summary());
+            log::info!(target: "comicscache::postprocess", "Scanned {}: {}", folder.display(), r.summary());
         }
     }
     copy_to_arc_folders(core, &dest, issue);

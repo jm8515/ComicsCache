@@ -43,7 +43,7 @@ you don't need Rust:
 | File | For |
 |---|---|
 | `ComicsCache-<version>-windows-x64-setup.exe` | Windows 10/11 installer: Start menu shortcut and uninstaller. It isn't code-signed yet, so SmartScreen asks once ("More info" › "Run anyway"). |
-| `comicscache-<version>-windows-x64.zip` | The same app without installing: unzip and run `comiccollect.exe`. |
+| `comicscache-<version>-windows-x64.zip` | The same app without installing: unzip and run `comicscache.exe`. |
 | `comicscache-<version>-linux-x64.tar.gz` | Linux desktop app (x86-64). |
 | `comicscache-server-<version>-linux-x64.tar.gz` | Server only, no window (NAS boxes, servers). |
 | `comicscache-server-<version>-linux-arm64.tar.gz` | Server only for Raspberry Pi 4/5 and other 64-bit ARM. |
@@ -63,7 +63,7 @@ database stay in `%APPDATA%\ComicsCache`, so upgrading or uninstalling doesn't t
    RHEL-based `sudo dnf install gcc gcc-c++ make pkgconf-pkg-config git`, Arch-based
    `sudo pacman -S --needed base-devel git`).
 2. Build: `cargo build --release`
-3. Run: `target/release/comiccollect` (`comiccollect.exe` on Windows).
+3. Run: `target/release/comicscache` (`comicscache.exe` on Windows).
 
 On first start ComicsCache creates an **admin** account and a small generated **Sample Library**. The home page
 shows the admin password once, for signing in from phones, e-readers and browsers. Add your own folders under
@@ -73,9 +73,9 @@ shows the admin password once, for signing in from phones, e-readers and browser
 
 ```sh
 cargo build --release --no-default-features      # server only, no GUI libraries needed
-COMICCOLLECT_ADMIN_PASSWORD=choose-one \
-COMICCOLLECT_LIBRARIES="Comics=/srv/comics;Manga=/srv/manga" \
-  target/release/comiccollect --server-only --data-dir /var/lib/comiccollect
+COMICSCACHE_ADMIN_PASSWORD=choose-one \
+COMICSCACHE_LIBRARIES="Comics=/srv/comics;Manga=/srv/manga" \
+  target/release/comicscache --server-only --data-dir /var/lib/comicscache
 ```
 
 The admin password is printed on first start if you don't set one. Run it as a service (systemd, NSSM on
@@ -106,7 +106,7 @@ Android app. Each guide ends with common problems and fixes. The site is also wh
 
 **Help** in the window's menu and top bar, the web app's **Help** link and the ❓ buttons in Settings open the
 website in your browser, at the page for what you're setting up. To point them at your own copy of the site, set
-`COMICCOLLECT_HELP_URL` (for example `http://192.168.1.5:8080`).
+`COMICSCACHE_HELP_URL` (for example `http://192.168.1.5:8080`).
 
 The website's source is in [site/](site/README.md): Markdown pages turned into a static site by a small Python
 script, styled with ComiDex, and published with GitHub Pages by the **Website** workflow.
@@ -207,11 +207,12 @@ database, and secrets (API keys, passwords) are encrypted with a key kept in `se
 
 | Where | What |
 |---|---|
-| Data folder | Windows `%APPDATA%\ComicsCache`, macOS `~/Library/Application Support/ComicsCache`, Linux `~/.local/share/ComicsCache`; override with `--data-dir` or `COMICCOLLECT_DATA`. Holds `comiccollect.db`, `thumbnails/`, `logs/`, `backups/`, `i18n/`. |
-| `COMICCOLLECT_ADMIN_PASSWORD` | Password for the first admin account. |
-| `COMICCOLLECT_LIBRARIES` | First start: `Name=/path;Other=/path2` libraries to create. |
-| `COMICCOLLECT_COMICVINE_KEY` | Your ComicVine API key (used until a key is saved in Settings). |
-| `COMICCOLLECT_HELP_URL` | Where the Help buttons go (default `https://comicscache.app`). |
+| Data folder | Windows `%APPDATA%\ComicsCache`, macOS `~/Library/Application Support/ComicsCache`, Linux `~/.local/share/ComicsCache`; override with `--data-dir` or `COMICSCACHE_DATA`. Holds `comicscache.db`, `thumbnails/`, `logs/`, `backups/`, `i18n/`. |
+| `COMICSCACHE_ADMIN_PASSWORD` | Password for the first admin account. |
+| `COMICSCACHE_LIBRARIES` | First start: `Name=/path;Other=/path2` libraries to create. |
+| `COMICSCACHE_COMICVINE_KEY` | Your ComicVine API key (used until a key is saved in Settings). |
+| `COMICSCACHE_HELP_URL` | Where the Help buttons go (default `https://comicscache.app`). |
+| `COMICCOLLECT_*` | The names from before the rename still work when the new one isn't set, and an old `comiccollect.db` is renamed to `comicscache.db` on start. |
 | `TZ` | Time zone in containers. Full details of every variable: [docker/ENVIRONMENT.md](docker/ENVIRONMENT.md). |
 | `--port` | Network server port (default 8585). |
 
@@ -248,7 +249,7 @@ language under **Settings › Interface**.
 ## Command line
 
 ```
-comiccollect [--server-only] [--data-dir <folder>] [--port <n>] [--no-sample]
+comicscache [--server-only] [--data-dir <folder>] [--port <n>] [--no-sample]
              [--screenshot <file.png>] [--page <name>] [--openapi <file>]
 ```
 

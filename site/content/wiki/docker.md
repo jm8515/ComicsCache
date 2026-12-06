@@ -98,7 +98,7 @@ The container runs as user ID 1000. That user must be able to write to the `/con
    nano .env
    ```
 
-   At least set `COMICCOLLECT_ADMIN_PASSWORD` (6 characters or more), `TZ` (your time zone, for example `America/Chicago`) and `COMICS_DIR`, `MANGA_DIR` and `DOWNLOADS_DIR` (the real folders on this computer). Leave `COMICCOLLECT_LIBRARIES` as `Comics=/comics;Manga=/manga`, or remove `;Manga=/manga` if you have no manga folder. Every option is explained under [Settings you can pass in](#settings-you-can-pass-in).
+   At least set `COMICSCACHE_ADMIN_PASSWORD` (6 characters or more), `TZ` (your time zone, for example `America/Chicago`) and `COMICS_DIR`, `MANGA_DIR` and `DOWNLOADS_DIR` (the real folders on this computer). Leave `COMICSCACHE_LIBRARIES` as `Comics=/comics;Manga=/manga`, or remove `;Manga=/manga` if you have no manga folder. Every option is explained under [Settings you can pass in](#settings-you-can-pass-in).
 
 4. Create the folders and give the config folder to user 1000. Docker creates missing folders as `root`, and the container then can't write to them:
 
@@ -120,11 +120,11 @@ The container runs as user ID 1000. That user must be able to write to the `/con
    docker compose logs
    ```
 
-   If you left `COMICCOLLECT_ADMIN_PASSWORD` empty, the log shows the generated password once.
+   If you left `COMICSCACHE_ADMIN_PASSWORD` empty, the log shows the generated password once.
 
 7. Open `http://<this computer's address>:8585/` and sign in as `admin`. Then change the admin password under **Settings › Users**, check your libraries under **Settings › Libraries**, add your [ComicVine key](/wiki/comicvine/) and set up [indexers](/wiki/indexers/) and a [download client](/wiki/downloading/).
 
-After the first start, `COMICCOLLECT_ADMIN_PASSWORD` and `COMICCOLLECT_LIBRARIES` aren't used again. Changes go through **Settings** from then on.
+After the first start, `COMICSCACHE_ADMIN_PASSWORD` and `COMICSCACHE_LIBRARIES` aren't used again. Changes go through **Settings** from then on.
 
 ### Everyday commands
 
@@ -150,7 +150,9 @@ mv deploy/.env deploy/config deploy/comics deploy/manga deploy/downloads docker/
 cd ..
 ```
 
-Folders you pointed elsewhere in `.env` (for example `COMICS_DIR=/mnt/comics`) stay where they are. Then
+Folders you pointed elsewhere in `.env` (for example `COMICS_DIR=/mnt/comics`) stay where they are. The
+variables in `.env` that start with `COMICCOLLECT_` are now spelled `COMICSCACHE_`; rename them if you'd like
+(they only matter on a first start, so an existing install runs fine either way). Then
 update as usual:
 
 ```sh
@@ -244,8 +246,8 @@ Podman runs the same image without a background service, and normally without ro
      -p 8585:8585 -p 4240:4240 \
      --userns=keep-id:uid=1000,gid=1000 \
      -e TZ=America/Chicago \
-     -e COMICCOLLECT_ADMIN_PASSWORD=change-me-please \
-     -e 'COMICCOLLECT_LIBRARIES=Comics=/comics;Manga=/manga' \
+     -e COMICSCACHE_ADMIN_PASSWORD=change-me-please \
+     -e 'COMICSCACHE_LIBRARIES=Comics=/comics;Manga=/manga' \
      -v ~/comicscache/config:/config:Z \
      -v ~/comicscache/comics:/comics:Z \
      -v ~/comicscache/manga:/manga:Z \
@@ -259,28 +261,32 @@ Podman runs the same image without a background service, and normally without ro
 
 ### Podman as a systemd service
 
-Quadlet (Podman 4.4 or newer) turns the file `docker/podman/comiccollect.container` into a service that starts at boot.
+Quadlet (Podman 4.4 or newer) turns the file `docker/podman/comicscache.container` into a service that starts at boot.
+
+If you installed this before the rename, your `comiccollect.container` unit and `~/comiccollect` folders keep
+working as they are; nothing needs to change. To switch to the new names, stop the service, rename the folder
+to `~/comicscache`, and replace the old unit file with the new one.
 
 1. Build the image (Podman step 2) and create the folders:
 
    ```sh
-   mkdir -p ~/comiccollect/{config,comics,manga,downloads}
+   mkdir -p ~/comicscache/{config,comics,manga,downloads}
    ```
 
 2. Copy the unit file, then edit the folders, time zone and password in it:
 
    ```sh
    mkdir -p ~/.config/containers/systemd
-   cp docker/podman/comiccollect.container ~/.config/containers/systemd/
-   nano ~/.config/containers/systemd/comiccollect.container
+   cp docker/podman/comicscache.container ~/.config/containers/systemd/
+   nano ~/.config/containers/systemd/comicscache.container
    ```
 
 3. Start it:
 
    ```sh
    systemctl --user daemon-reload
-   systemctl --user start comiccollect
-   systemctl --user status comiccollect
+   systemctl --user start comicscache
+   systemctl --user status comicscache
    ```
 
 4. Keep it running when you're signed out, and start it at boot:
@@ -291,7 +297,7 @@ Quadlet (Podman 4.4 or newer) turns the file `docker/podman/comiccollect.contain
 
    The `[Install]` section in the file already starts the service at boot once lingering is on. Don't run `systemctl enable` with Quadlet; it isn't needed.
 
-To update, run `git pull`, rebuild the image (Podman step 2), then `systemctl --user restart comiccollect`.
+To update, run `git pull`, rebuild the image (Podman step 2), then `systemctl --user restart comicscache`.
 
 ## Settings you can pass in
 
@@ -299,12 +305,16 @@ ComicsCache reads only these environment variables. Everything else is a setting
 
 | Variable | When it's used | What it does |
 |---|---|---|
-| `COMICCOLLECT_ADMIN_PASSWORD` | First start only | Password for the `admin` account, at least 6 characters. If it's missing or shorter, a random one is printed once in the log. |
-| `COMICCOLLECT_LIBRARIES` | First start only | Libraries to create, as `Name=/path;Other=/other/path`. The paths are inside the container, so they must match your mounts. |
-| `COMICCOLLECT_COMICVINE_KEY` | Until a key is saved | Your ComicVine API key. It's stored encrypted; after that, change it in **Settings › Metadata**. |
-| `COMICCOLLECT_HELP_URL` | Every start | Where the Help links go, if you host a copy of this website yourself. |
-| `COMICCOLLECT_DATA` | Every start | The data folder. The image sets it to `/config`, so you normally leave it alone. |
+| `COMICSCACHE_ADMIN_PASSWORD` | First start only | Password for the `admin` account, at least 6 characters. If it's missing or shorter, a random one is printed once in the log. |
+| `COMICSCACHE_LIBRARIES` | First start only | Libraries to create, as `Name=/path;Other=/other/path`. The paths are inside the container, so they must match your mounts. |
+| `COMICSCACHE_COMICVINE_KEY` | Until a key is saved | Your ComicVine API key. It's stored encrypted; after that, change it in **Settings › Metadata**. |
+| `COMICSCACHE_HELP_URL` | Every start | Where the Help links go, if you host a copy of this website yourself. |
+| `COMICSCACHE_DATA` | Every start | The data folder. The image sets it to `/config`, so you normally leave it alone. |
 | `TZ` | Every start | Your time zone, for the pull list week, backup dates and job times. Without it the container uses UTC. |
+
+**Older names still work.** ComicsCache used to be called ComicCollect. Each variable above is also read under
+its old name (`COMICCOLLECT_DATA`, `COMICCOLLECT_ADMIN_PASSWORD` and so on) when the new one isn't set, and a data
+folder that still holds `comiccollect.db` is renamed to `comicscache.db` on the next start.
 
 The compose file also reads these from `docker/.env`. They only fill in `compose.yaml` and never reach the program.
 
@@ -316,7 +326,7 @@ The compose file also reads these from `docker/.env`. They only fill in `compose
 | `COMICS_DIR`, `MANGA_DIR` | `./comics`, `./manga` | Your library folders. |
 | `DOWNLOADS_DIR` | `./downloads` | Where download clients put finished files. |
 
-A few things people look for aren't environment variables. To change the port inside the container, use **Settings › Server & sign-in › Port** (then change the right side of the port mapping to match). The listen address must stay `0.0.0.0` in a container. Instead of `PUID` and `PGID`, use Docker's `user: "1001:1001"`. Logs go to `/config/logs/comiccollect.log` and show under **Maintenance** in the app.
+A few things people look for aren't environment variables. To change the port inside the container, use **Settings › Server & sign-in › Port** (then change the right side of the port mapping to match). The listen address must stay `0.0.0.0` in a container. Instead of `PUID` and `PGID`, use Docker's `user: "1001:1001"`. Logs go to `/config/logs/comicscache.log` and show under **Maintenance** in the app.
 
 ## Troubleshooting
 
@@ -338,7 +348,7 @@ The port inside the container changed, but the mapping didn't. Change the right 
 
 ### I lost the admin password
 
-If you left `COMICCOLLECT_ADMIN_PASSWORD` empty, the generated one is near the top of `docker compose logs`. Changing the variable later has no effect once the account exists.
+If you left `COMICSCACHE_ADMIN_PASSWORD` empty, the generated one is near the top of `docker compose logs`. Changing the variable later has no effect once the account exists.
 
 ### Finished downloads aren't picked up
 

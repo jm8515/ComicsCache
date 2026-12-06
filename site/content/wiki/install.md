@@ -40,7 +40,7 @@ Use the installer from the [Download page](/download/#windows). It installs for 
    cargo build --release
    ```
 
-3. Start it: `target/release/comiccollect` (`comiccollect.exe` on Windows).
+3. Start it: `target/release/comicscache` (`comicscache.exe` on Windows).
 
 ## The first start
 
@@ -52,9 +52,9 @@ Build it without the window and start it in server-only mode:
 
 ```sh
 cargo build --release --no-default-features
-COMICCOLLECT_ADMIN_PASSWORD=choose-one \
-COMICCOLLECT_LIBRARIES="Comics=/srv/comics;Manga=/srv/manga" \
-  target/release/comiccollect --server-only --data-dir /var/lib/comicscache
+COMICSCACHE_ADMIN_PASSWORD=choose-one \
+COMICSCACHE_LIBRARIES="Comics=/srv/comics;Manga=/srv/manga" \
+  target/release/comicscache --server-only --data-dir /var/lib/comicscache
 ```
 
 The admin password is printed on the first start if you don't set one. Run it as a service (systemd on Linux, NSSM on Windows, launchd on macOS) to keep it running, or use [Docker or Podman](/wiki/docker/) instead.

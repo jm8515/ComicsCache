@@ -1,14 +1,14 @@
 [package]
-name = "comiccollect"
+name = "comicscache"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
 description = "Self-hosted comic, manga and eBook library, reader and automated downloader in one program"
 repository = "https://github.com/jm8515/ComicsCache"
-default-run = "comiccollect"
+default-run = "comicscache"
 
 [[bin]]
-name = "comiccollect"
+name = "comicscache"
 path = "src/main.rs"
 
 [features]
