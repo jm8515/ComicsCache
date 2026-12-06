@@ -209,7 +209,7 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ ComicVine rate limiting, caching (with stale fallback) and back-off.
 - ☑ Files are never changed without "Allow ComicsCache to change my files" (Settings › Safety) or an explicit
   confirmation; removals go to the trash.
-- ☑ Secrets encrypted at rest (ChaCha20-Poly1305), passwords and API keys hashed, logs redacted.
+- ☑ Secrets encrypted at rest (ChaCha20-Poly1305), passwords and API keys hashed, logs redacted (URLs in logs and errors lose their query string and any `user:password@`).
 - ☑ Clear error messages and structured JSON-lines logs with rotation.
 
 ## Deliverables
