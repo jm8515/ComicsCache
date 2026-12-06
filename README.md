@@ -42,7 +42,8 @@ you don't need Rust:
 
 | File | For |
 |---|---|
-| `comicscache-<version>-windows-x64.zip` | Windows 10/11 desktop app. Unzip and run `comiccollect.exe`. It isn't code-signed yet, so SmartScreen asks once ("More info" › "Run anyway"). |
+| `ComicsCache-<version>-windows-x64-setup.exe` | Windows 10/11 installer: Start menu shortcut and uninstaller. It isn't code-signed yet, so SmartScreen asks once ("More info" › "Run anyway"). |
+| `comicscache-<version>-windows-x64.zip` | The same app without installing: unzip and run `comiccollect.exe`. |
 | `comicscache-<version>-linux-x64.tar.gz` | Linux desktop app (x86-64). |
 | `comicscache-server-<version>-linux-x64.tar.gz` | Server only, no window (NAS boxes, servers). |
 | `comicscache-server-<version>-linux-arm64.tar.gz` | Server only for Raspberry Pi 4/5 and other 64-bit ARM. |

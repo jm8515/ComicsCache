@@ -25,7 +25,7 @@ workflow makes a **draft** release, and it's only visible to others after you pr
    so the website's Download page stops saying so.
 
 The Windows installer (`ComicsCache-<version>-windows-x64-setup.exe`, the file the website's Download page
-offers) is built by the separate **Windows installer** workflow (PR 57, not merged yet), which attaches it to a release when the release
+offers) is built by the separate **Windows installer** workflow, which attaches it to a release when the release
 is published, a few minutes after you press Publish.
 
 After the first release, open the `comicscache` package on your GitHub profile (Packages) and set its
