@@ -30,7 +30,7 @@ unrar = "0.5"
 lopdf = { version = "0.47", default-features = false }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
 walkdir = "2"
-roxmltree = "0.20"
+roxmltree = "0.21"
 
 # Security
 argon2 = "0.6"
