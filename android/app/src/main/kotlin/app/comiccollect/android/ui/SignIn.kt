@@ -93,7 +93,7 @@ fun SignInScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Spacer(Modifier.height(24.dp))
-        Text("COMICCOLLECT", style = MaterialTheme.typography.displaySmall, color = dex.accentPrimary)
+        Text("COMICSCACHE", style = MaterialTheme.typography.displaySmall, color = dex.accentPrimary)
         Text("Sign in to your ComicsCache server to read and manage your library.", style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(

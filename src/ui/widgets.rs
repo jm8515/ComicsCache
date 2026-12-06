@@ -84,7 +84,7 @@ impl Palette {
             err_container: c("md-sys-color-error-container"),
             on_container: c("md-sys-color-on-surface"),
             chrome: c("surface-chrome"),
-            on_chrome: c("text-inverse"),
+            on_chrome: c(crate::design::CHROME_TEXT),
             inverse: c("surface-inverse"),
             on_inverse: c("text-inverse"),
             reader_bg: c("reader-bg"),
@@ -552,5 +552,35 @@ mod glyph_tests {
         missing.sort();
         missing.dedup();
         assert!(missing.is_empty(), "symbols without a glyph: {missing:?}");
+    }
+}
+
+#[cfg(test)]
+mod theme_text_tests {
+    /// egui draws `.strong()` text in the *pressed-widget* colour, which is ink in every theme so it reads
+    /// on the yellow highlight. In Noir and the other dark themes that made bold headings and names vanish
+    /// on the dark page, so every bold label outside the reader names its colour.
+    #[test]
+    fn bold_labels_name_their_colour() {
+        let mut bare = Vec::new();
+        for e in walkdir::WalkDir::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src/ui")).into_iter().flatten() {
+            let path = e.path();
+            if path.extension().map(|x| x != "rs").unwrap_or(true) || path.ends_with("reader.rs") || path.ends_with("widgets.rs") {
+                continue;
+            }
+            for (i, line) in std::fs::read_to_string(path).unwrap().lines().enumerate() {
+                if line.contains(".strong()") && !line.contains("color(") {
+                    bare.push(format!("{}:{}", path.file_name().unwrap().to_string_lossy(), i + 1));
+                }
+            }
+        }
+        assert!(bare.is_empty(), "bold text without a colour (unreadable in dark themes): {bare:?}");
+    }
+
+    #[test]
+    fn sidebar_text_is_light_on_the_noir_sidebar() {
+        let p = super::Palette::from_theme("dark");
+        let lum = |c: egui::Color32| 0.2126 * c.r() as f32 + 0.7152 * c.g() as f32 + 0.0722 * c.b() as f32;
+        assert!(lum(p.on_chrome) - lum(p.chrome) > 150.0, "{:?} on {:?}", p.on_chrome, p.chrome);
     }
 }

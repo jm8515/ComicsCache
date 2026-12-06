@@ -172,6 +172,9 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ “Open the web app” link in the desktop window, which opens the browser already signed in.
 - ◐ Windows (built and run), Linux, macOS, Raspberry Pi/ARM (portable Rust). GitHub Actions builds and tests it on
   Linux and builds it on Windows for every change; macOS and ARM not yet built.
+- ☑ Windows installer (Inno Setup): GitHub Actions builds a setup .exe with a Start menu shortcut, optional desktop
+  shortcut and uninstaller, tests installing and uninstalling it, and attaches it to published releases. Not
+  code-signed yet; the library in `%APPDATA%\ComicsCache` is never touched by install or uninstall.
 - ◐ Docker image (amd64 + arm64 via `docker buildx`) and sample `docker-compose.yml` (not built here: no Docker
   on this machine).
 - ◐ Release workflow (`.github/workflows/release.yml`): pushing a `v*` tag builds the Windows and Linux desktop
@@ -185,7 +188,8 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ Ready for translation: interface text comes from `i18n/en.json`; drop `<code>.json` files into the data
   folder's `i18n` folder. A test checks every key has English text.
 - ☑ ComiDex design system: one set of tokens styles the desktop window, the web app and the Android app, with 8
-  switchable themes.
+  switchable themes. Sidebar and top-bar text uses `paper-50`, so it reads in Noir and the other dark themes
+  (a test checks the contrast in all 8). The window, web app and Android sign-in show the ComicsCache name.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
 - ☑ Update check (daily, configurable feed) with a notice in the top bar. Saved defaults from before the repository rename move to the ComicsCache address.

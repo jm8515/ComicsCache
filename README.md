@@ -52,6 +52,10 @@ you don't need Rust:
 
 `SHA256SUMS.txt` lists each file's checksum. To build from source instead, follow the steps below.
 
+The Windows installer installs for just you without an admin prompt (or for all users if you pick that), adds a
+Start menu shortcut, an optional desktop shortcut and an uninstaller (Settings › Apps). Your library, settings and
+database stay in `%APPDATA%\ComicsCache`, so upgrading or uninstalling doesn't touch them.
+
 ### Desktop from source (Windows, macOS, Linux)
 
 1. Install Rust from <https://rustup.rs> (on Windows also install "Visual Studio Build Tools" with the C++ workload;
@@ -146,7 +150,8 @@ The desktop window, the web app and the Android app all use the **ComiDex** desi
 newsprint paper, thick black ink borders, hard offset shadows and four-colour comic inks. It has 8 themes:
 Light, Noir, Steel, Bolt, Knight, Wildcard, Tycoon and Carnival. Pick the desktop theme under
 **Settings › Interface › Theme**. In the web app, use the **Theme** menu in the top bar (each browser
-remembers its own choice). The reader stays dark in every theme.
+remembers its own choice). The reader stays dark in every theme. Text on the ink sidebar and top bar uses
+ComiDex `paper-50`, so it stays readable in the dark themes (Noir, Knight, Wildcard and Tycoon) too.
 
 Every action is a ComiDex button, never a bare text link: a chunky ink border, a hard ink shadow that grows
 when you hover and drops when you press, and uppercase labels. There are five kinds, the same on every
@@ -261,6 +266,11 @@ cargo build --no-default-features   # server-only build
 Every pull request and push to `main` runs the **Rust** workflow on GitHub Actions: it builds and tests the
 desktop and server-only builds on Linux and builds the desktop window on Windows, so a change that stops the
 program compiling (such as a breaking dependency update) shows up as a failed check before it is merged.
+
+The **Windows installer** workflow builds the setup .exe from `installer/windows/comicscache.iss` (Inno Setup)
+whenever the program changes, installs and uninstalls it once as a check, and keeps it under the run's Artifacts.
+When a GitHub release is published it also attaches the installer to that release. The .exe links the C runtime
+statically, so it doesn't need the Visual C++ Redistributable.
 
 Releases are built by the **Release** workflow when a version tag such as `v0.1.0` is pushed: Windows and Linux
 desktop builds, Linux server builds for x64 and arm64, the Android APK, a multi-arch Docker image on

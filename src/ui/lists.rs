@@ -79,7 +79,7 @@ pub fn show_collections(app: &mut App, ui: &mut egui::Ui) {
             if let Some(cid) = app.lists.selected_collection {
                 if let Some(c) = app.lists.collections.iter().find(|c| c.id == cid).cloned() {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(&c.name).size(18.0).strong());
+                        ui.label(RichText::new(&c.name).size(18.0).strong().color(pal().text));
                         if app.is_admin() && dex_button(ui, t("action.delete")).clicked() {
                             app.confirm = Some(Confirm { title: t("lists.delete_collection").into(), body: c.name.clone(), button: t("action.delete").into(), action: ConfirmAction::DeleteCollection(cid) });
                         }
@@ -151,7 +151,7 @@ pub fn show_readlists(app: &mut App, ui: &mut egui::Ui) {
             let Some(rid) = app.lists.selected_readlist else { return };
             let Some(l) = app.lists.readlists.iter().find(|c| c.id == rid).cloned() else { return };
             ui.horizontal(|ui| {
-                ui.label(RichText::new(&l.name).size(18.0).strong());
+                ui.label(RichText::new(&l.name).size(18.0).strong().color(pal().text));
                 if primary_button(ui, &format!("▶ {}", t("lists.read"))).clicked() {
                     let next = app.lists.rl_books.iter().find(|b| !b.progress.as_ref().map(|p| p.completed).unwrap_or(false)).or(app.lists.rl_books.first());
                     if let Some(b) = next.map(|b| b.book.id) {
@@ -190,7 +190,7 @@ pub fn show_readlists(app: &mut App, ui: &mut egui::Ui) {
                                 action = Some((b.book.id, "read"));
                             }
                             ui.vertical(|ui| {
-                                ui.label(RichText::new(format!("{} {}", b.series_name, b.book.display_title())).strong());
+                                ui.label(RichText::new(format!("{} {}", b.series_name, b.book.display_title())).strong().color(pal().text));
                                 let status = match &b.progress {
                                     Some(p) if p.completed => t("book.finished").to_string(),
                                     Some(p) if p.page > 0 => format!("{} {}", t("book.on_page"), p.page + 1),

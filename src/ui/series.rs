@@ -252,7 +252,7 @@ pub fn show_series(app: &mut App, ui: &mut egui::Ui, id: i64) {
                 book_wrap(ui, app, &main, &mut open, &mut read);
                 if !annuals.is_empty() {
                     ui.add_space(8.0);
-                    ui.label(RichText::new(t("series.annuals")).size(17.0).strong());
+                    ui.label(RichText::new(t("series.annuals")).size(17.0).strong().color(pal().text));
                     book_wrap(ui, app, &annuals, &mut open, &mut read);
                 }
                 app.series.books = books;
@@ -367,7 +367,7 @@ fn admin_series_menu(app: &mut App, ui: &mut egui::Ui, s: &Series) {
 
 fn cv_link_panel(app: &mut App, ui: &mut egui::Ui, s: &Series) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(t("series.link_cv")).strong());
+        ui.label(RichText::new(t("series.link_cv")).strong().color(pal().text));
         ui.add(egui::TextEdit::singleline(&mut app.series.cv_query).desired_width(260.0));
         if dex_button(ui, t("action.search")).clicked() && app.series.cv_pending.is_none() {
             let core = app.core.clone();
@@ -663,7 +663,7 @@ pub fn show_book(app: &mut App, ui: &mut egui::Ui, id: i64) {
 
 fn edit_book(app: &mut App, ui: &mut egui::Ui) {
     let Some(e) = app.series.book_edit.as_mut() else { return };
-    ui.label(RichText::new(t("book.edit")).strong());
+    ui.label(RichText::new(t("book.edit")).strong().color(pal().text));
     egui::Grid::new("edit-book").num_columns(2).spacing([14.0, 8.0]).show(ui, |ui| {
         edit_field(ui, t("field.number"), &mut e.number, false);
         edit_field(ui, t("col.title"), &mut e.title, false);
