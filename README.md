@@ -35,15 +35,26 @@ design, data model and build phases.
 
 ## Install
 
-### Windows installer (no Rust needed)
+### Download a release
 
-Download **ComicsCache-<version>-windows-x64-setup.exe** from the
-[Releases](https://github.com/jm8515/ComicCollect/releases) page (or, for a test build, from a run of the
-**Windows installer** workflow on the Actions tab, under Artifacts) and run it. It installs for just you without
-an admin prompt (or for all users if you pick that), adds a Start menu shortcut, an optional desktop shortcut and
-an uninstaller (Settings › Apps). Your library, settings and database stay in `%APPDATA%\ComicsCache`, so
-upgrading or uninstalling doesn't touch them. The installer isn't code-signed yet, so Windows SmartScreen shows
-"Windows protected your PC" the first time: click **More info › Run anyway**.
+Each release on the [Releases page](https://github.com/jm8515/ComicsCache/releases) has ready-built files, so
+you don't need Rust:
+
+| File | For |
+|---|---|
+| `ComicsCache-<version>-windows-x64-setup.exe` | Windows 10/11 installer: Start menu shortcut and uninstaller. It isn't code-signed yet, so SmartScreen asks once ("More info" › "Run anyway"). |
+| `comicscache-<version>-windows-x64.zip` | The same app without installing: unzip and run `comiccollect.exe`. |
+| `comicscache-<version>-linux-x64.tar.gz` | Linux desktop app (x86-64). |
+| `comicscache-server-<version>-linux-x64.tar.gz` | Server only, no window (NAS boxes, servers). |
+| `comicscache-server-<version>-linux-arm64.tar.gz` | Server only for Raspberry Pi 4/5 and other 64-bit ARM. |
+| `comicscache-<version>-android.apk` | The Android app (Android 8.0+), installed from the file. |
+| `ghcr.io/jm8515/comicscache:<version>` | Docker/Podman image for amd64 and arm64 (see [deploy/README.md](deploy/README.md)). |
+
+`SHA256SUMS.txt` lists each file's checksum. To build from source instead, follow the steps below.
+
+The Windows installer installs for just you without an admin prompt (or for all users if you pick that), adds a
+Start menu shortcut, an optional desktop shortcut and an uninstaller (Settings › Apps). Your library, settings and
+database stay in `%APPDATA%\ComicsCache`, so upgrading or uninstalling doesn't touch them.
 
 ### Desktop from source (Windows, macOS, Linux)
 
@@ -260,6 +271,11 @@ The **Windows installer** workflow builds the setup .exe from `installer/windows
 whenever the program changes, installs and uninstalls it once as a check, and keeps it under the run's Artifacts.
 When a GitHub release is published it also attaches the installer to that release. The .exe links the C runtime
 statically, so it doesn't need the Visual C++ Redistributable.
+
+Releases are built by the **Release** workflow when a version tag such as `v0.1.0` is pushed: Windows and Linux
+desktop builds, Linux server builds for x64 and arm64, the Android APK, a multi-arch Docker image on
+`ghcr.io`, and a draft GitHub release with checksums, which is only public once someone presses **Publish**.
+How to cut a release, and how to set up the Android signing key: [docs/RELEASING.md](docs/RELEASING.md).
 
 The Android app is in `android/`: `core` (server client, CBZ and CBR pages, EPUB and MOBI text, offline store,
 settings forms, ComiDex tokens; plain Kotlin with its own tests) and `app` (the Compose screens, and Android's own
