@@ -4,7 +4,7 @@
 ;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=0.1.0 installer\windows\comicscache.iss
 ; The setup .exe lands in target\installer\.
 ;
-; The program is one self-contained .exe (themes, help pictures and translations are built in), so that is
+; The program is one self-contained .exe (themes and translations are built in), so that is
 ; all this installs. The library, settings, database and thumbnails live in %APPDATA%\ComicsCache, which
 ; neither installing, upgrading nor uninstalling touches.
 
