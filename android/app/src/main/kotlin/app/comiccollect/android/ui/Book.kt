@@ -2,6 +2,7 @@
 
 package app.comiccollect.android.ui
 
+import app.comiccollect.android.ui.theme.DexButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,7 +25,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -150,7 +150,7 @@ fun BookScreen(id: Long) {
                         LinearProgressIndicator(progress = { d }, modifier = Modifier.fillMaxWidth(), color = dex.accentPrimary)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Saving to this phone, ${(d * 100).toInt()}%", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            TextButton(onClick = { g.cancelDownload(book.id) }) { Text("CANCEL") }
+                            DexButton("CANCEL", onClick = { g.cancelDownload(book.id) }, small = true)
                         }
                     }
                     offline -> OutlinedButton(onClick = { g.removeOffline(c, book.id); g.say("Removed from this phone") }, modifier = Modifier.fillMaxWidth()) {
@@ -280,11 +280,11 @@ fun AddToReadListDialog(bookId: Long, onDismiss: () -> Unit) {
                             scope.act(g, "Added to ${rl.name}") { c.api.addToReadList(rl.id, bookId) }
                         })
                     }
-                    item { TextButton(onClick = { naming = true }) { Text("NEW READ LIST") } }
+                    item { DexButton("NEW READ LIST", onClick = { naming = true }, small = true) }
                 }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL") } },
+        dismissButton = { DexButton("CANCEL", onClick = onDismiss) },
     )
 }

@@ -215,8 +215,6 @@ fn route(req: &Req) -> Handled {
         ["design-system", rest @ ..] => web::design_system(&rest.join("/")).ok_or_else(Reply::not_found),
         ["health"] => Ok(Reply::json(&serde_json::json!({"status": "ok", "version": env!("CARGO_PKG_VERSION")}))),
         ["api", "v2", "openapi.json"] => Ok(Reply::json(&openapi::spec())),
-        ["api", "v2", "help"] => Ok(Reply::json(&crate::help::to_json())),
-        ["help", "img", name] => crate::help::image(name).map(|b| Reply::bytes(200, "image/png", b.to_vec()).with_header("Cache-Control", "max-age=86400")).ok_or_else(Reply::not_found),
         ["api", "docs"] => Ok(openapi::docs_page()),
         ["api", "v2", rest @ ..] => api::handle(req, rest),
         ["opds", rest @ ..] => opds::handle(req, rest),
@@ -457,14 +455,15 @@ mod tests {
         assert!(matches!(get("/api/v1/series"), Err(ureq::Error::Status(404, _))));
         assert!(matches!(agent.get(&format!("{base}/kobo/{key}/v1/initialization")).call(), Err(ureq::Error::Status(404, _))));
 
-        // Web settings: schema, help, pictures, the settings script, and editing a client keeps its password.
+        // Web settings: schema, the settings script, and editing a client keeps its password.
         let sc = json("/api/v2/settings/schema");
         assert!(sc["groups"].as_array().unwrap().len() >= 8);
         assert!(sc["client_kinds"].as_array().unwrap().iter().any(|k| k["kind"] == "qbittorrent" && k["api_key"] == true));
-        let help: serde_json::Value = agent.get(&format!("{base}/api/v2/help")).call().unwrap().into_json().unwrap();
-        assert!(help.as_array().unwrap().iter().any(|s| s["id"] == "qbittorrent"));
-        assert_eq!(agent.get(&format!("{base}/help/img/client-qbittorrent.png")).call().unwrap().content_type(), "image/png");
         assert!(agent.get(&format!("{base}/admin.js")).call().unwrap().into_string().unwrap().contains("settingsPage"));
+        // Help is on the website now: the page links there, and the old help endpoints are gone.
+        let page = agent.get(&format!("{base}/")).call().unwrap().into_string().unwrap();
+        assert!(page.contains(&format!("const HELP_URL='{}'", crate::help::site_url())) && !page.contains("__HELP_URL__"));
+        assert!(matches!(agent.get(&format!("{base}/api/v2/help")).call(), Err(ureq::Error::Status(404, _))));
         let created: serde_json::Value = agent.post(&format!("{base}/api/v2/clients")).set("X-Api-Key", &key).send_json(serde_json::json!({"name": "Q", "kind": "qbittorrent", "url": "http://q", "username": "u", "password": "pw123456"})).unwrap().into_json().unwrap();
         let cid = created["id"].as_i64().unwrap();
         agent.request("PATCH", &format!("{base}/api/v2/clients/{cid}")).set("X-Api-Key", &key).send_json(serde_json::json!({"name": "Q2", "password": ""})).unwrap();
@@ -627,8 +626,23 @@ mod tests {
         }
         assert!(get("/maintenance/duplicates/files")["groups"].is_array());
 
+        // The built-in torrent client: its state, a refused link, a refused file, and a magnet link that is
+        // queued at once (its details are fetched in a job).
+        let t = get("/torrents");
+        assert_eq!(t["enabled"], true);
+        assert!(t["torrents"].as_array().unwrap().is_empty());
+        assert_eq!(status(send("POST", "/torrents", json!({"link": "ftp://example.com/x"}))), 400);
+        assert_eq!(status(agent.post(&url("/torrents?name=x.torrent")).set("X-Api-Key", &key).set("Content-Type", "application/x-bittorrent").send_bytes(b"<html>")), 400);
+        let mut st = core.settings();
+        st.torrent_enabled = false;
+        core.save_settings(st).unwrap();
+        assert_eq!(status(send("POST", "/torrents", json!({"link": "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"}))), 400, "switched off");
+        assert_eq!(get("/torrents")["enabled"], false);
+        let downloads = get("/downloads");
+        assert!(downloads.as_array().unwrap().iter().all(|d| d.get("client_ref").is_none()), "client references stay private");
+
         // Users who aren't admins can't use the management routes.
-        for (m, p) in [("POST", format!("/series/{sid}/rollup")), ("GET", "/maintenance/logs".to_string()), ("POST", "/rss-check".to_string()), ("PATCH", "/arcs/1".to_string())] {
+        for (m, p) in [("POST", format!("/series/{sid}/rollup")), ("GET", "/maintenance/logs".to_string()), ("POST", "/rss-check".to_string()), ("PATCH", "/arcs/1".to_string()), ("GET", "/torrents".to_string())] {
             assert_eq!(status(agent.request(m, &url(&p)).set("X-Api-Key", &kid_key).send_json(json!({}))), 403, "{m} {p}");
         }
     }

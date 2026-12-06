@@ -8,6 +8,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+pub use super::buttons::{DexButton, Variant};
+
 /// The current ComiDex theme, turned into egui colours. Every screen reads colours from here
 /// (`pal()`), never from hard-coded values, so switching theme restyles the whole window.
 #[derive(Clone, Copy)]
@@ -35,6 +37,8 @@ pub struct Palette {
     pub on_container: Color32,
     pub chrome: Color32,
     pub on_chrome: Color32,
+    pub inverse: Color32,
+    pub on_inverse: Color32,
     pub reader_bg: Color32,
     pub reader_surface: Color32,
     pub reader_surface2: Color32,
@@ -80,7 +84,9 @@ impl Palette {
             err_container: c("md-sys-color-error-container"),
             on_container: c("md-sys-color-on-surface"),
             chrome: c("surface-chrome"),
-            on_chrome: c("text-inverse"),
+            on_chrome: c(crate::design::CHROME_TEXT),
+            inverse: c("surface-inverse"),
+            on_inverse: c("text-inverse"),
             reader_bg: c("reader-bg"),
             reader_surface: c("reader-surface"),
             reader_surface2: c("reader-surface-2"),
@@ -454,15 +460,31 @@ pub fn muted(ui: &mut Ui, text: impl Into<String>) {
     ui.label(egui::RichText::new(text.into()).color(pal().muted));
 }
 
+/// The one main action of a view: a ComiDex primary (Pow Red) button.
 pub fn primary_button(ui: &mut Ui, text: &str) -> Response {
-    let p = pal();
-    ui.add(egui::Button::new(egui::RichText::new(text.to_uppercase()).color(p.on_accent).strong()).fill(p.accent).stroke(Stroke::new(p.border_thin, p.line)))
+    ui.add(DexButton::primary(text))
+}
+
+/// A ComiDex button that opens a drop-down menu (replaces `ui.menu_button`).
+pub fn dex_menu<R>(ui: &mut Ui, button: DexButton, add_contents: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+    let resp = ui.add(button);
+    egui::Popup::menu(&resp).show(add_contents).map(|r| r.inner)
+}
+
+/// An everyday action: a ComiDex outline button.
+pub fn dex_button(ui: &mut Ui, text: impl Into<String>) -> Response {
+    ui.add(DexButton::outline(text))
+}
+
+/// A row, toolbar or table-cell action: a small ComiDex outline button.
+pub fn small_dex_button(ui: &mut Ui, text: impl Into<String>) -> Response {
+    ui.add(DexButton::outline(text).small())
 }
 
 pub fn status_color(status: &str) -> Color32 {
     match status {
         "Wanted" => pal().accent,
-        "Downloaded" | "PostProcessed" | "Done" | "Completed" => pal().good,
+        "Downloaded" | "PostProcessed" | "Done" | "Completed" | "Seeding" => pal().good,
         "Snatched" | "Downloading" | "Running" => pal().info,
         "Failed" | "Cancelled" => pal().bad,
         _ => pal().muted,
@@ -530,5 +552,35 @@ mod glyph_tests {
         missing.sort();
         missing.dedup();
         assert!(missing.is_empty(), "symbols without a glyph: {missing:?}");
+    }
+}
+
+#[cfg(test)]
+mod theme_text_tests {
+    /// egui draws `.strong()` text in the *pressed-widget* colour, which is ink in every theme so it reads
+    /// on the yellow highlight. In Noir and the other dark themes that made bold headings and names vanish
+    /// on the dark page, so every bold label outside the reader names its colour.
+    #[test]
+    fn bold_labels_name_their_colour() {
+        let mut bare = Vec::new();
+        for e in walkdir::WalkDir::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src/ui")).into_iter().flatten() {
+            let path = e.path();
+            if path.extension().map(|x| x != "rs").unwrap_or(true) || path.ends_with("reader.rs") || path.ends_with("widgets.rs") {
+                continue;
+            }
+            for (i, line) in std::fs::read_to_string(path).unwrap().lines().enumerate() {
+                if line.contains(".strong()") && !line.contains("color(") {
+                    bare.push(format!("{}:{}", path.file_name().unwrap().to_string_lossy(), i + 1));
+                }
+            }
+        }
+        assert!(bare.is_empty(), "bold text without a colour (unreadable in dark themes): {bare:?}");
+    }
+
+    #[test]
+    fn sidebar_text_is_light_on_the_noir_sidebar() {
+        let p = super::Palette::from_theme("dark");
+        let lum = |c: egui::Color32| 0.2126 * c.r() as f32 + 0.7152 * c.g() as f32 + 0.0722 * c.b() as f32;
+        assert!(lum(p.on_chrome) - lum(p.chrome) > 150.0, "{:?} on {:?}", p.on_chrome, p.chrome);
     }
 }

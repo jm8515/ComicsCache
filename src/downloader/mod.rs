@@ -5,6 +5,7 @@ pub mod clients;
 pub mod ddl;
 pub mod indexers;
 pub mod postprocess;
+pub mod torrent;
 pub mod watch;
 
 use crate::ctx::Core;
@@ -144,8 +145,12 @@ pub fn snatch(core: &Core, issue: &Issue, series: &Series, r: &Release) -> Resul
     // Direct downloads go to a download manager (JDownloader) when one is set up; otherwise ComicsCache
     // fetches the file itself and post-processes it straight away.
     let fetch_here = r.kind == "ddl" && clients.is_empty();
+    // Torrents go to the built-in client when no other torrent client is set up (or it comes first).
+    let builtin = r.kind == "torrent" && torrent::takes_release(core, clients.len());
     let result: Result<(Option<i64>, String), String> = if fetch_here {
         fetch_direct(core, r).map(|p| (None, p))
+    } else if builtin {
+        torrent::add_release(core, &r.link).map(|reference| (None, reference))
     } else {
         match clients.first() {
             None => Err(format!("No enabled download client can take {} releases", r.kind)),
@@ -268,7 +273,7 @@ pub fn poll_downloads(core: &Core, job: &JobCtx) -> Result<String, String> {
     let active: Vec<(i64, i64, String, Option<i64>)> = core
         .db
         .with(|c| {
-            let mut st = c.prepare("SELECT id, COALESCE(client_id,0), client_ref, issue_id FROM downloads WHERE status IN ('Snatched','Downloading') AND client_ref<>''")?;
+            let mut st = c.prepare("SELECT id, COALESCE(client_id,0), client_ref, issue_id FROM downloads WHERE status IN ('Snatched','Downloading') AND client_ref<>'' AND client_ref NOT LIKE 'rqbit:%'")?;
             let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<Result<_, _>>()?;
             Ok(v)
         })
@@ -296,6 +301,11 @@ pub fn poll_downloads(core: &Core, job: &JobCtx) -> Result<String, String> {
             Ok(_) => {}
             Err(e) => log::warn!(target: "comiccollect::downloader", "{e}"),
         }
+    }
+    // The built-in torrent client is checked on its own (progress, imports, seeding).
+    match torrent::check(core, job) {
+        Ok(n) => done += n,
+        Err(e) => log::warn!(target: "comiccollect::torrent", "{e}"),
     }
     bump_version();
     Ok(format!("{done} downloads finished"))

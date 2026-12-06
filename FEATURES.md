@@ -84,6 +84,13 @@ outside service or device (no account, hardware or network was available) · ☐
 - ◐ Download clients: SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent, Blackhole folder,
   JDownloader 2 (local API) and JDownloader 2 folder watch (blackhole and the folder-watch .crawljob file are
   tested; the others follow each client's public API but weren't run against real clients).
+- ☑ Built-in torrent client (rqbit's engine, librqbit, Apache-2.0): magnet links and .torrent files from the
+  window (Downloader › Activity), the web page (Settings › Download clients) and the Android app; live progress,
+  speed and peers with pause, resume and remove; finished comics and books are copied out and imported into the
+  library (watched series' folders, or the “Put new series in” library for anything else) while the torrent
+  keeps seeding to a set share; indexer torrents use it when no other torrent client is set up. Settings: on/off,
+  use it first, folder, port, UPnP, seed share, speed limits. API: `/api/v2/torrents`. Seeds only while
+  ComicsCache runs. (The import path is tested end to end; downloading from real peers wasn't run here.)
 - ◐ Indexers: several Newznab and Torznab indexers, raw/custom RSS feeds, and syncing indexers from Prowlarr
   (feed parsing is tested).
 - ◐ Direct-download (DDL) providers: a search URL template returning direct file links. A host order setting
@@ -150,9 +157,16 @@ outside service or device (no account, hardware or network was available) · ☐
   clients, indexers, notifications, users, API keys, jobs, settings, maintenance, trash, logs). The shared code
   (server client, formats, offline store, settings forms, themes, page-turn maths) has 49 tests; the app itself is built on
   GitHub Actions and hasn't been tried on a phone yet.
-- ☑ Built-in Help & troubleshooting guide with step-by-step setup and screenshots for every download client,
-  indexers, Prowlarr, ComicVine and the watch folder. Guide buttons sit next to each client in Settings, and the
-  same guide is in the web app.
+- ☑ Help website (`site/`, for https://comicscache.app): a wiki with step-by-step setup guides and screenshots for
+  every download client, indexers, Prowlarr, ComicVine, the watch folder, installing, Docker and Podman, and the
+  Android app, plus a Download page. The window's Help buttons and the web app's Help link open the matching wiki
+  page in the browser (`COMICCOLLECT_HELP_URL` changes the address); the guide built into the program was removed.
+  Every Linux command is shown for Debian-based, RHEL-based and Arch-based distros, as tabs that remember the
+  reader's pick. Every command has a one-click Copy button.
+- ☑ Publishing the website: the **Website** workflow builds it on every pull request (with a preview to download)
+  and publishes it with GitHub Pages from `main`. Live at https://comicscache.app over HTTPS (www redirects there).
+- ☐ Downloads on the website: no release is published yet, and the Android app isn't on Google Play, F-Droid or
+  Aurora Store yet (the Download page says "coming soon").
 - ☑ Every setting in the desktop window is also editable in the web app (Settings), including libraries, users and
   API keys, indexers, download clients, notifications and maintenance. A test checks no setting is missing.
 - ☑ “Open the web app” link in the desktop window, which opens the browser already signed in.
@@ -162,14 +176,18 @@ outside service or device (no account, hardware or network was available) · ☐
   shortcut and uninstaller, tests installing and uninstalling it, and attaches it to published releases. Not
   code-signed yet; the library in `%APPDATA%\ComicsCache` is never touched by install or uninstall.
 - ◐ Docker image (amd64 + arm64 via `docker buildx`) and sample `docker-compose.yml` (not built here: no Docker
-  on this machine). The build context now includes the `help/` pictures the program embeds.
+  on this machine).
 - ☑ `deploy/` folder: step-by-step Docker, Docker Compose, Podman and Podman Quadlet (systemd) instructions, a
   compose file driven by `.env`, and the full list of environment variables (`deploy/ENVIRONMENT.md`).
 - ☐ (optional) Tray app. The desktop window already runs the server while open; a tray icon isn't built.
 - ☑ Ready for translation: interface text comes from `i18n/en.json`; drop `<code>.json` files into the data
   folder's `i18n` folder. A test checks every key has English text.
-- ☑ ComiDex design system: one set of tokens styles the desktop window and the web app, with 8 switchable themes.
-- ☑ Update check (daily, configurable feed) with a notice in the top bar.
+- ☑ ComiDex design system: one set of tokens styles the desktop window, the web app and the Android app, with 8
+  switchable themes. Sidebar and top-bar text uses `paper-50`, so it reads in Noir and the other dark themes
+  (a test checks the contrast in all 8). The window, web app and Android sign-in show the ComicsCache name.
+- ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
+  (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
+- ☑ Update check (daily, configurable feed) with a notice in the top bar. Saved defaults from before the repository rename move to the ComicsCache address.
 - ☑ Maintenance mode, database backup / restore, JSON export / import.
 - ☑ One-click diagnostic bundle (sanitised settings, system info, job log, redacted logs).
 - ☑ Background job dashboard (running, queued, finished; progress; cancel).

@@ -57,6 +57,22 @@ pub struct AppSettings {
     pub min_release_size_mb: u32,
     pub max_release_size_mb: u32,
     pub prefer_torrent: bool,
+    /// The built-in torrent client (rqbit's engine) is on.
+    pub torrent_enabled: bool,
+    /// Send torrents to the built-in client even when another torrent client is set up.
+    pub torrent_builtin_first: bool,
+    /// Where the built-in client downloads to; empty means `torrents` in the data folder.
+    pub torrent_download_dir: String,
+    /// The port other peers connect to.
+    pub torrent_port: u16,
+    /// Ask the router to open the port (UPnP).
+    pub torrent_upnp: bool,
+    /// Keep seeding a finished torrent until it has uploaded this share of its size (100 = as much as
+    /// it downloaded); 0 seeds until removed.
+    pub torrent_seed_percent: u32,
+    /// Speed limits in KB/s; 0 is no limit.
+    pub torrent_max_down_kbps: u32,
+    pub torrent_max_up_kbps: u32,
     /// Direct-download file hosts, most preferred first ("pixeldrain, mediafire, direct").
     pub ddl_host_order: String,
     pub prowlarr_url: String,
@@ -125,6 +141,14 @@ impl Default for AppSettings {
             min_release_size_mb: 0,
             max_release_size_mb: 0,
             prefer_torrent: false,
+            torrent_enabled: true,
+            torrent_builtin_first: false,
+            torrent_download_dir: String::new(),
+            torrent_port: 4240,
+            torrent_upnp: false,
+            torrent_seed_percent: 100,
+            torrent_max_down_kbps: 0,
+            torrent_max_up_kbps: 0,
             ddl_host_order: crate::downloader::ddl::DEFAULT_ORDER.into(),
             prowlarr_url: String::new(),
             prowlarr_api_key: String::new(),
@@ -153,10 +177,14 @@ impl Default for AppSettings {
 }
 
 /// Where the update check looks for the newest release.
-pub const UPDATE_URL: &str = "https://api.github.com/repos/jm8515/ComicCollect/releases/latest";
-/// The address older versions saved as their default. It never existed, so it is swapped for
-/// UPDATE_URL when settings load; an address someone typed themselves is left alone.
-const OLD_UPDATE_URL: &str = "https://api.github.com/repos/comiccollect/comiccollect/releases/latest";
+pub const UPDATE_URL: &str = "https://api.github.com/repos/jm8515/ComicsCache/releases/latest";
+/// Addresses older versions saved as their default: one that never existed, and the repository's
+/// name before it was renamed. They are swapped for UPDATE_URL when settings load; an address
+/// someone typed themselves is left alone.
+const OLD_UPDATE_URLS: [&str; 2] = [
+    "https://api.github.com/repos/comiccollect/comiccollect/releases/latest",
+    "https://api.github.com/repos/jm8515/ComicCollect/releases/latest",
+];
 
 const SECRET_FIELDS: [&str; 3] = ["comicvine_api_key", "oidc_client_secret", "prowlarr_api_key"];
 
@@ -171,7 +199,7 @@ impl AppSettings {
             }
         }
         let mut s: AppSettings = serde_json::from_value(v).unwrap_or_default();
-        if s.update_url == OLD_UPDATE_URL {
+        if OLD_UPDATE_URLS.contains(&s.update_url.as_str()) {
             s.update_url = UPDATE_URL.into();
         }
         s
@@ -210,9 +238,11 @@ mod tests {
         let db = Db::open_temp(dir.path()).unwrap();
         assert_eq!(AppSettings::default().update_url, UPDATE_URL);
         let mut s = AppSettings::default();
-        s.update_url = OLD_UPDATE_URL.into();
-        s.save(&db).unwrap();
-        assert_eq!(AppSettings::load(&db).update_url, UPDATE_URL, "the old default moves to the new one");
+        for old in OLD_UPDATE_URLS {
+            s.update_url = old.into();
+            s.save(&db).unwrap();
+            assert_eq!(AppSettings::load(&db).update_url, UPDATE_URL, "the old default {old} moves to the new one");
+        }
         s.update_url = "https://example.com/my-feed".into();
         s.save(&db).unwrap();
         assert_eq!(AppSettings::load(&db).update_url, "https://example.com/my-feed", "a typed address stays");

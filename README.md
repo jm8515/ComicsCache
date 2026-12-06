@@ -1,6 +1,6 @@
 # ComicsCache
 
-Source code: https://github.com/jm8515/ComicCollect
+Website and help: https://comicscache.app · Source code: https://github.com/jm8515/ComicsCache
 
 One self-hosted program that is both a **comic / manga / eBook library server and reader** and an **automated
 comic downloader and library manager**. It has one database, one user system and one API. Anything the downloader
@@ -15,9 +15,13 @@ post-processes shows up in the library straight away.
 - Organise libraries, series, collections and read lists; edit metadata; import ComicInfo.xml, EPUB details,
   series.json and ComicRack reading lists.
 - Watch series on ComicVine, follow the weekly pull list and story arcs, search Newznab/Torznab indexers and
-  send releases to SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent or a blackhole folder.
+  send releases to SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent, a blackhole folder or the
+  built-in torrent client.
 - Direct downloads (DDL) from MediaFire, Pixeldrain and other file hosts, in the host order you choose, fetched
   by ComicsCache itself or handed to JDownloader 2.
+- A built-in torrent client (rqbit's engine): paste a magnet link or pick a .torrent file in the window, the web
+  page or the Android app, watch its progress, and the finished comics and books land in the library by
+  themselves. No separate torrent program needed.
 - Finished downloads are renamed, tagged, converted to CBZ and filed into the right series folder automatically.
 
 | Home | Reader | Series |
@@ -44,7 +48,9 @@ upgrading or uninstalling doesn't touch them. The installer isn't code-signed ye
 ### Desktop from source (Windows, macOS, Linux)
 
 1. Install Rust from <https://rustup.rs> (on Windows also install "Visual Studio Build Tools" with the C++ workload;
-   on Linux install `build-essential pkg-config libgtk-3-dev`).
+   on Linux install a compiler and Git: Debian-based `sudo apt install build-essential pkg-config git`,
+   RHEL-based `sudo dnf install gcc gcc-c++ make pkgconf-pkg-config git`, Arch-based
+   `sudo pacman -S --needed base-devel git`).
 2. Build: `cargo build --release`
 3. Run: `target/release/comiccollect` (`comiccollect.exe` on Windows).
 
@@ -82,11 +88,17 @@ for a quick start.
 
 ## Help & troubleshooting
 
-ComicsCache has a built-in guide: **Help & troubleshooting** in the left-hand menu (and the ❓ button in the top
-bar). It has step-by-step setup instructions with screenshots for SABnzbd, NZBGet, qBittorrent, Transmission,
-Deluge, rTorrent, blackhole folders and JDownloader 2, plus indexers, Prowlarr, ComicVine and the watch folder. Each section ends
-with common problems and fixes. **Settings › Download clients** shows a guide button for every client type, and the
-client form links to the guide for the type you picked. The same guide is in the web app under **Help**.
+All of ComicsCache's help is on its website, <https://comicscache.app>: a wiki with step-by-step setup guides for
+SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent, blackhole folders, JDownloader 2 and the built-in
+torrent client, plus indexers, Prowlarr, ComicVine, the watch folder, installing, Docker and Podman, and the
+Android app. Each guide ends with common problems and fixes. The site is also where the downloads live.
+
+**Help** in the window's menu and top bar, the web app's **Help** link and the ❓ buttons in Settings open the
+website in your browser, at the page for what you're setting up. To point them at your own copy of the site, set
+`COMICCOLLECT_HELP_URL` (for example `http://192.168.1.5:8080`).
+
+The website's source is in [site/](site/README.md): Markdown pages turned into a static site by a small Python
+script, styled with ComiDex, and published with GitHub Pages by the **Website** workflow.
 
 ## Using it
 
@@ -123,11 +135,19 @@ The rules are in the REST API too (`/api/v2/groups`, `/api/v2/users/{id}/rules`,
 
 ### Look and themes
 
-Both the desktop window and the web app use the **ComiDex** design system (in `src/design-system/`):
+The desktop window, the web app and the Android app all use the **ComiDex** design system (in `src/design-system/`):
 newsprint paper, thick black ink borders, hard offset shadows and four-colour comic inks. It has 8 themes:
 Light, Noir, Steel, Bolt, Knight, Wildcard, Tycoon and Carnival. Pick the desktop theme under
 **Settings › Interface › Theme**. In the web app, use the **Theme** menu in the top bar (each browser
-remembers its own choice). The reader stays dark in every theme.
+remembers its own choice). The reader stays dark in every theme. Text on the ink sidebar and top bar uses
+ComiDex `paper-50`, so it stays readable in the dark themes (Noir, Knight, Wildcard and Tycoon) too.
+
+Every action is a ComiDex button, never a bare text link: a chunky ink border, a hard ink shadow that grows
+when you hover and drops when you press, and uppercase labels. There are five kinds, the same on every
+platform: **primary** (red, the one main action of a screen), **secondary** (yellow, also used while jobs are
+running), **outline** (paper, the everyday button), **ink** (black) and **ghost** (no border). In the desktop
+code they are `DexButton` in `src/ui/buttons.rs`; on Android, `DexButton` in `ui/theme/DexButton.kt`; the web
+pages use the `button` / `.btn` styles.
 
 ## The Android app
 
@@ -151,7 +171,7 @@ remembers its own choice). The reader stays dark in every theme.
 - **Browsing:** home shelves, libraries, search with filters, series and book pages, collections, read lists and
   story arcs, with all 8 ComiDex themes.
 - **Management (admins):** everything the web app's Settings has: libraries (scan, ComicVine matching, ISBN,
-  library settings), series and book editing, wanted issues and the download queue, the pull list, history,
+  library settings), series and book editing, wanted issues and the download queue (with live progress for the built-in torrent client, and adding a magnet link), the pull list, history,
   download clients, indexers, notifications, users, API keys, jobs, every setting, maintenance (backups, export
   and import, diagnostics, duplicates, missing files), the trash and the logs.
 
@@ -180,6 +200,7 @@ database, and secrets (API keys, passwords) are encrypted with a key kept in `se
 | `COMICCOLLECT_ADMIN_PASSWORD` | Password for the first admin account. |
 | `COMICCOLLECT_LIBRARIES` | First start: `Name=/path;Other=/path2` libraries to create. |
 | `COMICCOLLECT_COMICVINE_KEY` | Your ComicVine API key (used until a key is saved in Settings). |
+| `COMICCOLLECT_HELP_URL` | Where the Help buttons go (default `https://comicscache.app`). |
 | `TZ` | Time zone in containers. Full details of every variable: [deploy/ENVIRONMENT.md](deploy/ENVIRONMENT.md). |
 | `--port` | Network server port (default 8585). |
 
@@ -196,6 +217,19 @@ links match, **Settings › Downloader › Direct-download host order** decides 
 share pages into the file itself and refuses links that return a web page. To use a download manager instead,
 add **JDownloader 2** (its local API, port 3128) or **JDownloader 2 (folder watch)** under Settings › Download
 clients; the built-in guide shows the JDownloader settings to turn on.
+
+**Built-in torrent client:** ComicsCache downloads torrents itself with rqbit's engine (Apache-2.0), so no
+separate torrent program is needed. Paste a magnet link or pick a .torrent file under **Downloader › Activity**
+(web: **Settings › Download clients**; Android: **Wanted and downloads › ⋮ › Add a torrent**), and torrent
+releases found by your indexers go to it when no other torrent client is set up (or always, with **Use the
+built-in client first**). Downloads land in the torrent folder (**Settings › Downloader**; empty means
+`torrents/` in the data folder). When one finishes, its comics and books are copied out and filed like any
+download: into a watched series' folder when the name matches, otherwise into the “Put new series in” library
+in a folder named after the series. The torrent folder's copy keeps seeding until it has uploaded the share you
+set (100% by default), then it's deleted; the library's copy is never touched. Torrents only download and seed
+while ComicsCache is running, and pick up where they left off next time. Other settings: the port (4240; forward
+it or tick UPnP for faster downloads, and publish it in Docker), and download and upload limits. The engine
+needs the computer's IPv6 support switched on, even on an IPv4-only network.
 
 **Translations:** copy `i18n/en.json` to `<data folder>/i18n/<code>.json`, translate the values, and pick the
 language under **Settings › Interface**.
@@ -233,8 +267,14 @@ PDF renderer).
 
 Source layout: `src/formats` (CBZ/CBR/PDF/EPUB), `src/scanner.rs`, `src/metadata` (ComicInfo, series.json, .cbl,
 ComicVine, GCD), `src/downloader` (indexers, clients, post-processing, watchlist, pull list, arcs),
-`src/server` (REST, OPDS, KOReader, SSO, web reader), `src/ui` (desktop window),
+`src/server` (REST, OPDS, KOReader, SSO, web reader), `src/ui` (desktop window), `site/` (the website and wiki),
 `src/jobs.rs` + `src/tasks.rs` (background jobs and scheduler).
+
+### Website
+
+The website at <https://comicscache.app> (home page, Download page and wiki) is built from `site/` by
+`python3 site/build.py` and published with GitHub Pages by the **Website** workflow whenever `site/` changes on
+`main`. See `site/README.md`.
 
 ## Licence
 

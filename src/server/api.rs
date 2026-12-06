@@ -709,8 +709,84 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("GET", ["downloads"]) => {
             req.admin()?;
-            let rows = crate::maintenance::table_rows(core, "SELECT id,title,indexer,kind,status,size,message,created_at,updated_at FROM downloads ORDER BY id DESC LIMIT 500");
+            let mut rows = crate::maintenance::table_rows(core, "SELECT id,title,indexer,kind,status,size,message,created_at,updated_at,client_ref FROM downloads ORDER BY id DESC LIMIT 500");
+            // Downloads in the built-in torrent client carry their live progress.
+            if let Some(list) = rows.as_array_mut() {
+                for r in list.iter_mut() {
+                    let reference = r.get("client_ref").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    if let Some(o) = r.as_object_mut() {
+                        o.remove("client_ref");
+                        let builtin = crate::downloader::torrent::hash_of(&reference).is_some();
+                        o.insert("builtin_torrent".into(), json!(builtin));
+                        if let Some(t) = crate::downloader::torrent::info_for_reference(&reference) {
+                            o.insert("progress".into(), json!(t.progress));
+                            o.insert("progress_text".into(), json!(crate::downloader::torrent::summary(&t)));
+                            o.insert("torrent".into(), json!(t));
+                        }
+                    }
+                }
+            }
             Ok(Reply::json(&rows))
+        }
+        ("GET", ["torrents"]) => {
+            req.admin()?;
+            let rows: Vec<(i64, String, String, String, String)> = db
+                .with(|c| {
+                    let mut st = c.prepare("SELECT id,title,status,message,client_ref FROM downloads WHERE (client_ref LIKE 'rqbit:%' AND status IN ('Snatched','Downloading','Seeding','Completed')) OR (client_ref='' AND indexer=?1 AND status='Snatched') ORDER BY id DESC LIMIT 200")?;
+                    let v = st.query_map([crate::downloader::torrent::MANUAL], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, Option<String>>(3)?.unwrap_or_default(), r.get(4)?)))?.collect::<Result<_, _>>()?;
+                    Ok(v)
+                })
+                .map_err(db_err)?;
+            let engine = crate::downloader::torrent::running();
+            let list: Vec<Value> = rows
+                .into_iter()
+                .map(|(did, title, status, message, reference)| {
+                    let t = engine.as_ref().and_then(|e| e.info(crate::downloader::torrent::hash_of(&reference)?));
+                    json!({"id": did, "title": title, "status": status, "message": message,
+                        "progress_text": t.as_ref().map(crate::downloader::torrent::summary), "torrent": t})
+                })
+                .collect();
+            let st = core.settings();
+            Ok(Reply::json(&json!({
+                "enabled": st.torrent_enabled,
+                "running": engine.is_some(),
+                "port": engine.as_ref().and_then(|e| e.port),
+                "folder": crate::downloader::torrent::download_dir(core).to_string_lossy(),
+                "torrents": list,
+            })))
+        }
+        ("POST", ["torrents"]) => {
+            req.admin()?;
+            use crate::downloader::torrent::Source;
+            let is_file = req.header("content-type").map(|c| c.starts_with("application/x-bittorrent") || c.starts_with("application/octet-stream")).unwrap_or(false);
+            let (src, label) = if is_file {
+                if req.body.is_empty() {
+                    return Err(bad("Send the .torrent file as the body"));
+                }
+                (Source::File(req.body.clone()), req.q("name").unwrap_or("").trim_end_matches(".torrent").to_string())
+            } else {
+                let b = req.json()?;
+                let link = s_str(&b, "link").or_else(|| s_str(&b, "magnet")).or_else(|| s_str(&b, "url")).ok_or_else(|| bad("Send {\"link\": \"magnet:?xt=…\"} or a .torrent file"))?;
+                (Source::Link(link), String::new())
+            };
+            let (did, job) = crate::tasks::add_torrent(core, src, &label).map_err(bad)?;
+            Ok(Reply::json_with(202, &json!({"id": did, "job_id": job})))
+        }
+        ("POST", ["torrents", did, action]) => {
+            req.admin()?;
+            let did = id(did)?;
+            let msg = match *action {
+                "pause" => crate::downloader::torrent::set_paused(core, did, true),
+                "resume" => crate::downloader::torrent::set_paused(core, did, false),
+                "remove" => {
+                    let b = req.json()?;
+                    let delete_files = b.get("delete_files").and_then(|v| v.as_bool()).unwrap_or(false);
+                    crate::downloader::torrent::remove_download(core, did, delete_files)
+                }
+                _ => return Err(Reply::not_found()),
+            }
+            .map_err(bad)?;
+            Ok(Reply::json(&json!({"message": msg})))
         }
         ("GET", ["indexers"]) => {
             req.admin()?;

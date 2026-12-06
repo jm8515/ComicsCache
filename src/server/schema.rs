@@ -40,7 +40,7 @@ pub fn groups(core: &crate::ctx::Core) -> Value {
             secret("comicvine_api_key", "set.cv_key"), num("comicvine_min_interval_ms", "set.cv_interval", 1000, 10000, "ms"),
             num("metadata_cache_hours", "set.cache_hours", 0, 720, "h"), b("gcd_enabled", "set.gcd", "set.gcd_help"), num("thumbnail_size", "set.thumb_size", 120, 600, "px")],
          "note": t("set.cv_note")},
-        {"id": "downloader", "title": t("set.downloader"), "help": "overview", "fields": [
+        {"id": "downloader", "title": t("set.downloader"), "help": "downloading", "fields": [
             b("downloader_enabled", "set.dl_on", "set.dl_on_help"),
             {"key": "destination_library_id", "label": t("set.dest_lib"), "kind": "select", "nullable": true, "numeric": true, "options": libs},
             num("search_interval_minutes", "set.search_every", 60, 10080, "min"), b("rss_enabled", "set.rss", "set.rss_help"),
@@ -49,6 +49,11 @@ pub fn groups(core: &crate::ctx::Core) -> Value {
             b("retry_failed_downloads", "set.retry", "set.retry_help"), num("min_release_size_mb", "set.min_size", 0, 10000, "MB"),
             num("max_release_size_mb", "set.max_size", 0, 100000, "MB"), b("prefer_torrent", "set.prefer_torrent", "set.prefer_torrent_help"),
             json!({"key": "ddl_host_order", "label": t("set.ddl_hosts"), "kind": "text", "help": t("set.ddl_hosts_help")}),
+            b("torrent_enabled", "set.torrent_on", "set.torrent_on_help"), b("torrent_builtin_first", "set.torrent_first", "set.torrent_first_help"),
+            json!({"key": "torrent_download_dir", "label": t("set.torrent_dir"), "kind": "text", "help": t("set.torrent_dir_help")}),
+            num("torrent_port", "set.torrent_port", 1024, 65535, ""), b("torrent_upnp", "set.torrent_upnp", "set.torrent_upnp_help"),
+            num("torrent_seed_percent", "set.torrent_seed", 0, 1000, "%"), num("torrent_max_down_kbps", "set.torrent_down", 0, 1000000, "KB/s"),
+            num("torrent_max_up_kbps", "set.torrent_up", 0, 1000000, "KB/s"),
             b("watch_folder_enabled", "set.watch_folder_on", "set.watch_folder_help"), folder("watch_folder", "set.watch_folder"),
             num("watch_folder_interval_seconds", "set.watch_every", 30, 86400, "s")]},
         {"id": "prowlarr", "title": "Prowlarr", "help": "prowlarr", "fields": [txt("prowlarr_url", "set.url"), secret("prowlarr_api_key", "set.api_key")]},

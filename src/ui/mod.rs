@@ -2,6 +2,7 @@
 
 mod admin;
 mod browse;
+pub mod buttons;
 mod downloader;
 mod help;
 mod home;
@@ -446,12 +447,12 @@ impl App {
             .frame(egui::Frame::NONE.fill(pal().panel).inner_margin(egui::Margin::symmetric(14, 8)).stroke(egui::Stroke::new(pal().border, pal().line)))
             .show(root, |ui| {
                 ui.horizontal_centered(|ui| {
-                    let back = ui.add_enabled(!self.back.is_empty(), egui::Button::new(RichText::new("⬅").size(16.0)).frame(false));
+                    let back = ui.add_enabled(!self.back.is_empty(), DexButton::icon(Variant::Outline, "⬅").small());
                     if back.on_hover_text(t("action.back")).clicked() {
                         self.go_back();
                     }
                     ui.label(RichText::new("📖").color(pal().accent).size(20.0));
-                    ui.label(RichText::new("COMICCOLLECT").strong().size(20.0).color(pal().accent));
+                    ui.label(RichText::new("COMICSCACHE").strong().size(20.0).color(pal().accent));
                     ui.add_space(24.0);
                     let resp = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(t("search.hint")).desired_width(360.0).margin(egui::vec2(10.0, 6.0)));
                     if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !self.search.trim().is_empty() {
@@ -461,25 +462,25 @@ impl App {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let label = format!("👤 {}", self.user.username);
-                        ui.menu_button(label, |ui| {
+                        dex_menu(ui, DexButton::outline(label).small(), |ui| {
                             ui.label(RichText::new(if self.user.is_admin { t("user.admin") } else { t("user.reader") }).color(pal().muted));
                             if ui.button(t("user.switch")).clicked() {
                                 self.switch_user = Some((String::new(), String::new(), String::new()));
                                 ui.close();
                             }
                         });
-                        if ui.add(egui::Button::new(RichText::new(format!("❓ {}", t("nav.help"))).color(pal().accent)).frame(false)).clicked() {
+                        if ui.add(DexButton::outline(format!("❓ {}", t("nav.help"))).small()).clicked() {
                             self.open_help("overview");
                         }
                         let snap = self.core.jobs.snapshot();
                         let busy = snap.running.len() + snap.queued.len();
                         let txt = if busy > 0 { format!("⟳ {busy} {}", t("jobs.active")) } else { format!("✔ {}", t("jobs.idle")) };
-                        if ui.add(egui::Button::new(RichText::new(txt).color(if busy > 0 { pal().accent } else { pal().muted })).frame(false)).clicked() {
+                        if ui.add(DexButton::new(if busy > 0 { Variant::Secondary } else { Variant::Outline }, txt).small()).clicked() {
                             self.go(Page::Jobs);
                         }
                         if self.reader.is_some() && self.reader_in_window(ctx) {
                             let title = self.reader.as_ref().map(|r| r.book.display_title()).unwrap_or_default();
-                            let b = egui::Button::new(RichText::new(format!("📖 {title}")).color(pal().accent)).frame(false);
+                            let b = DexButton::outline(format!("📖 {title}")).small();
                             if ui.add(b).on_hover_text(t("reader.show_window")).clicked() {
                                 ctx.send_viewport_cmd_to(reader_viewport(), egui::ViewportCommand::Focus);
                             }
@@ -557,11 +558,8 @@ impl App {
                     let server_url = self.core.server_url.lock().unwrap().clone();
                     match server_url {
                         Some(url) => {
-                            let link = ui.add(egui::Link::new(RichText::new(format!("{} ↗", self.server_status)).size(11.5).color(pal().accent))).on_hover_text(format!("{} ({url})", t("nav.open_web")));
-                            if link.clicked() {
-                                self.open_web("#/");
-                            }
-                            if ui.add(egui::Link::new(RichText::new(format!("🌐 {}", t("nav.open_web"))).size(13.0).color(pal().accent))).clicked() {
+                            ui.label(RichText::new(&self.server_status).size(11.5).color(pal().muted)).on_hover_text(url);
+                            if ui.add(DexButton::outline(format!("🌐 {}", t("nav.open_web"))).small().min_width(186.0)).clicked() {
                                 self.open_web("#/");
                             }
                         }
@@ -605,7 +603,7 @@ impl App {
                     if primary_button(ui, &c.button).clicked() {
                         decided = Some(true);
                     }
-                    if ui.button(t("action.cancel")).clicked() {
+                    if dex_button(ui, t("action.cancel")).clicked() {
                         decided = Some(false);
                     }
                 });
@@ -640,7 +638,7 @@ impl App {
                             None => *err = t("user.wrong").to_string(),
                         }
                     }
-                    if ui.button(t("action.cancel")).clicked() {
+                    if dex_button(ui, t("action.cancel")).clicked() {
                         close = true;
                     }
                 });

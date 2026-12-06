@@ -174,15 +174,15 @@ pub fn show_series(app: &mut App, ui: &mut egui::Ui, id: i64) {
                             app.open_reader(&ctx, b.book.id);
                         }
                     }
-                    if ui.button(t("series.mark_read")).clicked() {
+                    if dex_button(ui, t("series.mark_read")).clicked() {
                         let r = crate::repo::mark_series(&core.db, &app.access, s.id, true).map(|_| "Marked as read");
                         app.report(r);
                     }
-                    if ui.button(t("series.mark_unread")).clicked() {
+                    if dex_button(ui, t("series.mark_unread")).clicked() {
                         let r = crate::repo::mark_series(&core.db, &app.access, s.id, false).map(|_| "Marked as unread");
                         app.report(r);
                     }
-                    if ui.button(t("series.download")).clicked() {
+                    if dex_button(ui, t("series.download")).clicked() {
                         if let Some(dir) = rfd::FileDialog::new().set_title(t("series.download")).pick_folder() {
                             let books: Vec<Book> = app.series.books.iter().map(|b| b.book.clone()).collect();
                             let id = copy_books_job(&core, &s.name, books, dir);
@@ -192,7 +192,7 @@ pub fn show_series(app: &mut App, ui: &mut egui::Ui, id: i64) {
                     // Collections
                     let cols = crate::repo::collections_for(&core.db, &app.access);
                     let mine = crate::repo::collections_of_series(&core.db, s.id);
-                    ui.menu_button(format!("⭐ {}", t("series.collections")), |ui| {
+                    dex_menu(ui, DexButton::outline(format!("⭐ {}", t("series.collections"))), |ui| {
                         for c in &cols {
                             let mut inside = mine.contains(&c.id);
                             if ui.checkbox(&mut inside, &c.name).changed() && app.user.is_admin {
@@ -203,7 +203,7 @@ pub fn show_series(app: &mut App, ui: &mut egui::Ui, id: i64) {
                             ui.separator();
                             ui.horizontal(|ui| {
                                 ui.add(egui::TextEdit::singleline(&mut app.series.new_collection).hint_text(t("lists.new_collection")).desired_width(150.0));
-                                if ui.button("+").clicked() {
+                                if dex_button(ui, "+").clicked() {
                                     match crate::repo::create_collection(&core.db, &app.series.new_collection) {
                                         Ok(cid) => {
                                             let _ = crate::repo::add_to_collection(&core.db, cid, s.id);
@@ -252,7 +252,7 @@ pub fn show_series(app: &mut App, ui: &mut egui::Ui, id: i64) {
                 book_wrap(ui, app, &main, &mut open, &mut read);
                 if !annuals.is_empty() {
                     ui.add_space(8.0);
-                    ui.label(RichText::new(t("series.annuals")).size(17.0).strong());
+                    ui.label(RichText::new(t("series.annuals")).size(17.0).strong().color(pal().text));
                     book_wrap(ui, app, &annuals, &mut open, &mut read);
                 }
                 app.series.books = books;
@@ -300,7 +300,7 @@ fn book_wrap(ui: &mut egui::Ui, app: &mut App, books: &[&BookCard], open: &mut O
 
 fn admin_series_menu(app: &mut App, ui: &mut egui::Ui, s: &Series) {
     let core = app.core.clone();
-    ui.menu_button(format!("⚙ {}", t("series.manage")), |ui| {
+    dex_menu(ui, DexButton::outline(format!("⚙ {}", t("series.manage"))), |ui| {
         if s.monitored {
             if ui.button(if s.paused { t("series.resume") } else { t("series.pause") }).clicked() {
                 let _ = core.db.with(|c| c.execute("UPDATE series SET paused=?2 WHERE id=?1", rusqlite::params![s.id, !s.paused]));
@@ -367,9 +367,9 @@ fn admin_series_menu(app: &mut App, ui: &mut egui::Ui, s: &Series) {
 
 fn cv_link_panel(app: &mut App, ui: &mut egui::Ui, s: &Series) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(t("series.link_cv")).strong());
+        ui.label(RichText::new(t("series.link_cv")).strong().color(pal().text));
         ui.add(egui::TextEdit::singleline(&mut app.series.cv_query).desired_width(260.0));
-        if ui.button(t("action.search")).clicked() && app.series.cv_pending.is_none() {
+        if dex_button(ui, t("action.search")).clicked() && app.series.cv_pending.is_none() {
             let core = app.core.clone();
             let q = app.series.cv_query.clone();
             app.series.cv_pending = Some(Pending::spawn(ui.ctx(), move || crate::metadata::comicvine::ComicVine::from_settings(&core.db, &core.settings())?.search_volumes(&q)));
@@ -377,7 +377,7 @@ fn cv_link_panel(app: &mut App, ui: &mut egui::Ui, s: &Series) {
         if app.series.cv_pending.is_some() {
             ui.spinner();
         }
-        if ui.button(t("action.close")).clicked() {
+        if dex_button(ui, t("action.close")).clicked() {
             app.series.cv_open = false;
         }
     });
@@ -388,7 +388,7 @@ fn cv_link_panel(app: &mut App, ui: &mut egui::Ui, s: &Series) {
             ui.label(v.start_year.map(|y| y.to_string()).unwrap_or_default());
             ui.label(&v.publisher);
             ui.label(format!("{} issues", v.count_of_issues.unwrap_or(0)));
-            if ui.button(t("series.link_watch")).clicked() {
+            if dex_button(ui, t("series.link_watch")).clicked() {
                 chosen = Some(v.clone());
             }
             ui.end_row();
@@ -427,19 +427,19 @@ fn issues_table(app: &mut App, ui: &mut egui::Ui) {
             ui.label(if i.store_date.is_empty() { &i.cover_date } else { &i.store_date });
             ui.label(RichText::new(&i.status).color(status_color(&i.status)));
             ui.horizontal(|ui| {
-                if i.book_id.is_none() && i.status != "Wanted" && ui.small_button(t("issue.want")).clicked() {
+                if i.book_id.is_none() && i.status != "Wanted" && small_dex_button(ui, t("issue.want")).clicked() {
                     let _ = crate::repo::set_issue_status(&core.db, i.id, "Wanted");
                 }
-                if i.status == "Wanted" && ui.small_button(t("issue.skip")).clicked() {
+                if i.status == "Wanted" && small_dex_button(ui, t("issue.skip")).clicked() {
                     let _ = crate::repo::set_issue_status(&core.db, i.id, "Skipped");
                 }
-                if i.book_id.is_none() && ui.small_button(t("issue.search")).clicked() {
+                if i.book_id.is_none() && small_dex_button(ui, t("issue.search")).clicked() {
                     let id = crate::tasks::search_issue(&core, i.id);
                     app.queued(id, "Search");
                 }
             });
             if let Some(b) = i.book_id {
-                if ui.small_button(t("book.read")).clicked() {
+                if small_dex_button(ui, t("book.read")).clicked() {
                     let ctx = ui.ctx().clone();
                     app.open_reader(&ctx, b);
                 }
@@ -507,7 +507,7 @@ fn edit_series(app: &mut App, ui: &mut egui::Ui) {
             app.report(r);
             app.series.tab = Tab::Books;
         }
-        if ui.button(t("action.cancel")).clicked() {
+        if dex_button(ui, t("action.cancel")).clicked() {
             app.series.tab = Tab::Books;
         }
     });
@@ -545,7 +545,7 @@ pub fn show_book(app: &mut App, ui: &mut egui::Ui, id: i64) {
             cover(ui, app, ThumbKey::Book(b.id), &c.series_name);
             ui.add_space(14.0);
             ui.vertical(|ui| {
-                if ui.link(RichText::new(&c.series_name).size(16.0).color(pal().accent)).clicked() {
+                if ui.add(DexButton::outline(format!("‹ {}", c.series_name)).small()).on_hover_text(t("book.open_series")).clicked() {
                     app.go(Page::Series(b.series_id));
                 }
                 ui.label(RichText::new(b.display_title()).size(24.0).strong().color(pal().text));
@@ -560,18 +560,18 @@ pub fn show_book(app: &mut App, ui: &mut egui::Ui, id: i64) {
                         app.open_reader(&ctx, b.id);
                     }
                     let done = c.progress.as_ref().map(|p| p.completed).unwrap_or(false);
-                    if ui.button(if done { t("book.mark_unread") } else { t("book.mark_read") }).clicked() {
+                    if dex_button(ui, if done { t("book.mark_unread") } else { t("book.mark_read") }).clicked() {
                         let r = if done { crate::repo::clear_progress(&core.db, app.user.id, b.id) } else { crate::repo::set_progress(&core.db, app.user.id, b.id, b.page_count - 1, true, "", "desktop") };
                         app.report(r.map(|_| "Updated"));
                     }
-                    if ui.button(t("book.save_copy")).clicked() {
+                    if dex_button(ui, t("book.save_copy")).clicked() {
                         if let Some(dest) = rfd::FileDialog::new().set_file_name(&b.file_name).save_file() {
                             let r = std::fs::copy(&b.path, &dest).map(|_| format!("Saved a copy to {}", dest.display()));
                             app.report(r);
                         }
                     }
                     let lists = crate::repo::readlists_for(&core.db, &app.access);
-                    ui.menu_button(format!("📑 {}", t("book.add_readlist")), |ui| {
+                    dex_menu(ui, DexButton::outline(format!("📑 {}", t("book.add_readlist"))), |ui| {
                         for l in &lists {
                             if ui.button(&l.name).clicked() {
                                 let r = crate::repo::add_to_readlist(&core.db, l.id, b.id).map(|_| format!("Added to {}", l.name));
@@ -584,36 +584,36 @@ pub fn show_book(app: &mut App, ui: &mut egui::Ui, id: i64) {
                         }
                     });
                     if let Some(prev) = crate::repo::adjacent_book(&core.db, &app.access, b, false) {
-                        if ui.button(format!("◀ {}", t("book.previous"))).clicked() {
+                        if dex_button(ui, format!("◀ {}", t("book.previous"))).clicked() {
                             app.page = Page::Book(prev.id);
                         }
                     }
                     if let Some(next) = crate::repo::adjacent_book(&core.db, &app.access, b, true) {
-                        if ui.button(format!("{} ▶", t("book.next"))).clicked() {
+                        if dex_button(ui, format!("{} ▶", t("book.next"))).clicked() {
                             app.page = Page::Book(next.id);
                         }
                     }
                 });
                 if app.user.is_admin {
                     ui.horizontal_wrapped(|ui| {
-                        if ui.button(t("book.edit")).clicked() {
+                        if dex_button(ui, t("book.edit")).clicked() {
                             app.series.book_edit = Some(b.clone());
                         }
-                        if ui.button(t("book.use_cover")).clicked() {
+                        if dex_button(ui, t("book.use_cover")).clicked() {
                             let _ = core.db.with(|db| db.execute("UPDATE series SET cover_book_id=?2 WHERE id=?1", [b.series_id, b.id]));
                             let _ = std::fs::remove_file(crate::imaging::series_thumb_path(&core.data_dir, b.series_id));
                             app.thumbs.invalidate();
                             crate::db::bump_version();
                             app.toast("This book's cover now represents the series");
                         }
-                        if matches!(b.format.as_str(), "cbz" | "cbr") && ui.button(t("book.tag")).clicked() {
+                        if matches!(b.format.as_str(), "cbz" | "cbr") && dex_button(ui, t("book.tag")).clicked() {
                             app.confirm = Some(Confirm { title: t("book.tag").into(), body: t("confirm.tag").into(), button: t("action.write").into(), action: ConfirmAction::MetaTag(vec![b.id]) });
                         }
-                        if b.format == "cbr" && ui.button(t("book.convert")).clicked() {
+                        if b.format == "cbr" && dex_button(ui, t("book.convert")).clicked() {
                             let r = crate::maintenance::convert_book_to_cbz(&core, b.id);
                             app.report(r);
                         }
-                        if ui.button(t("book.isbn")).clicked() {
+                        if dex_button(ui, t("book.isbn")).clicked() {
                             let r = crate::formats::open(std::path::Path::new(&b.path)).and_then(|mut src| crate::barcode::find_isbn_in_book(src.as_mut()).ok_or_else(|| "No barcode found on the first or last pages".to_string()));
                             match r {
                                 Ok(code) => {
@@ -624,7 +624,7 @@ pub fn show_book(app: &mut App, ui: &mut egui::Ui, id: i64) {
                                 Err(e) => app.toast_err(e),
                             }
                         }
-                        if ui.add(egui::Button::new(RichText::new(t("book.delete")).color(pal().bad))).clicked() {
+                        if ui.add(DexButton::outline(t("book.delete")).text_color(pal().bad)).clicked() {
                             app.confirm = Some(Confirm { title: t("book.delete").into(), body: format!("{}\n\n{}", b.file_name, t("confirm.delete_book")), button: t("action.delete").into(), action: ConfirmAction::DeleteBook(b.id) });
                         }
                     });
@@ -663,7 +663,7 @@ pub fn show_book(app: &mut App, ui: &mut egui::Ui, id: i64) {
 
 fn edit_book(app: &mut App, ui: &mut egui::Ui) {
     let Some(e) = app.series.book_edit.as_mut() else { return };
-    ui.label(RichText::new(t("book.edit")).strong());
+    ui.label(RichText::new(t("book.edit")).strong().color(pal().text));
     egui::Grid::new("edit-book").num_columns(2).spacing([14.0, 8.0]).show(ui, |ui| {
         edit_field(ui, t("field.number"), &mut e.number, false);
         edit_field(ui, t("col.title"), &mut e.title, false);
@@ -691,7 +691,7 @@ fn edit_book(app: &mut App, ui: &mut egui::Ui) {
             app.series.book_loaded = None;
             app.report(r);
         }
-        if ui.button(t("action.cancel")).clicked() {
+        if dex_button(ui, t("action.cancel")).clicked() {
             app.series.book_edit = None;
         }
     });

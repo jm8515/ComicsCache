@@ -70,10 +70,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         ui.add_space(6.0);
         if let Some(enc) = app.core.db.setting("first_run_password").filter(|_| app.is_admin()) {
             frame_panel().show(ui, |ui| {
-                ui.label(RichText::new(t("home.first_password")).strong());
+                ui.label(RichText::new(t("home.first_password")).strong().color(pal().text));
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(crate::secrets::decrypt(&enc)).monospace().size(18.0).color(pal().accent));
-                    if ui.button(t("action.ok")).clicked() {
+                    if dex_button(ui, t("action.ok")).clicked() {
                         let _ = app.core.db.with(|c| c.execute("DELETE FROM settings WHERE key='first_run_password'", []));
                     }
                 });
@@ -83,14 +83,14 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         }
         if app.home.stats.libraries == 0 {
             frame_panel().show(ui, |ui| {
-                ui.label(RichText::new(t("home.empty.title")).size(18.0).strong());
+                ui.label(RichText::new(t("home.empty.title")).size(18.0).strong().color(pal().text));
                 muted(ui, t("home.empty.body"));
                 ui.horizontal(|ui| {
                     if app.is_admin() && primary_button(ui, t("home.empty.add")).clicked() {
                         app.settings_ui.tab = super::settings::Tab::Libraries;
                         app.go(Page::Settings);
                     }
-                    if app.is_admin() && ui.button(t("home.empty.sample")).clicked() {
+                    if app.is_admin() && dex_button(ui, t("home.empty.sample")).clicked() {
                         let r = crate::create_sample_library(&app.core);
                         app.report(r);
                     }

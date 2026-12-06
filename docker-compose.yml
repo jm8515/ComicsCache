@@ -6,6 +6,7 @@ services:
     container_name: comicscache
     ports:
       - "8585:8585"
+      - "4240:4240"                 # built-in torrent client's port (Settings › Downloader)
     environment:
       TZ: "Europe/London"
       # First start only: the admin password and the libraries to create.
