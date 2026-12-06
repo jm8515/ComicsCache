@@ -65,11 +65,19 @@ android {
 
     // CBR (RAR) files are read by libarchive (BSD), built here from the source in
     // android/native/libarchive (a git submodule) for every phone ABI, with no prebuilt parts.
-    externalNativeBuild {
-        cmake {
-            path = file("../native/CMakeLists.txt")
-            // Also preinstalled on GitHub's Ubuntu runners (like the NDK above).
-            version = "3.31.5"
+    // GitHub's code scanning checks out the repository without submodules and only reads the
+    // Kotlin, so there (and only there) the C part is left out instead of failing the build.
+    val libarchiveMissing = !file("../native/libarchive/CMakeLists.txt").exists()
+    val codeScan = System.getenv("CODEQL_EXTRACTOR_JAVA_ROOT") != null || System.getenv("CODEQL_DIST") != null
+    if (libarchiveMissing && codeScan) {
+        logger.warn("libarchive submodule missing: building without the CBR reader for code scanning")
+    } else {
+        externalNativeBuild {
+            cmake {
+                path = file("../native/CMakeLists.txt")
+                // Also preinstalled on GitHub's Ubuntu runners (like the NDK above).
+                version = "3.31.5"
+            }
         }
     }
 
