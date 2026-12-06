@@ -8,8 +8,8 @@ plugins {
 
 android {
     namespace = "app.comicscache.android"
-    // libarchive (the CBR reader) is built with this NDK. It's the one GitHub's Ubuntu runners
-    // have installed, so CI and code scanning don't need to download one.
+    // libarchive (the CBR reader) is built with this NDK and the CMake below. Both are ones
+    // GitHub's Ubuntu runners have installed, so CI and code scanning don't download them.
     ndkVersion = "27.3.13750724"
     // Compose 1.13 (BOM 2026.11.01) needs the 37.1 minor SDK release to compile against.
     compileSdk {
@@ -68,6 +68,8 @@ android {
     externalNativeBuild {
         cmake {
             path = file("../native/CMakeLists.txt")
+            // Also preinstalled on GitHub's Ubuntu runners (like the NDK above).
+            version = "3.31.5"
         }
     }
 

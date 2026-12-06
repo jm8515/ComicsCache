@@ -196,7 +196,7 @@ a run, download **comicscache-android-debug** under Artifacts, unzip it and inst
 
 **Build it yourself:** install Android Studio (or a JDK 17 and the Android SDK). The CBR reader, libarchive, is a
 git submodule built from source with the app, so fetch it once (or clone with `--recursive`); the Android build
-downloads the NDK (27.3.13750724) and CMake it needs by itself. Then in `android/`:
+downloads the NDK (27.3.13750724) and CMake (3.31.5) it needs by itself. Then in `android/`:
 
 ```sh
 git submodule update --init native/libarchive
