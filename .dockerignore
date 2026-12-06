@@ -2,4 +2,4 @@ target
 shots
 docs
 *.db
-deploy
+docker
