@@ -54,7 +54,7 @@ pub fn redact(s: &str) -> String {
 
 impl log::Log for Logger {
     fn enabled(&self, m: &log::Metadata) -> bool {
-        m.level() <= log::Level::Info || m.target().starts_with("comiccollect")
+        m.level() <= log::Level::Info || m.target().starts_with("comicscache")
     }
 
     fn log(&self, record: &log::Record) {
@@ -63,7 +63,7 @@ impl log::Log for Logger {
         }
         let target = record.target();
         // Keep third-party chatter out of our log unless it's a warning.
-        if !target.starts_with("comiccollect") && record.level() > log::Level::Warn {
+        if !target.starts_with("comicscache") && record.level() > log::Level::Warn {
             return;
         }
         let line = LogLine {
@@ -103,14 +103,14 @@ impl log::Log for Logger {
 }
 
 fn open_log(dir: &Path) -> Option<File> {
-    OpenOptions::new().create(true).append(true).open(dir.join("comiccollect.log")).ok()
+    OpenOptions::new().create(true).append(true).open(dir.join("comicscache.log")).ok()
 }
 
 fn rotate(dir: &Path) {
     for i in (1..3).rev() {
-        let _ = std::fs::rename(dir.join(format!("comiccollect.{i}.log")), dir.join(format!("comiccollect.{}.log", i + 1)));
+        let _ = std::fs::rename(dir.join(format!("comicscache.{i}.log")), dir.join(format!("comicscache.{}.log", i + 1)));
     }
-    let _ = std::fs::rename(dir.join("comiccollect.log"), dir.join("comiccollect.1.log"));
+    let _ = std::fs::rename(dir.join("comicscache.log"), dir.join("comicscache.1.log"));
 }
 
 pub fn init(log_dir: &Path) {

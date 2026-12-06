@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "app.comiccollect.android"
+    namespace = "app.comicscache.android"
     // Compose 1.13 (BOM 2026.11.01) needs the 37.1 minor SDK release to compile against.
     compileSdk {
         version = release(37) {
@@ -16,7 +16,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.comiccollect.android"
+        applicationId = "app.comicscache.android"
         minSdk = 26
         targetSdk = 35
         // The release workflow passes -PappVersionName=<tag version> and -PappVersionCode=<n>.
@@ -100,7 +100,7 @@ androidComponents {
 }
 
 dependencies {
-    implementation("app.comiccollect:core:1.0")
+    implementation("app.comicscache:core:1.0")
 
     implementation(platform("androidx.compose:compose-bom:2026.11.01"))
     implementation("androidx.compose.ui:ui")

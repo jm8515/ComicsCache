@@ -4,7 +4,7 @@ plugins {
     `java-library`
 }
 
-group = "app.comiccollect"
+group = "app.comicscache"
 version = "1.0"
 
 // Java 17 bytecode, which Android's build tools accept; any newer JDK can build it.

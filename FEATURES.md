@@ -160,7 +160,7 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ Help website (`site/`, for https://comicscache.app): a wiki with step-by-step setup guides and screenshots for
   every download client, indexers, Prowlarr, ComicVine, the watch folder, installing, Docker and Podman, and the
   Android app, plus a Download page. The window's Help buttons and the web app's Help link open the matching wiki
-  page in the browser (`COMICCOLLECT_HELP_URL` changes the address); the guide built into the program was removed.
+  page in the browser (`COMICSCACHE_HELP_URL` changes the address); the guide built into the program was removed.
   Every Linux command is shown for Debian-based, RHEL-based and Arch-based distros, as tabs that remember the
   reader's pick. Every command has a one-click Copy button.
 - ☑ Publishing the website: the **Website** workflow builds it on every pull request (with a preview to download)
@@ -182,7 +182,7 @@ outside service or device (no account, hardware or network was available) · ☐
   Docker image on `ghcr.io/jm8515/comicscache`, then makes a draft GitHub release with the notes from
   `docs/releases/` and SHA-256 checksums. Pull requests that change it run the same builds as a dry run (all
   green on PR 63); a real tagged release hasn't run yet. Steps in `docs/RELEASING.md`.
-- ☑ `docker/` folder (renamed from `deploy/` after v0.1.0): step-by-step Docker, Docker Compose, Podman and
+- ☑ `docker/` folder (renamed from `deploy/`): step-by-step Docker, Docker Compose, Podman and
   Podman Quadlet (systemd) instructions, a compose file driven by `.env`, the full list of environment variables
   (`docker/ENVIRONMENT.md`), and how to move an older `deploy/` setup across.
 - ☐ (optional) Tray app. The desktop window already runs the server while open; a tray icon isn't built.
@@ -193,6 +193,10 @@ outside service or device (no account, hardware or network was available) · ☐
   (a test checks the contrast in all 8). The window, web app and Android sign-in show the ComicsCache name.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
+- ☑ One name everywhere: the program, binary, Android app (`app.comicscache.android`), Docker image and user,
+  Podman unit, log files, OPDS ids and environment variables are all ComicsCache. Installs from before the rename
+  keep working: `COMICCOLLECT_*` variables are still read, an old `comiccollect.db` (and its logs) is renamed on
+  start, and old `.comiccollect-trash` folders are still skipped by scans (tested in `src/legacy.rs`).
 - ☑ Update check (daily, configurable feed) with a notice in the top bar. Saved defaults from before the repository rename move to the ComicsCache address.
 - ☑ Maintenance mode, database backup / restore, JSON export / import.
 - ☑ One-click diagnostic bundle (sanitised settings, system info, job log, redacted logs).

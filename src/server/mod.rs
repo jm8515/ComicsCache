@@ -269,9 +269,9 @@ fn handle_request(core: &CoreRef, mut request: tiny_http::Request) {
     };
     let ms = started.elapsed().as_millis();
     if reply.status >= 500 {
-        log::warn!(target: "comiccollect::server", "{method} {path} -> {} ({ms} ms)", reply.status);
+        log::warn!(target: "comicscache::server", "{method} {path} -> {} ({ms} ms)", reply.status);
     } else {
-        log::debug!(target: "comiccollect::server", "{method} {path} -> {} ({ms} ms)", reply.status);
+        log::debug!(target: "comicscache::server", "{method} {path} -> {} ({ms} ms)", reply.status);
     }
     respond(request, reply);
 }
@@ -319,12 +319,12 @@ pub fn start(core: CoreRef) -> String {
             let host = if st.server_bind == "0.0.0.0" || st.server_bind == "::" { "localhost" } else { &st.server_bind };
             *core_url_slot(&core) = Some(format!("http://{host}:{}/", st.server_port));
             let msg = format!("Serving on http://{host}:{}", st.server_port);
-            log::info!(target: "comiccollect::server", "{msg}");
+            log::info!(target: "comicscache::server", "{msg}");
             msg
         }
         Err(e) => {
             let msg = format!("Couldn't start the network server on {addr}: {e}");
-            log::warn!(target: "comiccollect::server", "{msg}");
+            log::warn!(target: "comicscache::server", "{msg}");
             msg
         }
     }

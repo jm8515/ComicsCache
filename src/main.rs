@@ -17,6 +17,7 @@ mod http;
 mod i18n;
 mod imaging;
 mod jobs;
+mod legacy;
 mod logging;
 mod maintenance;
 mod metadata;
@@ -63,10 +64,10 @@ fn parse_args() -> Args {
             }
             "--help" | "-h" => {
                 println!(
-                    "ComicsCache {}\n\nUsage: comiccollect [options]\n  --server-only        run without a window (Docker, NAS, Raspberry Pi)\n  --data-dir <folder>  where the database, thumbnails and logs live\n  --port <n>           network server port (default 8585)\n  --no-sample          don't create the sample library on first start\n  --screenshot <png>   draw ~120 frames, save a picture of the window, exit
+                    "ComicsCache {}\n\nUsage: comicscache [options]\n  --server-only        run without a window (Docker, NAS, Raspberry Pi)\n  --data-dir <folder>  where the database, thumbnails and logs live\n  --port <n>           network server port (default 8585)\n  --no-sample          don't create the sample library on first start\n  --screenshot <png>   draw ~120 frames, save a picture of the window, exit
   --openapi <file>     write the REST API description (OpenAPI 3) and exit
   --page <name>        start on a page: home, browse, series:<id>, book:<id>, read:<id>,
-                       collections, readlists, downloader, jobs, settings, maintenance,\n                       user-form:<id>, group-form:<id>\n\nEnvironment: COMICCOLLECT_DATA (data folder), COMICCOLLECT_ADMIN_PASSWORD (first admin password)",
+                       collections, readlists, downloader, jobs, settings, maintenance,\n                       user-form:<id>, group-form:<id>\n\nEnvironment: COMICSCACHE_DATA (data folder), COMICSCACHE_ADMIN_PASSWORD (first admin password);\n             the older COMICCOLLECT_* names still work",
                     env!("CARGO_PKG_VERSION")
                 );
                 std::process::exit(0);
@@ -80,7 +81,7 @@ fn parse_args() -> Args {
 fn data_dir(a: &Args) -> PathBuf {
     a.data_dir
         .clone()
-        .or_else(|| std::env::var_os("COMICCOLLECT_DATA").map(PathBuf::from))
+        .or_else(|| legacy::env_var_os("DATA").map(PathBuf::from))
         .unwrap_or_else(|| dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("ComicsCache"))
 }
 
@@ -97,20 +98,20 @@ pub fn create_sample_library(core: &ctx::CoreRef) -> Result<String, String> {
 /// First start: an admin account, and (for desktop use) a small sample library with a little reading history.
 fn first_run(core: &ctx::CoreRef, args: &Args) {
     if auth::user_count(&core.db) == 0 {
-        let pw = std::env::var("COMICCOLLECT_ADMIN_PASSWORD").ok().filter(|p| p.len() >= 6).unwrap_or_else(|| {
+        let pw = legacy::env_var("ADMIN_PASSWORD").filter(|p| p.len() >= 6).unwrap_or_else(|| {
             use rand::RngExt;
             rand::rng().sample_iter(&rand::distr::Alphanumeric).take(12).map(char::from).collect()
         });
         match auth::create_user(&core.db, "admin", &pw, true) {
             Ok(_) => {
-                log::info!(target: "comiccollect", "Created the admin account");
+                log::info!(target: "comicscache", "Created the admin account");
                 // Shown once in the window (and printed for headless installs) so other devices can sign in.
                 let _ = core.db.set_setting("first_run_password", &secrets::encrypt(&pw));
                 if args.server_only || !cfg!(feature = "desktop") {
                     println!("ComicsCache admin account: username \"admin\", password \"{pw}\" (change it after signing in)");
                 }
             }
-            Err(e) => log::warn!(target: "comiccollect", "Couldn't create the admin account: {e}"),
+            Err(e) => log::warn!(target: "comicscache", "Couldn't create the admin account: {e}"),
         }
     }
     if repo::libraries(&core.db).is_empty() && core.db.setting("sample_created").is_none() && !args.no_sample && !args.server_only {
@@ -121,34 +122,34 @@ fn first_run(core: &ctx::CoreRef, args: &Args) {
                 s.read_isbn_barcodes = true;
                 if let Ok(id) = repo::create_library(&core.db, "Sample Library", &root.to_string_lossy(), &s) {
                     match scanner::scan_library(core, &jobs::JobCtx::detached(), id, None) {
-                        Ok(r) => log::info!(target: "comiccollect", "Sample library: {}", r.summary()),
-                        Err(e) => log::warn!(target: "comiccollect", "Sample library scan failed: {e}"),
+                        Ok(r) => log::info!(target: "comicscache", "Sample library: {}", r.summary()),
+                        Err(e) => log::warn!(target: "comicscache", "Sample library scan failed: {e}"),
                     }
                     seed_sample_progress(core);
                 }
             }
-            Err(e) => log::warn!(target: "comiccollect", "Couldn't create the sample library: {e}"),
+            Err(e) => log::warn!(target: "comicscache", "Couldn't create the sample library: {e}"),
         }
     }
 }
 
 /// Docker-friendly set-up from the environment on first start:
-/// COMICCOLLECT_LIBRARIES="Comics=/comics;Manga=/manga", COMICCOLLECT_COMICVINE_KEY=...
+/// COMICSCACHE_LIBRARIES="Comics=/comics;Manga=/manga", COMICSCACHE_COMICVINE_KEY=...
 fn env_setup(core: &ctx::CoreRef) {
     if repo::libraries(&core.db).is_empty() {
-        if let Ok(spec) = std::env::var("COMICCOLLECT_LIBRARIES") {
+        if let Some(spec) = legacy::env_var("LIBRARIES") {
             for part in spec.split(';').filter(|p| !p.trim().is_empty()) {
                 let (name, path) = part.split_once('=').unwrap_or((part, part));
                 match repo::create_library(&core.db, name.trim(), path.trim(), &models::LibrarySettings::default()) {
                     Ok(id) => {
                         tasks::scan_library(core, id);
                     }
-                    Err(e) => log::warn!(target: "comiccollect", "COMICCOLLECT_LIBRARIES: {e}"),
+                    Err(e) => log::warn!(target: "comicscache", "COMICSCACHE_LIBRARIES: {e}"),
                 }
             }
         }
     }
-    if let Ok(key) = std::env::var("COMICCOLLECT_COMICVINE_KEY") {
+    if let Some(key) = legacy::env_var("COMICVINE_KEY") {
         let mut st = core.settings();
         if st.comicvine_api_key.is_empty() && !key.trim().is_empty() {
             st.comicvine_api_key = key.trim().to_string();
@@ -183,14 +184,17 @@ fn main() {
         std::process::exit(1);
     }
     logging::init(&dir.join("logs"));
-    log::info!(target: "comiccollect", "ComicsCache {} starting; data folder {}", env!("CARGO_PKG_VERSION"), dir.display());
+    log::info!(target: "comicscache", "ComicsCache {} starting; data folder {}", env!("CARGO_PKG_VERSION"), dir.display());
+    if let Some(msg) = legacy::migrate_data_dir(&dir) {
+        log::info!(target: "comicscache", "{msg}");
+    }
     if let Some(msg) = maintenance::apply_pending_restore(&dir) {
-        log::info!(target: "comiccollect", "{msg}");
+        log::info!(target: "comicscache", "{msg}");
     }
     if let Err(e) = secrets::init(&dir) {
-        log::warn!(target: "comiccollect", "Couldn't prepare the secrets key: {e}");
+        log::warn!(target: "comicscache", "Couldn't prepare the secrets key: {e}");
     }
-    let db = match db::Db::open(&dir.join("comiccollect.db")) {
+    let db = match db::Db::open(&dir.join(legacy::DB_FILE)) {
         Ok(db) => db,
         Err(e) => {
             eprintln!("Can't open the database: {e}");
@@ -212,7 +216,7 @@ fn main() {
     tasks::start_scheduler(core.clone());
 
     if args.server_only {
-        log::info!(target: "comiccollect", "Running without a window. {status}");
+        log::info!(target: "comicscache", "Running without a window. {status}");
         println!("{status}");
         loop {
             std::thread::sleep(std::time::Duration::from_secs(3600));

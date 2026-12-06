@@ -1,5 +1,5 @@
 # Builds the Windows setup .exe for the desktop app (installer/windows/comicscache.iss) with Inno Setup.
-# Nobody needs Rust to use it: it installs the finished comiccollect.exe, a Start menu shortcut, an optional
+# Nobody needs Rust to use it: it installs the finished comicscache.exe, a Start menu shortcut, an optional
 # desktop shortcut and an uninstaller. Each run keeps the installer as a download (Actions tab > this run >
 # Artifacts > comicscache-windows-installer). When a GitHub release is published, the installer is also attached
 # to that release. The installer is not code-signed, so Windows SmartScreen warns the first time it runs.
@@ -85,9 +85,9 @@ jobs:
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
           $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1
-          $deps = & $dumpbin.FullName /nologo /dependents target\release\comiccollect.exe
+          $deps = & $dumpbin.FullName /nologo /dependents target\release\comicscache.exe
           $deps
-          if ($deps -match 'VCRUNTIME|MSVCP|api-ms-win-crt') { throw "comiccollect.exe still needs the Visual C++ runtime DLLs" }
+          if ($deps -match 'VCRUNTIME|MSVCP|api-ms-win-crt') { throw "comicscache.exe still needs the Visual C++ runtime DLLs" }
 
       - name: Install Inno Setup
         shell: pwsh
@@ -115,13 +115,13 @@ jobs:
           Set-Content (Join-Path $data "keep-me.txt") "library data"
 
           Start-Process $setup.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=`"$dir`"" -Wait
-          if (-not (Test-Path "$dir\comiccollect.exe")) { throw "comiccollect.exe wasn't installed" }
+          if (-not (Test-Path "$dir\comicscache.exe")) { throw "comicscache.exe wasn't installed" }
           $lnk = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\ComicsCache\ComicsCache.lnk"
           if (-not (Test-Path $lnk)) { throw "Start menu shortcut is missing" }
 
           Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
-          for ($i = 0; $i -lt 60 -and (Test-Path "$dir\comiccollect.exe"); $i++) { Start-Sleep 1 }
-          if (Test-Path "$dir\comiccollect.exe") { throw "Uninstall left comiccollect.exe behind" }
+          for ($i = 0; $i -lt 60 -and (Test-Path "$dir\comicscache.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$dir\comicscache.exe") { throw "Uninstall left comicscache.exe behind" }
           if (Test-Path $lnk) { throw "Uninstall left the Start menu shortcut behind" }
           if (-not (Test-Path (Join-Path $data "keep-me.txt"))) { throw "Uninstall removed the library folder" }
           Write-Host "Install and uninstall worked"

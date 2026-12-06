@@ -21,7 +21,7 @@ built-in HTTP server (REST API, OPDS v1/v2 + PSE, KOReader sync, and a small web
   `--no-sample`, `--page <name>`, `--openapi` (prints the spec), `--help`.
 - Screenshot check: `cargo run -- --screenshot shots/now.png` draws ~120 frames, saves a PNG and exits.
   Craft Anything uses this after every build; it must keep working and must not take focus.
-- If `target/debug/comiccollect.exe` is locked by a running copy, build with
+- If `target/debug/comicscache.exe` is locked by a running copy, build with
   `--target-dir target/verify` instead of killing the person's window.
 
 ## Layout

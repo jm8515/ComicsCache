@@ -2,9 +2,9 @@
 # Set your values in ".env" (copy ".env.example"), then run from this folder:
 #   docker compose up -d --build        (or: podman compose up -d --build)
 # Step-by-step instructions: README.md. Every variable: ENVIRONMENT.md.
-name: comiccollect
+name: comicscache
 services:
-  comiccollect:
+  comicscache:
     build:
       context: ..            # the repository root, where the Dockerfile is
       dockerfile: Dockerfile
@@ -15,9 +15,9 @@ services:
       - "${TORRENT_PORT:-4240}:${TORRENT_PORT:-4240}"   # built-in torrent client (Settings › Downloader › Torrent port)
     environment:
       TZ: "${TZ:-UTC}"
-      COMICCOLLECT_ADMIN_PASSWORD: "${COMICCOLLECT_ADMIN_PASSWORD:-}"
-      COMICCOLLECT_LIBRARIES: "${COMICCOLLECT_LIBRARIES:-Comics=/comics;Manga=/manga}"
-      COMICCOLLECT_COMICVINE_KEY: "${COMICCOLLECT_COMICVINE_KEY:-}"
+      COMICSCACHE_ADMIN_PASSWORD: "${COMICSCACHE_ADMIN_PASSWORD:-}"
+      COMICSCACHE_LIBRARIES: "${COMICSCACHE_LIBRARIES:-Comics=/comics;Manga=/manga}"
+      COMICSCACHE_COMICVINE_KEY: "${COMICSCACHE_COMICVINE_KEY:-}"
     volumes:
       # On Fedora, RHEL or other SELinux systems, add ":Z" to the end of each line, e.g. ./config:/config:Z
       - "${CONFIG_DIR:-./config}:/config"        # database, thumbnails, logs, backups

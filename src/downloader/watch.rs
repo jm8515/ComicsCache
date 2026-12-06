@@ -175,7 +175,7 @@ pub fn refresh_watchlist(core: &Core, job: &JobCtx) -> Result<String, String> {
         job.progress(n, ids.len());
         match refresh_series(core, job, *id, WantMode::Keep) {
             Ok(_) => ok += 1,
-            Err(e) => log::warn!(target: "comiccollect::watch", "{e}"),
+            Err(e) => log::warn!(target: "comicscache::watch", "{e}"),
         }
     }
     Ok(format!("Refreshed {ok} of {} watched series", ids.len()))
@@ -373,7 +373,7 @@ pub fn refresh_arc(core: &Core, job: &JobCtx, arc_id: i64) -> Result<String, Str
         job.progress(pos, issues.len());
         match cv.issue(&i.id) {
             Ok((full, _)) => rows.push((pos as i64 + 1, full)),
-            Err(e) => log::warn!(target: "comiccollect::arcs", "{e}"),
+            Err(e) => log::warn!(target: "comicscache::arcs", "{e}"),
         }
     }
     // ComicVine lists arc issues in reading order already; keep that, falling back to cover date.
@@ -459,7 +459,7 @@ pub fn match_library(core: &Core, job: &JobCtx, library_id: i64, want_missing: b
         let results = match cv.search_volumes(name) {
             Ok(r) => r,
             Err(e) => {
-                log::warn!(target: "comiccollect::watch", "{e}");
+                log::warn!(target: "comicscache::watch", "{e}");
                 continue;
             }
         };
