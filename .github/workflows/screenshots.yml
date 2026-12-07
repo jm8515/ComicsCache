@@ -1,7 +1,9 @@
 # Takes the Android app's store screenshots (F-Droid's phone, 7 inch and 10 inch tablet folders) in
 # emulators, against a ComicsCache server holding the generated sample library, whose pictures are all
-# drawn in code. The pictures are kept on the run (Actions > this run > Artifacts > store-screenshots);
-# copy the ones you like into fastlane/metadata/android/en-US/images/. Nothing is committed or published.
+# drawn in code. The pictures are kept on the run (Actions > this run > Artifacts > store-screenshots).
+# On a pull request from this repository, every size that came out whole (1.png to 4.png) is also
+# committed to fastlane/metadata/android/en-US/images/ on that pull request's branch, so it can be
+# looked over in the pull request before merging. Nothing is published.
 name: Store screenshots
 
 on:
@@ -145,3 +147,36 @@ jobs:
       - name: Server log
         if: failure()
         run: tail -n 100 "$RUNNER_TEMP/server.log" || true
+
+  commit:
+    # Puts the finished pictures on the pull request's own branch for review.
+    needs: shots
+    if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: store-screenshots-*
+          merge-multiple: true
+          path: shots
+      - name: Commit the screenshots
+        run: |
+          dest=fastlane/metadata/android/en-US/images
+          for d in phoneScreenshots sevenInchScreenshots tenInchScreenshots; do
+            if [ -f "shots/$d/1.png" ] && [ -f "shots/$d/2.png" ] && [ -f "shots/$d/3.png" ] && [ -f "shots/$d/4.png" ]; then
+              mkdir -p "$dest/$d"
+              cp "shots/$d/"[1-4].png "$dest/$d/"
+            fi
+          done
+          git add "$dest"
+          if git diff --cached --quiet; then echo "No finished screenshots to commit."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Store screenshots from the emulators"
+          git push origin "HEAD:${{ github.head_ref }}"

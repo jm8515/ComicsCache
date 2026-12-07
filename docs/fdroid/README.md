@@ -36,7 +36,9 @@ The **Store screenshots** workflow (`.github/workflows/screenshots.yml`, run fro
 request that changes it) takes them for you: it starts a ComicsCache server with the generated sample library,
 whose pictures are all drawn in code, runs the app in a phone, a 7 inch and a 10 inch tablet emulator, and
 keeps home, a series, a comic in the reader and a book in the text reader for each, under the run's
-Artifacts. `docs/fdroid/screenshots.py` is the part that drives the app.
+Artifacts. On a pull request it also commits every size that came out whole into the folders above, on that
+pull request's branch, so you can look them over before merging. `docs/fdroid/screenshots.py` is the part
+that drives the app.
 
 Good ones: the home shelves, a series page, a comic open in the reader (sideways on a tablet, showing two
 pages), a book in the text reader, and the reader's settings. Use your own library or the sample library the
