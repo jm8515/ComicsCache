@@ -1,0 +1,5 @@
+First release of the ComicsCache Android app.
+- Reads CBZ, CBR, PDF, EPUB and MOBI from your ComicsCache server, saved offline, or from the phone itself.
+- Page curl, flip or slide; webtoon scrolling; tablet mode with two facing pages.
+- Reading progress saved to your server, also when you read offline.
+- Every management screen for the server's admins.

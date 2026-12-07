@@ -167,6 +167,11 @@ outside service or device (no account, hardware or network was available) · ☐
   and publishes it with GitHub Pages from `main`. Live at https://comicscache.app over HTTPS (www redirects there).
 - ☐ Downloads on the website: no release is published yet, and the Android app isn't on Google Play, F-Droid or
   Aurora Store yet (the Download page says "coming soon").
+- ◐ F-Droid: the store listing (`fastlane/metadata/android/en-US/`: name, summary, description, icon, feature
+  graphic, changelog) and a draft build recipe (`docs/fdroid/`) are in the repository, and the Android app
+  workflow checks they agree with the app's version. The APK leaves out Google's encrypted dependency block and
+  its native library builds reproducibly. Still to do: screenshots, tagging the first release and the merge
+  request to F-Droid's fdroiddata.
 - ☑ Every setting in the desktop window is also editable in the web app (Settings), including libraries, users and
   API keys, indexers, download clients, notifications and maintenance. A test checks no setting is missing.
 - ☑ “Open the web app” link in the desktop window, which opens the browser already signed in.
