@@ -6,12 +6,14 @@ on:
   pull_request:
     paths:
       - "android/**"
+      - ".gitmodules"
       - "src/design-system/tokens.json"
       - ".github/workflows/android.yml"
   push:
     branches: [main]
     paths:
       - "android/**"
+      - ".gitmodules"
       - "src/design-system/tokens.json"
       - ".github/workflows/android.yml"
   workflow_dispatch:
@@ -31,7 +33,10 @@ jobs:
       run:
         working-directory: android
     steps:
+      # libarchive (the CBR reader) is a submodule, built from source with the app.
       - uses: actions/checkout@v7
+        with:
+          submodules: true
 
       - uses: actions/setup-java@v6
         with:
