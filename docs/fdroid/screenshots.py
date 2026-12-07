@@ -167,6 +167,7 @@ def rotate(landscape):
 
 
 def save(out, name, settle=4):
+    clean_status_bar()  # again: switching the tablet launcher off restarts the status bar
     time.sleep(settle)  # covers and pages load in after the screen appears
     png = adb("exec-out", "screencap", "-p")
     if not png.startswith(b"\x89PNG"):
