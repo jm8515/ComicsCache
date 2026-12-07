@@ -38,6 +38,9 @@ parts:
     plugin: rust
     source: .
     rust-channel: stable
+    # The rust plugin on core24 installs the toolchain with rustup, which it expects as a build snap.
+    build-snaps:
+      - rustup
     build-packages:
       # unrar's C++ source and the bundled SQLite are compiled by the cc crate.
       - g++
