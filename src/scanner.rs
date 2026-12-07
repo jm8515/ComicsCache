@@ -222,7 +222,7 @@ pub fn scan_library(core: &Core, job: &JobCtx, library_id: i64, only: Option<&Pa
     let oneshots = lib.settings.oneshots_folder.trim().to_ascii_lowercase();
     let walker = walkdir::WalkDir::new(&walk_root).follow_links(true).into_iter().filter_entry(|e| {
         let name = e.file_name().to_string_lossy();
-        e.depth() == 0 || !is_excluded(&lib, &name) && name != ".comiccollect-trash"
+        e.depth() == 0 || !is_excluded(&lib, &name) && !crate::legacy::is_trash_folder(&name)
     });
     let mut seen_files = 0usize;
     for entry in walker {
@@ -293,7 +293,7 @@ pub fn scan_library(core: &Core, job: &JobCtx, library_id: i64, only: Option<&Pa
                 Ok(true) => report.added += 1,
                 Ok(false) => report.updated += 1,
                 Err(e) => {
-                    log::warn!(target: "comiccollect::scanner", "{e}");
+                    log::warn!(target: "comicscache::scanner", "{e}");
                     report.errors.push(e);
                 }
             }
@@ -412,7 +412,7 @@ fn import_book(core: &Core, lib: &Library, series_id: i64, f: &FoundFile, existi
         if r != e && lib.settings.fix_wrong_extensions && settings.allow_file_changes {
             let new_path = path.with_extension(r.proper_extension());
             if !new_path.exists() && std::fs::rename(&path, &new_path).is_ok() {
-                log::info!(target: "comiccollect::scanner", "Fixed extension: {} → {}", path.display(), new_path.display());
+                log::info!(target: "comicscache::scanner", "Fixed extension: {} → {}", path.display(), new_path.display());
                 if let Some(id) = existing_id {
                     let _ = db.with(|c| c.execute("UPDATE books SET path=?2, file_name=?3 WHERE id=?1", params![id, new_path.to_string_lossy(), new_path.file_name().unwrap_or_default().to_string_lossy()]));
                 }
@@ -531,7 +531,7 @@ pub fn make_book_thumbnail(core: &Core, lib: &Library, book_id: i64, path: &Path
             let _ = std::fs::create_dir_all(out.parent().unwrap());
             let _ = std::fs::write(&out, t);
         }
-        Err(e) => log::debug!(target: "comiccollect::scanner", "No thumbnail for book {book_id}: {e}"),
+        Err(e) => log::debug!(target: "comicscache::scanner", "No thumbnail for book {book_id}: {e}"),
     }
 }
 
@@ -556,7 +556,7 @@ fn finish_series(core: &Core, lib: &Library, series_id: i64, allow_changes: bool
     }
     if lib.settings.write_series_json && allow_changes && s.series_type != "oneshot" && Path::new(&s.folder_path).is_dir() {
         if let Err(e) = crate::metadata::seriesjson::write(Path::new(&s.folder_path), &s) {
-            log::warn!(target: "comiccollect::scanner", "{e}");
+            log::warn!(target: "comicscache::scanner", "{e}");
         }
     }
     let _ = crate::repo::index_series(db, series_id);

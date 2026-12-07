@@ -122,7 +122,7 @@ pub fn send(core: &Core, event: Event, message: &str) {
     std::thread::spawn(move || {
         for n in targets {
             if let Err(e) = deliver(&n, event, &msg) {
-                log::warn!(target: "comiccollect::notify", "{} notification failed: {e}", n.name);
+                log::warn!(target: "comicscache::notify", "{} notification failed: {e}", n.name);
             }
         }
     });
@@ -229,14 +229,14 @@ pub fn send_email(host: &str, port: u16, user: &str, pass: &str, from: &str, to:
     } else {
         let mut plain = Smtp { reader: BufReader::new(Box::new(tcp.try_clone().map_err(|e| e.to_string())?) as Box<dyn Stream>) };
         plain.read_reply()?;
-        plain.cmd("EHLO comiccollect", 250)?;
+        plain.cmd("EHLO comicscache", 250)?;
         plain.cmd("STARTTLS", 220)?;
         Smtp { reader: BufReader::new(wrap_tls(tcp, host)?) }
     };
     if port == 465 {
         smtp.read_reply()?;
     }
-    smtp.cmd("EHLO comiccollect", 250)?;
+    smtp.cmd("EHLO comicscache", 250)?;
     if !user.is_empty() {
         smtp.cmd("AUTH LOGIN", 334)?;
         smtp.cmd(&b64(user), 334)?;

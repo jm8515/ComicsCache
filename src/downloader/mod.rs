@@ -140,7 +140,7 @@ pub fn snatch(core: &Core, issue: &Issue, series: &Series, r: &Release) -> Resul
             Ok(c.last_insert_rowid())
         })
         .map_err(|e| e.to_string())?;
-    let tag = format!("comiccollect-{did}");
+    let tag = format!("comicscache-{did}");
     let clients: Vec<_> = clients::list(db).into_iter().filter(|c| c.enabled && clients::handles(&c.kind, &r.kind)).collect();
     // Direct downloads go to a download manager (JDownloader) when one is set up; otherwise ComicsCache
     // fetches the file itself and post-processes it straight away.
@@ -217,7 +217,7 @@ pub fn search_wanted(core: &Core, job: &JobCtx) -> Result<String, String> {
         match search_issue(core, job, *id) {
             Ok(m) if m.starts_with("Snatched") => snatched += 1,
             Ok(_) => {}
-            Err(e) => log::warn!(target: "comiccollect::downloader", "{e}"),
+            Err(e) => log::warn!(target: "comicscache::downloader", "{e}"),
         }
     }
     Ok(format!("Searched {} wanted issues, snatched {snatched}", ids.len()))
@@ -246,7 +246,7 @@ pub fn rss_check(core: &Core, job: &JobCtx) -> Result<String, String> {
         let releases = match indexers::latest(&ix) {
             Ok(r) => r,
             Err(e) => {
-                log::warn!(target: "comiccollect::downloader", "{e}");
+                log::warn!(target: "comicscache::downloader", "{e}");
                 continue;
             }
         };
@@ -287,8 +287,8 @@ pub fn poll_downloads(core: &Core, job: &JobCtx) -> Result<String, String> {
             Ok(clients::RemoteStatus::Completed(path)) => {
                 let _ = core.db.with(|c| c.execute("UPDATE downloads SET status='Completed', path=?2, updated_at=?3 WHERE id=?1", params![did, path.to_string_lossy(), now()]));
                 match postprocess::process_path(core, job, &path, issue_id, Some(did)) {
-                    Ok(m) => log::info!(target: "comiccollect::downloader", "{m}"),
-                    Err(e) => log::warn!(target: "comiccollect::downloader", "Post-processing failed: {e}"),
+                    Ok(m) => log::info!(target: "comicscache::downloader", "{m}"),
+                    Err(e) => log::warn!(target: "comicscache::downloader", "Post-processing failed: {e}"),
                 }
                 done += 1;
             }
@@ -299,13 +299,13 @@ pub fn poll_downloads(core: &Core, job: &JobCtx) -> Result<String, String> {
                 let _ = core.db.with(|c| c.execute("UPDATE downloads SET status='Downloading', updated_at=?2 WHERE id=?1 AND status='Snatched'", params![did, now()]));
             }
             Ok(_) => {}
-            Err(e) => log::warn!(target: "comiccollect::downloader", "{e}"),
+            Err(e) => log::warn!(target: "comicscache::downloader", "{e}"),
         }
     }
     // The built-in torrent client is checked on its own (progress, imports, seeding).
     match torrent::check(core, job) {
         Ok(n) => done += n,
-        Err(e) => log::warn!(target: "comiccollect::torrent", "{e}"),
+        Err(e) => log::warn!(target: "comicscache::torrent", "{e}"),
     }
     bump_version();
     Ok(format!("{done} downloads finished"))

@@ -2,14 +2,11 @@
 //! Help buttons and the web app's Help link open the site's wiki in the browser, at the page for what you're
 //! setting up. The pages themselves are in `site/content/wiki/` and are built by `site/build.py`.
 //!
-//! The address can be changed with the `COMICCOLLECT_HELP_URL` environment variable, for example to point at a
-//! copy of the site on your own network.
+//! The address can be changed with the `COMICSCACHE_HELP_URL` environment variable (the older
+//! `COMICCOLLECT_HELP_URL` also works), for example to point at a copy of the site on your own network.
 
 /// The help website.
 pub const SITE: &str = "https://comicscache.app";
-
-/// Environment variable that replaces [`SITE`].
-pub const ENV_VAR: &str = "COMICCOLLECT_HELP_URL";
 
 /// The wiki pages the program links to. Each one is `site/content/wiki/<page>.md`.
 /// Download-client kinds use their own page, with `_` written as `-` (`jdownloader_folder` → `jdownloader-folder`).
@@ -19,9 +16,9 @@ pub const PAGES: &[&str] = &[
     "jdownloader-folder", "watch-folder", "web-app", "troubleshooting",
 ];
 
-/// The help website's address: `COMICCOLLECT_HELP_URL` if it's set to a plain http(s) address, otherwise [`SITE`].
+/// The help website's address: `COMICSCACHE_HELP_URL` if it's set to a plain http(s) address, otherwise [`SITE`].
 pub fn site_url() -> String {
-    pick_site(std::env::var(ENV_VAR).ok().as_deref())
+    pick_site(crate::legacy::env_var("HELP_URL").as_deref())
 }
 
 fn pick_site(value: Option<&str>) -> String {

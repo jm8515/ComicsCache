@@ -43,7 +43,7 @@ you don't need Rust:
 | File | For |
 |---|---|
 | `ComicsCache-<version>-windows-x64-setup.exe` | Windows 10/11 installer: Start menu shortcut and uninstaller. It isn't code-signed yet, so SmartScreen asks once ("More info" › "Run anyway"). |
-| `comicscache-<version>-windows-x64.zip` | The same app without installing: unzip and run `comiccollect.exe`. |
+| `comicscache-<version>-windows-x64.zip` | The same app without installing: unzip and run `comicscache.exe`. |
 | `comicscache-<version>-linux-x64.tar.gz` | Linux desktop app (x86-64). |
 | `comicscache-server-<version>-linux-x64.tar.gz` | Server only, no window (NAS boxes, servers). |
 | `comicscache-server-<version>-linux-arm64.tar.gz` | Server only for Raspberry Pi 4/5 and other 64-bit ARM. |
@@ -63,7 +63,7 @@ database stay in `%APPDATA%\ComicsCache`, so upgrading or uninstalling doesn't t
    RHEL-based `sudo dnf install gcc gcc-c++ make pkgconf-pkg-config git`, Arch-based
    `sudo pacman -S --needed base-devel git`).
 2. Build: `cargo build --release`
-3. Run: `target/release/comiccollect` (`comiccollect.exe` on Windows).
+3. Run: `target/release/comicscache` (`comicscache.exe` on Windows).
 
 On first start ComicsCache creates an **admin** account and a small generated **Sample Library**. The home page
 shows the admin password once, for signing in from phones, e-readers and browsers. Add your own folders under
@@ -73,9 +73,9 @@ shows the admin password once, for signing in from phones, e-readers and browser
 
 ```sh
 cargo build --release --no-default-features      # server only, no GUI libraries needed
-COMICCOLLECT_ADMIN_PASSWORD=choose-one \
-COMICCOLLECT_LIBRARIES="Comics=/srv/comics;Manga=/srv/manga" \
-  target/release/comiccollect --server-only --data-dir /var/lib/comiccollect
+COMICSCACHE_ADMIN_PASSWORD=choose-one \
+COMICSCACHE_LIBRARIES="Comics=/srv/comics;Manga=/srv/manga" \
+  target/release/comicscache --server-only --data-dir /var/lib/comicscache
 ```
 
 The admin password is printed on first start if you don't set one. Run it as a service (systemd, NSSM on
@@ -106,7 +106,7 @@ Android app. Each guide ends with common problems and fixes. The site is also wh
 
 **Help** in the window's menu and top bar, the web app's **Help** link and the ❓ buttons in Settings open the
 website in your browser, at the page for what you're setting up. To point them at your own copy of the site, set
-`COMICCOLLECT_HELP_URL` (for example `http://192.168.1.5:8080`).
+`COMICSCACHE_HELP_URL` (for example `http://192.168.1.5:8080`).
 
 The website's source is in [site/](site/README.md): Markdown pages turned into a static site by a small Python
 script, styled with ComiDex, and published with GitHub Pages by the **Website** workflow.
@@ -177,8 +177,9 @@ pages use the `button` / `.btn` styles.
 - **Offline:** save a book, a series or a whole read list to the phone. Reading offline keeps your place and sends
   it to the server the next time the app can reach it.
 - **Files on the phone:** open a CBZ, CBR, PDF, EPUB or MOBI from the phone itself (or with "Open with" from another
-  app), with no server at all. Phone CBR files use the junrar library, which reads RAR4 archives only. CBR books
-  from your server, RAR5 included, read normally and are saved offline as CBZ.
+  app), with no server at all. Phone CBR files are read by libarchive, which opens RAR4 and RAR5 archives (solid
+  ones too); only password-protected CBRs can't be opened. CBR books from your server read normally and are saved
+  offline as CBZ.
 - **Browsing:** home shelves, libraries, search with filters, series and book pages, collections, read lists and
   story arcs, with all 8 ComiDex themes.
 - **Management (admins):** everything the web app's Settings has: libraries (scan, ComicVine matching, ISBN,
@@ -193,11 +194,23 @@ only the server's sign-in token, never your password, and stays signed in until 
 a run, download **comicscache-android-debug** under Artifacts, unzip it and install the APK on your phone
 (Android asks you to allow installs from your browser or file manager). The APK isn't in any app store.
 
-**Build it yourself:** install Android Studio (or a JDK 17 and the Android SDK), then in `android/`:
+**Build it yourself:** install Android Studio (or a JDK 17 and the Android SDK). The CBR reader, libarchive, is a
+git submodule built from source with the app, so fetch it once (or clone with `--recursive`); the Android build
+downloads the NDK (27.3.13750724) and CMake (3.31.5) it needs by itself. Then in `android/`:
 
 ```sh
+git submodule update --init native/libarchive
 ./gradlew -p core test    # the reader, server client and offline store, on any JVM
 ./gradlew assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
+```
+
+`core`'s tests build libarchive for your computer too, so they need CMake and a C compiler (on Windows, Visual
+Studio's C++ tools; on macOS, the Xcode command line tools). On Linux:
+
+```sh
+sudo apt install cmake build-essential     # Debian, Ubuntu
+sudo dnf install cmake gcc make            # Fedora, RHEL
+sudo pacman -S --needed cmake base-devel   # Arch
 ```
 
 ## Configuration
@@ -207,11 +220,12 @@ database, and secrets (API keys, passwords) are encrypted with a key kept in `se
 
 | Where | What |
 |---|---|
-| Data folder | Windows `%APPDATA%\ComicsCache`, macOS `~/Library/Application Support/ComicsCache`, Linux `~/.local/share/ComicsCache`; override with `--data-dir` or `COMICCOLLECT_DATA`. Holds `comiccollect.db`, `thumbnails/`, `logs/`, `backups/`, `i18n/`. |
-| `COMICCOLLECT_ADMIN_PASSWORD` | Password for the first admin account. |
-| `COMICCOLLECT_LIBRARIES` | First start: `Name=/path;Other=/path2` libraries to create. |
-| `COMICCOLLECT_COMICVINE_KEY` | Your ComicVine API key (used until a key is saved in Settings). |
-| `COMICCOLLECT_HELP_URL` | Where the Help buttons go (default `https://comicscache.app`). |
+| Data folder | Windows `%APPDATA%\ComicsCache`, macOS `~/Library/Application Support/ComicsCache`, Linux `~/.local/share/ComicsCache`; override with `--data-dir` or `COMICSCACHE_DATA`. Holds `comicscache.db`, `thumbnails/`, `logs/`, `backups/`, `i18n/`. |
+| `COMICSCACHE_ADMIN_PASSWORD` | Password for the first admin account. |
+| `COMICSCACHE_LIBRARIES` | First start: `Name=/path;Other=/path2` libraries to create. |
+| `COMICSCACHE_COMICVINE_KEY` | Your ComicVine API key (used until a key is saved in Settings). |
+| `COMICSCACHE_HELP_URL` | Where the Help buttons go (default `https://comicscache.app`). |
+| `COMICCOLLECT_*` | The names from before the rename still work when the new one isn't set, and an old `comiccollect.db` is renamed to `comicscache.db` on start. |
 | `TZ` | Time zone in containers. Full details of every variable: [docker/ENVIRONMENT.md](docker/ENVIRONMENT.md). |
 | `--port` | Network server port (default 8585). |
 
@@ -248,7 +262,7 @@ language under **Settings › Interface**.
 ## Command line
 
 ```
-comiccollect [--server-only] [--data-dir <folder>] [--port <n>] [--no-sample]
+comicscache [--server-only] [--data-dir <folder>] [--port <n>] [--no-sample]
              [--screenshot <file.png>] [--page <name>] [--openapi <file>]
 ```
 
@@ -278,8 +292,8 @@ desktop builds, Linux server builds for x64 and arm64, the Android APK, a multi-
 How to cut a release, and how to set up the Android signing key: [docs/RELEASING.md](docs/RELEASING.md).
 
 The Android app is in `android/`: `core` (server client, CBZ and CBR pages, EPUB and MOBI text, offline store,
-settings forms, ComiDex tokens; plain Kotlin with its own tests) and `app` (the Compose screens, and Android's own
-PDF renderer).
+settings forms, ComiDex tokens; plain Kotlin with its own tests), `app` (the Compose screens, and Android's own
+PDF renderer) and `native` (libarchive, as a git submodule, and the small JNI layer that reads CBR files with it).
 
 Source layout: `src/formats` (CBZ/CBR/PDF/EPUB), `src/scanner.rs`, `src/metadata` (ComicInfo, series.json, .cbl,
 ComicVine, GCD), `src/downloader` (indexers, clients, post-processing, watchlist, pull list, arcs),
@@ -298,6 +312,6 @@ MIT (see [LICENSE](LICENSE)). The code is original. CBR support compiles RARLAB'
 through the `unrar` crate. Its licence allows free use for extracting archives (not for creating RAR files) and
 does not change ComicsCache's MIT licence. No code from Komga, Mylar3 or ComicTagger is included.
 
-The Android app uses Jetpack Compose, OkHttp, kotlinx.serialization, Coil (Apache 2.0) and junrar for phone CBR
-files. junrar is under the UnRAR licence, which like RARLAB's own allows extracting RAR files but not creating them,
-and doesn't change the app's MIT licence.
+The Android app uses Jetpack Compose, OkHttp, kotlinx.serialization, Coil (Apache 2.0) and libarchive (BSD) for
+phone CBR files. libarchive's RAR readers are its own code, not RARLAB's, and are built from source with the app, so
+the app has no UnRAR code and every part of it is free software.

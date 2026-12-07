@@ -8,7 +8,7 @@
 # - Major updates (the ones most likely to break things) each get their own PR.
 #
 # Not covered, because Dependabot can't read them or there's nothing outside to update:
-# - docker/podman/comiccollect.container (Podman quadlet; uses the locally built image)
+# - docker/podman/comicscache.container (Podman quadlet; uses the locally built image)
 # - docker-compose.yml and docker/compose.yaml (they only build and run the local image)
 
 version: 2

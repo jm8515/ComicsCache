@@ -33,7 +33,7 @@ Unpack one and start it, for example:
 ```sh
 tar xzf comicscache-server-<version>-linux-arm64.tar.gz
 cd comicscache-server-<version>-linux-arm64
-COMICCOLLECT_ADMIN_PASSWORD=choose-one ./comiccollect --server-only --data-dir ~/comicscache
+COMICSCACHE_ADMIN_PASSWORD=choose-one ./comicscache --server-only --data-dir ~/comicscache
 ```
 
 You can also run the server in a container with [Docker or Podman](/wiki/docker/).
@@ -66,16 +66,16 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 git clone {{repo}}.git
 cd ComicsCache
 cargo build --release
-./target/release/comiccollect
+./target/release/comicscache
 ```
 
 For a server with no window (a home server or a Raspberry Pi), build it without the desktop parts and start it in server-only mode:
 
 ```sh
 cargo build --release --no-default-features
-COMICCOLLECT_ADMIN_PASSWORD=choose-one \
-COMICCOLLECT_LIBRARIES="Comics=/srv/comics;Manga=/srv/manga" \
-  ./target/release/comiccollect --server-only --data-dir /var/lib/comicscache
+COMICSCACHE_ADMIN_PASSWORD=choose-one \
+COMICSCACHE_LIBRARIES="Comics=/srv/comics;Manga=/srv/manga" \
+  ./target/release/comicscache --server-only --data-dir /var/lib/comicscache
 ```
 
 Then open `http://<this computer>:8585/` in a browser. See [Install the desktop program](/wiki/install/) for more.

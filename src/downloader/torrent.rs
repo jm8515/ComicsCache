@@ -106,7 +106,7 @@ pub fn shutdown() {
     if let Some(e) = e {
         let s = e.session.clone();
         e.rt.block_on(async move { s.stop().await });
-        log::info!(target: "comiccollect::torrent", "The built-in torrent client stopped");
+        log::info!(target: "comicscache::torrent", "The built-in torrent client stopped");
     }
 }
 
@@ -128,7 +128,7 @@ pub fn resume_if_needed(core: &Core) {
         .unwrap_or(0);
     if pending > 0 {
         if let Err(e) = engine(core) {
-            log::warn!(target: "comiccollect::torrent", "Couldn't start the built-in torrent client: {e}");
+            log::warn!(target: "comicscache::torrent", "Couldn't start the built-in torrent client: {e}");
         }
     }
 }
@@ -188,7 +188,7 @@ impl Engine {
                     break;
                 }
                 Err(e) => {
-                    log::warn!(target: "comiccollect::torrent", "The torrent engine didn't start{}{}: {e:#}", port.map(|p| format!(" on port {p}")).unwrap_or_default(), if ipv4 { " (IPv4 only)" } else { "" });
+                    log::warn!(target: "comicscache::torrent", "The torrent engine didn't start{}{}: {e:#}", port.map(|p| format!(" on port {p}")).unwrap_or_default(), if ipv4 { " (IPv4 only)" } else { "" });
                     last_err = format!("{e:#}");
                 }
             }
@@ -202,7 +202,7 @@ impl Engine {
             }
         })?;
         let port = session.announce_port();
-        log::info!(target: "comiccollect::torrent", "The built-in torrent client is running; downloads go to {}{}", dir.display(), port.map(|p| format!(", port {p}")).unwrap_or_default());
+        log::info!(target: "comicscache::torrent", "The built-in torrent client is running; downloads go to {}{}", dir.display(), port.map(|p| format!(", port {p}")).unwrap_or_default());
         Ok(Engine { rt, session, dir, port })
     }
 
@@ -465,7 +465,7 @@ pub fn check(core: &Core, job: &JobCtx) -> Result<usize, String> {
             continue;
         }
         let msg = import(core, job, &e, did, hash, issue_id)?;
-        log::info!(target: "comiccollect::torrent", "{msg}");
+        log::info!(target: "comicscache::torrent", "{msg}");
         imported += 1;
     }
     crate::db::bump_version();
