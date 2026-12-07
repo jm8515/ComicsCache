@@ -88,7 +88,11 @@ def wait_for(label, exact=True, timeout=60):
 
 
 def dismiss_system_dialogs(nodes):
-    """A freshly booted emulator often shows "<app> isn't responding"; answer Wait."""
+    """Answer "<app> isn't responding" with Wait and the full-screen hint with Got it."""
+    g = find(nodes, "Got it")
+    if g and find(nodes, "Viewing full screen"):
+        tap(g.cx, g.cy)
+        time.sleep(1)
     if any("isn't responding" in (x.text or "") for x in nodes):
         w = find(nodes, "Wait")
         if w:
@@ -103,6 +107,8 @@ def settle():
             break
         time.sleep(1)
     time.sleep(15)
+    # Don't let the reader's first full-screen view show Android's "swipe down to exit" hint.
+    shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
     shell("am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS")
     dismiss_system_dialogs(dump())
 
