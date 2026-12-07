@@ -113,6 +113,18 @@ def settle():
     dismiss_system_dialogs(dump())
 
 
+def back_to(label, tries=5):
+    """Press Back until the screen with `label` (e.g. Home's Search icon) shows."""
+    for _ in range(tries):
+        nodes = dump()
+        dismiss_system_dialogs(nodes)
+        if find(nodes, label):
+            return
+        shell("input", "keyevent", "KEYCODE_BACK")
+        time.sleep(1.5)
+    wait_for(label, timeout=10)
+
+
 def tap(x, y):
     shell("input", "tap", str(x), str(y))
 
@@ -233,10 +245,8 @@ def main():
     time.sleep(6)
     hide_reader_bars()
     save(a.out, "3.png")
-    shell("input", "keyevent", "KEYCODE_BACK")
-    time.sleep(1)
-    shell("input", "keyevent", "KEYCODE_BACK")
     rotate(False)
+    back_to("Search")
 
     # 4: a book in the text reader.
     tap_on("Search")
