@@ -41,6 +41,9 @@ parts:
     # The rust plugin on core24 installs the toolchain with rustup, which it expects as a build snap.
     build-snaps:
       - rustup
+    build-environment:
+      # The GNOME extension sets its own PATH, which leaves out /snap/bin where the rustup snap lives.
+      - PATH: "/snap/bin:$PATH"
     build-packages:
       # unrar's C++ source and the bundled SQLite are compiled by the cc crate.
       - g++
