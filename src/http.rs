@@ -39,18 +39,32 @@ pub fn throttle(url: &str, min_interval: Duration) {
     }
 }
 
+/// The URL as it may appear in logs and error messages: no query string (API keys live there) and no
+/// `user:password@` part.
+pub fn safe_url(url: &str) -> String {
+    let no_query = url.split(['?', '#']).next().unwrap_or(url);
+    match no_query.split_once("://") {
+        Some((scheme, rest)) => {
+            let (authority, path) = rest.split_once('/').map(|(a, p)| (a, format!("/{p}"))).unwrap_or((rest, String::new()));
+            let host = authority.rsplit_once('@').map(|(_, h)| h).unwrap_or(authority);
+            format!("{scheme}://{host}{path}")
+        }
+        None => no_query.to_string(),
+    }
+}
+
 /// GET with throttling and exponential back-off on 420/429/5xx. Errors never include the URL's query
-/// string, so API keys don't leak into messages.
+/// string or credentials, so API keys don't leak into messages.
 pub fn get_text(url: &str, min_interval: Duration) -> Result<String, String> {
     let mut delay = Duration::from_secs(2);
-    let safe = url.split('?').next().unwrap_or(url).to_string();
+    let safe = safe_url(url);
     for attempt in 0..4 {
         throttle(url, min_interval);
         match agent().get(url).call() {
             Ok(r) => return r.into_string().map_err(|e| format!("Couldn't read reply from {safe}: {e}")),
             Err(ureq::Error::Status(code, r)) if (code == 420 || code == 429 || code >= 500) && attempt < 3 => {
                 let retry = r.header("Retry-After").and_then(|v| v.parse::<u64>().ok()).map(Duration::from_secs).unwrap_or(delay);
-                log::warn!(target: "comiccollect::http", "{safe} answered {code}; retrying in {}s", retry.as_secs());
+                log::warn!(target: "comicscache::http", "{safe} answered {code}; retrying in {}s", retry.as_secs());
                 std::thread::sleep(retry.min(Duration::from_secs(60)));
                 delay *= 2;
             }
@@ -68,7 +82,7 @@ pub fn get_text(url: &str, min_interval: Duration) -> Result<String, String> {
 }
 
 pub fn get_bytes(url: &str) -> Result<Vec<u8>, String> {
-    let safe = url.split('?').next().unwrap_or(url).to_string();
+    let safe = safe_url(url);
     let r = agent().get(url).call().map_err(|e| format!("Couldn't download from {safe}: {}", crate::logging::redact(&e.to_string())))?;
     let mut buf = Vec::new();
     use std::io::Read;
@@ -87,5 +101,14 @@ mod tests {
         throttle("http://example.test/b", Duration::from_millis(60));
         assert!(start.elapsed() >= Duration::from_millis(55));
         assert_eq!(host_of("https://h.example:8080/x?y"), "h.example:8080");
+    }
+
+    #[test]
+    fn safe_url_drops_keys_and_credentials() {
+        assert_eq!(safe_url("https://comicvine.gamespot.com/api/search/?api_key=abc&q=x"), "https://comicvine.gamespot.com/api/search/");
+        assert_eq!(safe_url("https://bob:hunter2@nzb.example:5075/api?apikey=k"), "https://nzb.example:5075/api");
+        assert_eq!(safe_url("http://user@host.example"), "http://host.example");
+        assert_eq!(safe_url("https://host.example/a#frag"), "https://host.example/a");
+        assert_eq!(safe_url("https://user:p%40ss@h.example/x"), "https://h.example/x");
     }
 }

@@ -7,7 +7,10 @@ plugins {
 }
 
 android {
-    namespace = "app.comiccollect.android"
+    namespace = "app.comicscache.android"
+    // libarchive (the CBR reader) is built with this NDK and the CMake below. Both are ones
+    // GitHub's Ubuntu runners have installed, so CI and code scanning don't download them.
+    ndkVersion = "27.3.13750724"
     // Compose 1.13 (BOM 2026.11.01) needs the 37.1 minor SDK release to compile against.
     compileSdk {
         version = release(37) {
@@ -16,12 +19,19 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.comiccollect.android"
+        applicationId = "app.comicscache.android"
         minSdk = 26
         targetSdk = 35
         // The release workflow passes -PappVersionName=<tag version> and -PappVersionCode=<n>.
         versionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 1
         versionName = (findProperty("appVersionName") as String?) ?: "0.1.0"
+
+        externalNativeBuild {
+            cmake {
+                // The JNI layer is plain C, so no C++ runtime is bundled.
+                arguments += listOf("-DANDROID_STL=none")
+            }
+        }
     }
 
     // Release signing, used only when the release workflow provides a keystore (docs/RELEASING.md).
@@ -51,6 +61,24 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    // CBR (RAR) files are read by libarchive (BSD), built here from the source in
+    // android/native/libarchive (a git submodule) for every phone ABI, with no prebuilt parts.
+    // GitHub's code scanning checks out the repository without submodules and only reads the
+    // Kotlin, so there (and only there) the C part is left out instead of failing the build.
+    val libarchiveMissing = !file("../native/libarchive/CMakeLists.txt").exists()
+    val codeScan = System.getenv("CODEQL_EXTRACTOR_JAVA_ROOT") != null || System.getenv("CODEQL_DIST") != null
+    if (libarchiveMissing && codeScan) {
+        logger.warn("libarchive submodule missing: building without the CBR reader for code scanning")
+    } else {
+        externalNativeBuild {
+            cmake {
+                path = file("../native/CMakeLists.txt")
+                // Also preinstalled on GitHub's Ubuntu runners (like the NDK above).
+                version = "3.31.5"
+            }
+        }
     }
 
     packaging {
@@ -100,7 +128,7 @@ androidComponents {
 }
 
 dependencies {
-    implementation("app.comiccollect:core:1.0")
+    implementation("app.comicscache:core:1.0")
 
     implementation(platform("androidx.compose:compose-bom:2026.11.01"))
     implementation("androidx.compose.ui:ui")

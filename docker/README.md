@@ -7,7 +7,7 @@ This folder has everything you need to run the ComicsCache server in a container
 | `compose.yaml` | Compose file for `docker compose` or `podman compose`. |
 | `.env.example` | Your settings. Copy it to `.env` and edit it. |
 | `ENVIRONMENT.md` | The complete list of environment variables and what each one does. |
-| `podman/comiccollect.container` | Podman Quadlet file, to run ComicsCache as a systemd service. |
+| `podman/comicscache.container` | Podman Quadlet file, to run ComicsCache as a systemd service. |
 
 The container runs the server only (no desktop window). You use it from a browser at
 `http://<server>:8585/`, from OPDS apps and from KOReader, as described in the main [README](../README.md).
@@ -68,10 +68,10 @@ nano .env        # or any text editor
 
 At least set:
 
-- `COMICCOLLECT_ADMIN_PASSWORD`: the password for the `admin` account (6 characters or more).
+- `COMICSCACHE_ADMIN_PASSWORD`: the password for the `admin` account (6 characters or more).
 - `TZ`: your time zone, for example `America/Chicago`.
 - `COMICS_DIR`, `MANGA_DIR`, `DOWNLOADS_DIR`: the real folders on this computer.
-- `COMICCOLLECT_LIBRARIES`: leave it as `Comics=/comics;Manga=/manga` unless you change the mounts in
+- `COMICSCACHE_LIBRARIES`: leave it as `Comics=/comics;Manga=/manga` unless you change the mounts in
   `compose.yaml`. Remove `;Manga=/manga` if you have no manga folder.
 
 `ENVIRONMENT.md` explains every option.
@@ -102,7 +102,7 @@ docker compose ps          # STATUS should say "healthy" after about a minute
 docker compose logs        # shows "Serving on http://localhost:8585"
 ```
 
-If you left `COMICCOLLECT_ADMIN_PASSWORD` empty, the log shows the generated password once:
+If you left `COMICSCACHE_ADMIN_PASSWORD` empty, the log shows the generated password once:
 `ComicsCache admin account: username "admin", password "…"`.
 
 ### 7. Sign in
@@ -114,7 +114,7 @@ Open `http://<this computer's address>:8585/` in a browser and sign in as `admin
 3. Add your ComicVine key under **Settings › Metadata**, if you didn't put it in `.env`.
 4. Set up indexers and download clients under **Settings**. The help website, <https://comicscache.app/wiki/>, has a guide for each one.
 
-After the first start, `COMICCOLLECT_ADMIN_PASSWORD` and `COMICCOLLECT_LIBRARIES` aren't used again. Changes go
+After the first start, `COMICSCACHE_ADMIN_PASSWORD` and `COMICSCACHE_LIBRARIES` aren't used again. Changes go
 through **Settings** from then on.
 
 ### Everyday commands
@@ -141,7 +141,9 @@ mv deploy/.env deploy/config deploy/comics deploy/manga deploy/downloads docker/
 cd ..
 ```
 
-Folders you pointed elsewhere in `.env` (for example `COMICS_DIR=/mnt/comics`) stay where they are. Then
+Folders you pointed elsewhere in `.env` (for example `COMICS_DIR=/mnt/comics`) stay where they are. The
+variables in `.env` that start with `COMICCOLLECT_` are now spelled `COMICSCACHE_`; rename them if you'd like
+(they only matter on a first start, so an existing install runs fine either way). Then
 update as usual:
 
 ```sh
@@ -160,7 +162,7 @@ Stop the container and copy the whole `config` folder. ComicsCache also makes it
 
 ```sh
 docker compose stop
-tar czf comiccollect-config-$(date +%F).tar.gz config
+tar czf comicscache-config-$(date +%F).tar.gz config
 docker compose start
 ```
 
@@ -213,24 +215,24 @@ On Fedora, RHEL, Rocky or other SELinux systems, add `:Z` to the end of each lin
 ### 3b. Or run it with a single command
 
 ```sh
-mkdir -p ~/comiccollect/{config,comics,manga,downloads}
+mkdir -p ~/comicscache/{config,comics,manga,downloads}
 
 podman run -d --name comicscache \
   -p 8585:8585 \
   --userns=keep-id:uid=1000,gid=1000 \
   -e TZ=America/Chicago \
-  -e COMICCOLLECT_ADMIN_PASSWORD=change-me-please \
-  -e 'COMICCOLLECT_LIBRARIES=Comics=/comics;Manga=/manga' \
-  -v ~/comiccollect/config:/config:Z \
-  -v ~/comiccollect/comics:/comics:Z \
-  -v ~/comiccollect/manga:/manga:Z \
-  -v ~/comiccollect/downloads:/downloads:Z \
+  -e COMICSCACHE_ADMIN_PASSWORD=change-me-please \
+  -e 'COMICSCACHE_LIBRARIES=Comics=/comics;Manga=/manga' \
+  -v ~/comicscache/config:/config:Z \
+  -v ~/comicscache/comics:/comics:Z \
+  -v ~/comicscache/manga:/manga:Z \
+  -v ~/comicscache/downloads:/downloads:Z \
   localhost/comicscache:latest
 ```
 
 `--userns=keep-id:uid=1000,gid=1000` makes the files the container writes belong to your own user, so you don't
 need `chown`. It needs Podman 4.3 or newer. On an older Podman, leave it out and run
-`podman unshare chown -R 1000:1000 ~/comiccollect/config` instead.
+`podman unshare chown -R 1000:1000 ~/comicscache/config` instead.
 
 ### 4. Check that it started and sign in
 
@@ -243,28 +245,32 @@ Then open `http://<this computer's address>:8585/` and follow step 7 of the Dock
 
 ### Podman as a systemd service (starts at boot)
 
-Quadlet (Podman 4.4 or newer) turns `podman/comiccollect.container` into a systemd service.
+Quadlet (Podman 4.4 or newer) turns `podman/comicscache.container` into a systemd service.
+
+If you installed this before the rename, your `comiccollect.container` unit and `~/comiccollect` folders keep
+working as they are; nothing needs to change. To switch to the new names, stop the service, rename the folder
+to `~/comicscache`, and replace the old unit file with the new one.
 
 1. Build the image (step 2 above) and create the folders:
 
    ```sh
-   mkdir -p ~/comiccollect/{config,comics,manga,downloads}
+   mkdir -p ~/comicscache/{config,comics,manga,downloads}
    ```
 
 2. Copy the unit file and edit the folders, time zone and password in it:
 
    ```sh
    mkdir -p ~/.config/containers/systemd
-   cp docker/podman/comiccollect.container ~/.config/containers/systemd/
-   nano ~/.config/containers/systemd/comiccollect.container
+   cp docker/podman/comicscache.container ~/.config/containers/systemd/
+   nano ~/.config/containers/systemd/comicscache.container
    ```
 
 3. Start it:
 
    ```sh
    systemctl --user daemon-reload
-   systemctl --user start comiccollect
-   systemctl --user status comiccollect
+   systemctl --user start comicscache
+   systemctl --user status comicscache
    ```
 
 4. Keep it running when you're signed out, and start it at boot:
@@ -276,7 +282,7 @@ Quadlet (Podman 4.4 or newer) turns `podman/comiccollect.container` into a syste
    The `[Install]` section in the file already starts the service at boot once lingering is on. Don't use
    `systemctl enable` with Quadlet; it isn't needed.
 
-To update: rebuild the image (step 2, after `git pull`), then run `systemctl --user restart comiccollect`.
+To update: rebuild the image (step 2, after `git pull`), then run `systemctl --user restart comicscache`.
 
 ---
 
@@ -288,5 +294,5 @@ To update: rebuild the image (step 2, after `git pull`), then run `systemctl --u
 | Libraries are empty and the log shows `Permission denied` | On SELinux systems add `:Z` to the volume lines. Otherwise give user 1000 read access to the library folders. |
 | The page doesn't open from another device | Check the port mapping (`HOST_PORT`) and your firewall (port 8585). In **Settings › Server & sign-in**, **Listen on address** must stay `0.0.0.0`. |
 | I changed the port in Settings and now nothing answers | The container's port changed, but the mapping didn't. Change the right side of the port mapping in `compose.yaml` to the new port, or change the setting back to 8585. |
-| I lost the admin password | If you left `COMICCOLLECT_ADMIN_PASSWORD` empty, the generated one is near the top of `docker compose logs`. Changing the variable later has no effect once the account exists. |
+| I lost the admin password | If you left `COMICSCACHE_ADMIN_PASSWORD` empty, the generated one is near the top of `docker compose logs`. Changing the variable later has no effect once the account exists. |
 | The download client's files aren't picked up | The download client must write to the same folder that's mounted at `/downloads`, and the paths it reports must match the paths ComicsCache sees. If they run in separate containers, mount the folder at the same path in both. |

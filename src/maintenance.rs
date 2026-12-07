@@ -26,7 +26,7 @@ fn trash_dir_for(core: &Core, path: &Path) -> PathBuf {
     // Prefer a trash folder inside the library so moves are instant (same drive).
     for lib in crate::repo::libraries(&core.db) {
         if path.starts_with(&lib.root_path) {
-            return PathBuf::from(&lib.root_path).join(".comiccollect-trash");
+            return PathBuf::from(&lib.root_path).join(crate::legacy::TRASH_DIR);
         }
     }
     core.data_dir.join("trash")
@@ -160,7 +160,7 @@ pub fn backup_database(core: &Core, dest: &Path) -> Result<String, String> {
 }
 
 pub fn default_backup_path(core: &Core) -> PathBuf {
-    core.data_dir.join("backups").join(format!("comiccollect-{}.db", chrono::Local::now().format("%Y%m%d-%H%M%S")))
+    core.data_dir.join("backups").join(format!("comicscache-{}.db", chrono::Local::now().format("%Y%m%d-%H%M%S")))
 }
 
 /// Stages a backup to replace the current database on the next start.
@@ -181,10 +181,10 @@ pub fn apply_pending_restore(data_dir: &Path) -> Option<String> {
     if !pending.exists() {
         return None;
     }
-    let db = data_dir.join("comiccollect.db");
-    let _ = std::fs::rename(&db, data_dir.join(format!("comiccollect-before-restore-{}.db", chrono::Local::now().format("%Y%m%d-%H%M%S"))));
-    let _ = std::fs::remove_file(data_dir.join("comiccollect.db-wal"));
-    let _ = std::fs::remove_file(data_dir.join("comiccollect.db-shm"));
+    let db = data_dir.join(crate::legacy::DB_FILE);
+    let _ = std::fs::rename(&db, data_dir.join(format!("comicscache-before-restore-{}.db", chrono::Local::now().format("%Y%m%d-%H%M%S"))));
+    let _ = std::fs::remove_file(data_dir.join("comicscache.db-wal"));
+    let _ = std::fs::remove_file(data_dir.join("comicscache.db-shm"));
     std::fs::rename(&pending, &db).ok()?;
     Some("Restored the database from a backup".into())
 }
@@ -314,11 +314,11 @@ pub fn diagnostic_bundle(core: &Core, dest: &Path) -> Result<String, String> {
     put("jobs.json", &serde_json::to_string_pretty(&table_json(core, "SELECT kind,title,status,started_at,finished_at,message FROM job_log ORDER BY id DESC LIMIT 300")).unwrap())?;
     if let Some(dir) = crate::logging::log_dir() {
         for i in ["", ".1"] {
-            let p = dir.join(format!("comiccollect{i}.log"));
+            let p = dir.join(format!("comicscache{i}.log"));
             if let Ok(text) = std::fs::read_to_string(&p) {
                 // Logs are redacted when written; run them through again in case of older lines.
                 let red: String = text.lines().map(crate::logging::redact).collect::<Vec<_>>().join("\n");
-                put(&format!("logs/comiccollect{i}.log"), &red)?;
+                put(&format!("logs/comicscache{i}.log"), &red)?;
             }
         }
     }
@@ -533,7 +533,7 @@ pub fn convert_library_to_cbz(core: &Core, job: &JobCtx, library_id: Option<i64>
         job.progress(n, ids.len());
         match convert_book_to_cbz(core, *id) {
             Ok(_) => ok += 1,
-            Err(e) => log::warn!(target: "comiccollect::maintenance", "{e}"),
+            Err(e) => log::warn!(target: "comicscache::maintenance", "{e}"),
         }
     }
     Ok(format!("Converted {ok} of {} CBR books", ids.len()))

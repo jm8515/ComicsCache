@@ -38,4 +38,4 @@ Check that the phone is on the same network as the server, that the address star
 
 ### A CBR file from the phone won't open
 
-Files opened straight from the phone can only be RAR4 archives. CBR books from your server, RAR5 included, read normally and are saved offline as CBZ.
+The phone opens RAR4 and RAR5 CBR files, solid ones too, but not password-protected ones: remove the password on a computer first, or read the book from your server. If the app says the file isn't a readable CBR, it's probably damaged or only partly downloaded; try opening it on a computer. CBR books from your server read normally and are saved offline as CBZ.

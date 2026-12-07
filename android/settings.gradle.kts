@@ -17,6 +17,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ComicCollect"
+rootProject.name = "ComicsCache"
 includeBuild("core")
 include(":app")

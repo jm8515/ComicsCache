@@ -145,7 +145,7 @@ outside service or device (no account, hardware or network was available) · ☐
   through its HTTP API instead of being built in.
 
 ## 9. Platform & administration
-- ◐ Android app (`android/`, Android 8.0+): reader for CBZ, CBR (RAR4 for files on the phone), PDF, EPUB and MOBI
+- ◐ Android app (`android/`, Android 8.0+): reader for CBZ, CBR (RAR4 and RAR5, through libarchive), PDF, EPUB and MOBI
   with paged, right-to-left and long-strip modes, zoom, fit options and a text reader; a tablet mode (automatic on
   tablets, switchable anywhere) with two-page spreads for comics and two pages of text side by side when the
   screen is sideways, and text turned page by page when upright; page turns that curl like paper (or flip, or
@@ -155,12 +155,12 @@ outside service or device (no account, hardware or network was available) · ☐
   the phone with no server; browsing, search and filters, collections, read lists and story arcs; and every
   admin screen the web app has (libraries, series and book editing, wanted, downloads, pull list, history,
   clients, indexers, notifications, users, API keys, jobs, settings, maintenance, trash, logs). The shared code
-  (server client, formats, offline store, settings forms, themes, page-turn maths) has 49 tests; the app itself is built on
+  (server client, formats, offline store, settings forms, themes, page-turn maths) has 55 tests, RAR4 and RAR5 reading among them; the app itself is built on
   GitHub Actions and hasn't been tried on a phone yet.
 - ☑ Help website (`site/`, for https://comicscache.app): a wiki with step-by-step setup guides and screenshots for
   every download client, indexers, Prowlarr, ComicVine, the watch folder, installing, Docker and Podman, and the
   Android app, plus a Download page. The window's Help buttons and the web app's Help link open the matching wiki
-  page in the browser (`COMICCOLLECT_HELP_URL` changes the address); the guide built into the program was removed.
+  page in the browser (`COMICSCACHE_HELP_URL` changes the address); the guide built into the program was removed.
   Every Linux command is shown for Debian-based, RHEL-based and Arch-based distros, as tabs that remember the
   reader's pick. Every command has a one-click Copy button.
 - ☑ Publishing the website: the **Website** workflow builds it on every pull request (with a preview to download)
@@ -182,7 +182,7 @@ outside service or device (no account, hardware or network was available) · ☐
   Docker image on `ghcr.io/jm8515/comicscache`, then makes a draft GitHub release with the notes from
   `docs/releases/` and SHA-256 checksums. Pull requests that change it run the same builds as a dry run (all
   green on PR 63); a real tagged release hasn't run yet. Steps in `docs/RELEASING.md`.
-- ☑ `docker/` folder (renamed from `deploy/` after v0.1.0): step-by-step Docker, Docker Compose, Podman and
+- ☑ `docker/` folder (renamed from `deploy/`): step-by-step Docker, Docker Compose, Podman and
   Podman Quadlet (systemd) instructions, a compose file driven by `.env`, the full list of environment variables
   (`docker/ENVIRONMENT.md`), and how to move an older `deploy/` setup across.
 - ☐ (optional) Tray app. The desktop window already runs the server while open; a tray icon isn't built.
@@ -193,6 +193,10 @@ outside service or device (no account, hardware or network was available) · ☐
   (a test checks the contrast in all 8). The window, web app and Android sign-in show the ComicsCache name.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
+- ☑ One name everywhere: the program, binary, Android app (`app.comicscache.android`), Docker image and user,
+  Podman unit, log files, OPDS ids and environment variables are all ComicsCache. Installs from before the rename
+  keep working: `COMICCOLLECT_*` variables are still read, an old `comiccollect.db` (and its logs) is renamed on
+  start, and old `.comiccollect-trash` folders are still skipped by scans (tested in `src/legacy.rs`).
 - ☑ Update check (daily, configurable feed) with a notice in the top bar. Saved defaults from before the repository rename move to the ComicsCache address.
 - ☑ Maintenance mode, database backup / restore, JSON export / import.
 - ☑ One-click diagnostic bundle (sanitised settings, system info, job log, redacted logs).
@@ -205,9 +209,9 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ ComicVine rate limiting, caching (with stale fallback) and back-off.
 - ☑ Files are never changed without "Allow ComicsCache to change my files" (Settings › Safety) or an explicit
   confirmation; removals go to the trash.
-- ☑ Secrets encrypted at rest (ChaCha20-Poly1305), passwords and API keys hashed, logs redacted.
+- ☑ Secrets encrypted at rest (ChaCha20-Poly1305), passwords and API keys hashed, logs redacted (URLs in logs and errors lose their query string and any `user:password@`).
 - ☑ Clear error messages and structured JSON-lines logs with rotation.
 
 ## Deliverables
 - ☑ Source in a Git repository · ☑ README with install steps and screenshots · ☑ this checklist ·
-  ☑ automated tests (96 server, 39 Android) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).
+  ☑ automated tests (96 server, 55 Android) · ☑ OpenAPI documentation (`docs/openapi.json`, `/api/docs`).

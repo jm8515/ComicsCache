@@ -6,7 +6,7 @@
 #   Actions > Release > Run workflow              -> the same dry run, on demand
 #
 # What it makes:
-#   comicscache-<v>-windows-x64.zip           desktop app (comiccollect.exe, runs without the VC++ runtime)
+#   comicscache-<v>-windows-x64.zip           desktop app (comicscache.exe, runs without the VC++ runtime)
 #   comicscache-<v>-linux-x64.tar.gz          desktop app for Linux
 #   comicscache-server-<v>-linux-x64.tar.gz   server only (no window), for NAS boxes and servers
 #   comicscache-server-<v>-linux-arm64.tar.gz server only for Raspberry Pi 4/5 and other 64-bit ARM
@@ -84,22 +84,22 @@ jobs:
             os: windows-latest
             asset: comicscache-${{ needs.version.outputs.version }}-windows-x64
             features: ""
-            exe: comiccollect.exe
+            exe: comicscache.exe
           - name: Linux desktop (x64)
             os: ubuntu-latest
             asset: comicscache-${{ needs.version.outputs.version }}-linux-x64
             features: ""
-            exe: comiccollect
+            exe: comicscache
           - name: Linux server (x64)
             os: ubuntu-latest
             asset: comicscache-server-${{ needs.version.outputs.version }}-linux-x64
             features: "--no-default-features"
-            exe: comiccollect
+            exe: comicscache
           - name: Linux server (arm64)
             os: ubuntu-24.04-arm
             asset: comicscache-server-${{ needs.version.outputs.version }}-linux-arm64
             features: "--no-default-features"
-            exe: comiccollect
+            exe: comicscache
     steps:
       - uses: actions/checkout@v7
 
@@ -156,7 +156,10 @@ jobs:
       run:
         working-directory: android
     steps:
+      # libarchive (the CBR reader) is a submodule, built from source with the app.
       - uses: actions/checkout@v7
+        with:
+          submodules: true
 
       - uses: actions/setup-java@v6
         with:
