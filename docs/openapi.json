@@ -19,7 +19,7 @@
   "info": {
     "description": "REST API for the ComicsCache library server, reader and downloader. Authenticate with an API key (X-Api-Key header or api_key query), a session (cookie or Bearer token from /api/v2/login), or HTTP Basic auth. Also available: OPDS at /opds/v1.2/catalog and /opds/v2/catalog, and KOReader sync at /koreader/{api_key}.",
     "title": "ComicsCache API",
-    "version": "0.1.0"
+    "version": "0.1.1"
   },
   "openapi": "3.0.3",
   "paths": {
