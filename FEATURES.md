@@ -188,6 +188,10 @@ outside service or device (no account, hardware or network was available) · ☐
   Docker image on `ghcr.io/jm8515/comicscache`, then makes a draft GitHub release with the notes from
   `docs/releases/` and SHA-256 checksums. Pull requests that change it run the same builds as a dry run (all
   green on PR 63); a real tagged release hasn't run yet. Steps in `docs/RELEASING.md`.
+- ◐ Flatpak and snap of the desktop app (`packaging/`, `snap/snapcraft.yaml`, `.github/workflows/linux-packages.yml`):
+  desktop file, AppStream metadata and icons; Flatpak on the freedesktop 26.08 runtime, snap on core24 with the
+  GNOME extension, strict confinement (home, removable media, network). Copies run from a store skip the GitHub
+  update check. Built only in CI (not tried on a desktop yet); not submitted to Flathub or the Snap Store.
 - ☑ `docker/` folder (renamed from `deploy/`): step-by-step Docker, Docker Compose, Podman and
   Podman Quadlet (systemd) instructions, a compose file driven by `.env`, the full list of environment variables
   (`docker/ENVIRONMENT.md`), and how to move an older `deploy/` setup across.

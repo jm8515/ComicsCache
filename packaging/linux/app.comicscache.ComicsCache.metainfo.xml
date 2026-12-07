@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata for the Flatpak, the snap and Linux software centres (GNOME Software, KDE Discover).
+     Check it with: appstreamcli validate packaging/linux/app.comicscache.ComicsCache.metainfo.xml
+     Add a <release> at the top of <releases> for every version (docs/RELEASING.md). -->
+<component type="desktop-application">
+  <id>app.comicscache.ComicsCache</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <!-- ComicsCache is MIT. The CBR reader builds in RARLAB's UnRAR source (extraction only), which has its own
+       freeware licence; see packaging/README.md. -->
+  <project_license>MIT AND LicenseRef-proprietary=https://www.rarlab.com/license.htm</project_license>
+
+  <name>ComicsCache</name>
+  <summary>Read, organise and collect your comics, manga and eBooks</summary>
+  <developer id="app.comicscache">
+    <name>ComicsCache</name>
+  </developer>
+
+  <description>
+    <p>
+      ComicsCache is a comic, manga and eBook library and reader for your own collection. Point it at the folders
+      that hold your files and it builds a library with covers, series, collections and reading lists.
+    </p>
+    <ul>
+      <li>Reads CBZ, CBR, PDF, EPUB and MOBI, full screen, with a two-page book layout and page-turn animations</li>
+      <li>Imports ComicInfo.xml, EPUB details, series.json and ComicRack reading lists, and looks series up on ComicVine</li>
+      <li>Keeps your reading progress and serves your library to phones and tablets over OPDS, KOReader sync and a web reader</li>
+      <li>Follows series and the weekly pull list, and hands releases from your own indexers to your download client</li>
+      <li>Renames, tags and files finished downloads into the right series folder</li>
+    </ul>
+    <p>
+      The library server runs while the window is open, so the Android app and other readers on your network can
+      reach it.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">app.comicscache.ComicsCache.desktop</launchable>
+  <provides>
+    <binary>comicscache</binary>
+  </provides>
+
+  <url type="homepage">https://comicscache.app</url>
+  <url type="help">https://comicscache.app/wiki/</url>
+  <url type="bugtracker">https://github.com/jm8515/ComicsCache/issues</url>
+  <url type="vcs-browser">https://github.com/jm8515/ComicsCache</url>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#D92B24</color>
+    <color type="primary" scheme_preference="dark">#A11612</color>
+  </branding>
+
+  <!-- Pinned to a commit, as Flathub asks, so the pictures don't change under the listing. -->
+  <screenshots>
+    <screenshot type="default">
+      <caption>Your library at a glance</caption>
+      <image>https://raw.githubusercontent.com/jm8515/ComicsCache/1c2198e8b3f3e712d9109c3b24768fdd7a45458f/site/static/img/shots/home.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A series with its books and reading progress</caption>
+      <image>https://raw.githubusercontent.com/jm8515/ComicsCache/1c2198e8b3f3e712d9109c3b24768fdd7a45458f/site/static/img/shots/series.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The reader</caption>
+      <image>https://raw.githubusercontent.com/jm8515/ComicsCache/1c2198e8b3f3e712d9109c3b24768fdd7a45458f/site/static/img/shots/reader.png</image>
+    </screenshot>
+  </screenshots>
+
+  <categories>
+    <category>Graphics</category>
+    <category>Viewer</category>
+  </categories>
+  <keywords>
+    <keyword>comics</keyword>
+    <keyword>manga</keyword>
+    <keyword>ebook</keyword>
+    <keyword>cbz</keyword>
+    <keyword>cbr</keyword>
+    <keyword>opds</keyword>
+  </keywords>
+
+  <requires>
+    <display_length compare="ge">900</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="0.1.1" date="2026-12-07">
+      <url type="details">https://github.com/jm8515/ComicsCache/releases/tag/v0.1.1</url>
+      <description>
+        <p>The first public release of ComicsCache.</p>
+      </description>
+    </release>
+  </releases>
+</component>

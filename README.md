@@ -81,6 +81,13 @@ COMICSCACHE_LIBRARIES="Comics=/srv/comics;Manga=/srv/manga" \
 The admin password is printed on first start if you don't set one. Run it as a service (systemd, NSSM on
 Windows, launchd on macOS) to keep it running.
 
+### Flatpak and snap (Linux desktop)
+
+`packaging/flatpak/` and `snap/snapcraft.yaml` package the desktop app as a Flatpak and a snap, and the
+**Linux packages** workflow builds both (Actions › Linux packages › Artifacts). Neither is on Flathub or the Snap
+Store yet. Building them yourself, the sandbox permissions, where each keeps its data, and the steps for the
+stores: [packaging/README.md](packaging/README.md).
+
 ### Docker or Podman (amd64 and arm64)
 
 Step-by-step instructions for Docker, Docker Compose, Podman and Podman as a systemd service are in
@@ -292,6 +299,9 @@ Releases are built by the **Release** workflow when a version tag such as `v0.1.
 desktop builds, Linux server builds for x64 and arm64, the Android APK, a multi-arch Docker image on
 `ghcr.io`, and a draft GitHub release with checksums, which is only public once someone presses **Publish**.
 How to cut a release, and how to set up the Android signing key: [docs/RELEASING.md](docs/RELEASING.md).
+
+The **Linux packages** workflow builds the Flatpak and the snap (x64 and arm64) when their files change, on
+`main` and on version tags, and checks the desktop file and AppStream data. Nothing is uploaded to a store.
 
 The Android app is in `android/`: `core` (server client, CBZ and CBR pages, EPUB and MOBI text, offline store,
 settings forms, ComiDex tokens; plain Kotlin with its own tests), `app` (the Compose screens, and Android's own

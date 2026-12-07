@@ -14,3 +14,13 @@
 # The website build (see site/README.md)
 /site/public/
 /site/preview/
+
+# Linux packages (see packaging/README.md)
+/packaging/flatpak/cargo-sources.json
+/build-flatpak/
+/.flatpak-builder/
+/parts/
+/stage/
+/prime/
+*.snap
+*.flatpak
