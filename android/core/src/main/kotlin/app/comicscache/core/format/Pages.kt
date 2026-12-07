@@ -1,8 +1,5 @@
 package app.comicscache.core.format
 
-import com.github.junrar.Archive
-import com.github.junrar.rarfile.FileHeader
-import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
@@ -86,44 +83,28 @@ class ZipPages(file: File) : ComicPages {
 }
 
 /**
- * CBR (RAR) through junrar, which reads RAR 4 archives. RAR 5 archives (made by WinRAR 5 and
- * newer with default settings) can't be read on the phone; the server reads them, so a CBR from
- * the server is always downloaded as pages instead.
+ * CBR (RAR 4 and RAR 5, solid archives included) through libarchive ([RarArchive]). Only
+ * password-protected archives can't be opened; the message says so.
  */
 class RarPages(file: File) : ComicPages {
-    private val archive: Archive = try {
-        Archive(file)
-    } catch (e: Exception) {
-        throw IOException(rarError(e), e)
-    }
-    private val headers: List<FileHeader> = archive.fileHeaders
-        .filter { !it.isDirectory && isImageName(it.fileName) }
-        .sortedWith { a, b -> NaturalOrder.compare(a.fileName, b.fileName) }
+    private val archive = RarArchive(file)
+    private val entries: List<RarArchive.Entry> = archive.entries
+        .filter { isImageName(it.name) }
+        .sortedWith { a, b -> NaturalOrder.compare(a.name, b.name) }
 
-    override val names: List<String> = headers.map { it.fileName.replace('\\', '/') }
-
-    @Synchronized
-    override fun page(index: Int): ByteArray {
-        val h = headers.getOrNull(index) ?: throw IndexOutOfBoundsException("No page ${index + 1}")
-        val out = ByteArrayOutputStream(h.fullUnpackSize.coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
-        try {
-            archive.extractFile(h, out)
-        } catch (e: Exception) {
-            throw IOException(rarError(e), e)
+    init {
+        if (entries.any { it.encrypted }) {
+            archive.close()
+            throw IOException(RarArchive.PASSWORD)
         }
-        return out.toByteArray()
+    }
+
+    override val names: List<String> = entries.map { it.name }
+
+    override fun page(index: Int): ByteArray {
+        val e = entries.getOrNull(index) ?: throw IndexOutOfBoundsException("No page ${index + 1}")
+        return archive.read(e)
     }
 
     override fun close() = archive.close()
-
-    companion object {
-        private fun rarError(e: Exception): String {
-            val name = e.javaClass.simpleName
-            return when {
-                name.contains("UnsupportedRarV5") -> "This CBR is a RAR 5 archive, which the phone can't open. Read it from the server, or convert it to CBZ there."
-                name.contains("Encrypted", ignoreCase = true) -> "This CBR is password-protected, so it can't be opened."
-                else -> "This file isn't a readable CBR/RAR (${e.message ?: name})"
-            }
-        }
-    }
 }
