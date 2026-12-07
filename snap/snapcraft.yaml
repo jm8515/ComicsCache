@@ -37,13 +37,8 @@ parts:
   comicscache:
     plugin: rust
     source: .
-    rust-channel: stable
-    # The rust plugin on core24 installs the toolchain with rustup, which it expects as a build snap.
-    build-snaps:
-      - rustup
-    build-environment:
-      # The GNOME extension sets its own PATH, which leaves out /snap/bin where the rustup snap lives.
-      - PATH: "/snap/bin:$PATH"
+    # The toolchain comes from the rust-deps part below.
+    after: [rust-deps]
     build-packages:
       # unrar's C++ source and the bundled SQLite are compiled by the cc crate.
       - g++
@@ -63,3 +58,13 @@ parts:
       done
     parse-info:
       - usr/share/metainfo/app.comicscache.ComicsCache.metainfo.xml
+
+  # Installs the current stable Rust (the program needs a newer one than Ubuntu 24.04 ships) with the official
+  # rustup installer into $HOME/.cargo, which the rust plugin puts on PATH. Nothing from here goes into the snap.
+  rust-deps:
+    plugin: nil
+    build-packages:
+      - curl
+    override-build: |
+      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+      "$HOME/.cargo/bin/rustc" --version
