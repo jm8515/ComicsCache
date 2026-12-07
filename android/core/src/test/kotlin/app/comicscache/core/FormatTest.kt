@@ -51,7 +51,7 @@ class FormatTest {
     }
 
     @Test
-    fun cbrPagesReadThroughJunrar() {
+    fun cbrPagesReadThroughLibarchive() {
         val f = File(dir, "a.cbr").apply {
             writeBytes(Fixtures.rar4(listOf("b\\p10.jpg" to Fixtures.png(10), "b\\p9.jpg" to Fixtures.png(9), "notes.txt" to "hi".toByteArray())))
         }
@@ -60,6 +60,8 @@ class FormatTest {
             assertEquals(listOf("b/p9.jpg", "b/p10.jpg"), p.names)
             assertContentEquals(Fixtures.png(9), p.page(0))
             assertContentEquals(Fixtures.png(10), p.page(1))
+            // Going back to an earlier page opens the archive again.
+            assertContentEquals(Fixtures.png(9), p.page(0))
         }
         // A "CBR" that is really a zip (common) opens as a zip.
         val fake = Fixtures.zip(File(dir, "zip.cbr"), listOf("1.jpg" to Fixtures.png(1)))
@@ -67,6 +69,28 @@ class FormatTest {
         assertIs<LocalBook.Pages>(book)
         assertEquals(1, book.pages.count)
         book.close()
+    }
+
+    @Test
+    fun rar5CbrPagesOpenOnThePhone() {
+        val f = File(dir, "b.cbr").apply {
+            writeBytes(
+                Fixtures.rar5(
+                    listOf(
+                        "Bände/p2.jpg" to Fixtures.png(2), "Bände/p10.jpg" to Fixtures.png(10), "Bände/p1.jpg" to Fixtures.png(1),
+                        "ComicInfo.xml" to "<ComicInfo/>".toByteArray(),
+                    ),
+                ),
+            )
+        }
+        assertEquals(BookFormat.CBR, BookFormat.sniff(f))
+        val book = LocalBook.open(f)
+        assertIs<LocalBook.Pages>(book)
+        book.use { b ->
+            assertEquals(listOf("Bände/p1.jpg", "Bände/p2.jpg", "Bände/p10.jpg"), b.pages.names)
+            assertContentEquals(Fixtures.png(10), b.pages.page(2))
+            assertContentEquals(Fixtures.png(1), b.pages.page(0))
+        }
     }
 
     @Test
