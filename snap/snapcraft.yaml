@@ -37,7 +37,9 @@ parts:
   comicscache:
     plugin: rust
     source: .
-    # The toolchain comes from the rust-deps part below.
+    # The toolchain comes from the rust-deps part below. "none" stops the plugin calling rustup when it pulls,
+    # which runs before rust-deps is built.
+    rust-channel: none
     after: [rust-deps]
     build-packages:
       # unrar's C++ source and the bundled SQLite are compiled by the cc crate.
