@@ -128,6 +128,20 @@ def back_to(label, tries=5):
     wait_for(label, timeout=10)
 
 
+def hide_taskbar():
+    """Tablets keep a taskbar of other apps' icons along the bottom. It belongs to the home-screen
+    app, so switch that off for the run (the emulator is thrown away afterwards)."""
+    out = shell("cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN",
+                "-c", "android.intent.category.HOME", check=False)
+    for line in out.splitlines():
+        line = line.strip()
+        package = line.split("/")[0]
+        if "/" in line and package not in ("android", "com.android.settings"):
+            shell("pm", "disable-user", "--user", "0", package, check=False)
+            time.sleep(5)
+            break
+
+
 def tap(x, y):
     shell("input", "tap", str(x), str(y))
 
@@ -231,6 +245,8 @@ def main():
     os.makedirs(a.out, exist_ok=True)
 
     settle()
+    if a.tablet:
+        hide_taskbar()
     clean_status_bar()
     rotate(False)
     shell("am", "force-stop", PACKAGE)
