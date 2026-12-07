@@ -137,7 +137,8 @@ Other points a reviewer is likely to raise:
 - **`--filesystem=home` and the mount folders.** Allowed with a reason; the reason is the library folders above.
 - **UnRAR.** The `unrar` crate builds RARLAB's UnRAR source in, under its own freeware licence (it may be used
   and shared freely, but not to re-create the RAR compression format). That isn't an open-source licence, so the
-  metadata declares `MIT AND LicenseRef-proprietary=…`, and Flathub and the Snap Store will show the app as
+  AppStream metadata declares `MIT AND LicenseRef-proprietary=…` and the snap `MIT AND Proprietary` (the
+  Snap Store accepts only plain SPDX names), and Flathub and the Snap Store will show the app as
   containing non-free code. Dropping CBR support from the Linux packages, or reading CBR with libarchive as the
   Android app now does, would make both packages fully open source.
 - **The downloader.** Flathub carries torrent clients such as qBittorrent and Transmission, but refuses apps
