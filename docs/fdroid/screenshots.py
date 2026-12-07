@@ -184,9 +184,9 @@ def hide_reader_bars():
         dismiss_system_dialogs(nodes)
         if not any(READER_BAR.match(x.text or "") for x in nodes):
             return
-        # Low in the middle: the text reader's short chapters put NEXT CHAPTER near the centre.
+        # Below the centre (short chapters put NEXT CHAPTER there) but above the bottom bar.
         w, h = screen_size_now()
-        tap(w // 2, h * 78 // 100)
+        tap(w // 2, h * 62 // 100)
         time.sleep(2)
     raise RuntimeError("The reader's bars wouldn't hide")
 
