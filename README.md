@@ -177,8 +177,9 @@ pages use the `button` / `.btn` styles.
 - **Offline:** save a book, a series or a whole read list to the phone. Reading offline keeps your place and sends
   it to the server the next time the app can reach it.
 - **Files on the phone:** open a CBZ, CBR, PDF, EPUB or MOBI from the phone itself (or with "Open with" from another
-  app), with no server at all. Phone CBR files use the junrar library, which reads RAR4 archives only. CBR books
-  from your server, RAR5 included, read normally and are saved offline as CBZ.
+  app), with no server at all. Phone CBR files are read by libarchive, which opens RAR4 and RAR5 archives (solid
+  ones too); only password-protected CBRs can't be opened. CBR books from your server read normally and are saved
+  offline as CBZ.
 - **Browsing:** home shelves, libraries, search with filters, series and book pages, collections, read lists and
   story arcs, with all 8 ComiDex themes.
 - **Management (admins):** everything the web app's Settings has: libraries (scan, ComicVine matching, ISBN,
@@ -193,11 +194,23 @@ only the server's sign-in token, never your password, and stays signed in until 
 a run, download **comicscache-android-debug** under Artifacts, unzip it and install the APK on your phone
 (Android asks you to allow installs from your browser or file manager). The APK isn't in any app store.
 
-**Build it yourself:** install Android Studio (or a JDK 17 and the Android SDK), then in `android/`:
+**Build it yourself:** install Android Studio (or a JDK 17 and the Android SDK). The CBR reader, libarchive, is a
+git submodule built from source with the app, so fetch it once (or clone with `--recursive`); the Android build
+downloads the NDK (27.3.13750724) and CMake (3.31.5) it needs by itself. Then in `android/`:
 
 ```sh
+git submodule update --init native/libarchive
 ./gradlew -p core test    # the reader, server client and offline store, on any JVM
 ./gradlew assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
+```
+
+`core`'s tests build libarchive for your computer too, so they need CMake and a C compiler (on Windows, Visual
+Studio's C++ tools; on macOS, the Xcode command line tools). On Linux:
+
+```sh
+sudo apt install cmake build-essential     # Debian, Ubuntu
+sudo dnf install cmake gcc make            # Fedora, RHEL
+sudo pacman -S --needed cmake base-devel   # Arch
 ```
 
 ## Configuration
@@ -279,8 +292,8 @@ desktop builds, Linux server builds for x64 and arm64, the Android APK, a multi-
 How to cut a release, and how to set up the Android signing key: [docs/RELEASING.md](docs/RELEASING.md).
 
 The Android app is in `android/`: `core` (server client, CBZ and CBR pages, EPUB and MOBI text, offline store,
-settings forms, ComiDex tokens; plain Kotlin with its own tests) and `app` (the Compose screens, and Android's own
-PDF renderer).
+settings forms, ComiDex tokens; plain Kotlin with its own tests), `app` (the Compose screens, and Android's own
+PDF renderer) and `native` (libarchive, as a git submodule, and the small JNI layer that reads CBR files with it).
 
 Source layout: `src/formats` (CBZ/CBR/PDF/EPUB), `src/scanner.rs`, `src/metadata` (ComicInfo, series.json, .cbl,
 ComicVine, GCD), `src/downloader` (indexers, clients, post-processing, watchlist, pull list, arcs),
@@ -299,6 +312,6 @@ MIT (see [LICENSE](LICENSE)). The code is original. CBR support compiles RARLAB'
 through the `unrar` crate. Its licence allows free use for extracting archives (not for creating RAR files) and
 does not change ComicsCache's MIT licence. No code from Komga, Mylar3 or ComicTagger is included.
 
-The Android app uses Jetpack Compose, OkHttp, kotlinx.serialization, Coil (Apache 2.0) and junrar for phone CBR
-files. junrar is under the UnRAR licence, which like RARLAB's own allows extracting RAR files but not creating them,
-and doesn't change the app's MIT licence.
+The Android app uses Jetpack Compose, OkHttp, kotlinx.serialization, Coil (Apache 2.0) and libarchive (BSD) for
+phone CBR files. libarchive's RAR readers are its own code, not RARLAB's, and are built from source with the app, so
+the app has no UnRAR code and every part of it is free software.

@@ -148,7 +148,7 @@ object Fixtures {
 
     /**
      * A RAR 4 archive whose files are stored without compression, written from the published
-     * RAR 4 file format notes. Enough for junrar to list and extract, which is what's tested.
+     * RAR 4 file format notes. Enough for libarchive to list and extract, which is what's tested.
      */
     fun rar4(entries: List<Pair<String, ByteArray>>): ByteArray {
         val out = ByteArrayOutputStream()
@@ -172,5 +172,74 @@ object Fixtures {
         val end = byteArrayOf(0x7B) + le16(0x4000) + le16(7)
         out.write(le16(headCrc(end))); out.write(end)
         return out.toByteArray()
+    }
+
+    // ---------------------------------------------------------------- RAR 5 (stored, uncompressed)
+
+    /**
+     * A RAR 5 archive (WinRAR 5 and newer) whose files are stored without compression, written from
+     * RARLAB's published RAR 5.0 archive format notes, with UTF-8 names.
+     */
+    fun rar5(entries: List<Pair<String, ByteArray>>): ByteArray {
+        val out = ByteArrayOutputStream()
+        fun vint(v: Long): ByteArray {
+            val b = ByteArrayOutputStream()
+            var x = v
+            do {
+                var byte = (x and 0x7f).toInt()
+                x = x ushr 7
+                if (x != 0L) byte = byte or 0x80
+                b.write(byte)
+            } while (x != 0L)
+            return b.toByteArray()
+        }
+        fun vint(v: Int) = vint(v.toLong())
+        fun le32(v: Long) = byteArrayOf(v.toByte(), (v shr 8).toByte(), (v shr 16).toByte(), (v shr 24).toByte())
+        // Each header: CRC32 of (size + body), body size as a vint, then the body from the header type on.
+        fun header(body: ByteArray) {
+            val size = vint(body.size)
+            out.write(le32(CRC32().apply { update(size); update(body) }.value)); out.write(size); out.write(body)
+        }
+        out.write(byteArrayOf(0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00))
+        header(vint(1) + vint(0) + vint(0)) // Main archive header: no flags.
+        for ((name, data) in entries) {
+            val nameBytes = name.toByteArray(Charsets.UTF_8)
+            val crc = CRC32().apply { update(data) }.value
+            // File header: data area follows; file flags say a CRC32 is present; stored (method 0); Windows host.
+            header(
+                vint(2) + vint(0x02) + vint(data.size) + vint(0x04) + vint(data.size) + vint(0x20) + le32(crc) +
+                    vint(0) + vint(0) + vint(nameBytes.size) + nameBytes,
+            )
+            out.write(data)
+        }
+        header(vint(5) + vint(0) + vint(0)) // End of archive.
+        return out.toByteArray()
+    }
+
+    // ---------------------------------------------------------------- libarchive's test archives
+
+    /**
+     * One of libarchive's own test archives (real RAR files made by WinRAR, kept uuencoded in
+     * android/native/libarchive/libarchive/test), decoded into [dir].
+     */
+    fun libarchiveSample(name: String, dir: File): File {
+        val tests = File(System.getProperty("libarchive.tests") ?: error("libarchive.tests isn't set; run the tests with Gradle"))
+        val lines = File(tests, "$name.uu").readLines()
+        val out = ByteArrayOutputStream()
+        for (line in lines.dropWhile { !it.startsWith("begin ") }.drop(1)) {
+            if (line == "end" || line.isEmpty()) break
+            val n = (line[0].code - 32) and 63
+            if (n == 0) break
+            val chars = line.substring(1).map { (it.code - 32) and 63 }
+            val bytes = ByteArray(chars.size / 4 * 3 + 3)
+            var o = 0
+            for (i in 0 until chars.size - 3 step 4) {
+                bytes[o++] = ((chars[i] shl 2) or (chars[i + 1] shr 4)).toByte()
+                bytes[o++] = ((chars[i + 1] shl 4) or (chars[i + 2] shr 2)).toByte()
+                bytes[o++] = ((chars[i + 2] shl 6) or chars[i + 3]).toByte()
+            }
+            out.write(bytes, 0, n)
+        }
+        return File(dir, name).apply { writeBytes(out.toByteArray()) }
     }
 }

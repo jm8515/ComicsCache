@@ -73,8 +73,8 @@ pub fn encrypt(plain: &str) -> String {
     }
     remember(plain);
     let cipher = ChaCha20Poly1305::new(Key::from_slice(&key()));
-    let mut nonce = [0u8; 12];
-    rand::rng().fill_bytes(&mut nonce);
+    // A fresh random nonce for every value (never a fixed one).
+    let nonce: [u8; 12] = rand::random();
     let ct = cipher.encrypt(Nonce::from_slice(&nonce), plain.as_bytes()).expect("encrypt");
     let mut out = nonce.to_vec();
     out.extend(ct);
