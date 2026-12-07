@@ -26,8 +26,8 @@ android {
         // with the version in Cargo.toml (1.2.3 -> versionCode 10203). The Android app workflow
         // checks that they agree. The release workflow also passes -PappVersionName and
         // -PappVersionCode, worked out the same way, which override them below.
-        versionCode = 100
-        versionName = "0.1.0"
+        versionCode = 101
+        versionName = "0.1.1"
         (findProperty("appVersionCode") as String?)?.let { versionCode = it.toInt() }
         (findProperty("appVersionName") as String?)?.let { versionName = it }
 

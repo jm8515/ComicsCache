@@ -45,7 +45,7 @@ its versionCode, for example `fastlane/metadata/android/en-US/changelogs/10203.t
 
 ## Submitting (once)
 
-1. Tag and publish the release the recipe names (`v0.1.0`, see [RELEASING.md](../RELEASING.md)).
+1. Tag and publish the release the recipe names (`v0.1.1`, see [RELEASING.md](../RELEASING.md)).
 2. Make an account on GitLab (gitlab.com) and fork **fdroid/fdroiddata**.
 3. Copy `docs/fdroid/app.comicscache.android.yml` to `metadata/app.comicscache.android.yml` in the fork, on a new
    branch, and push it. fdroiddata's own CI builds the app with F-Droid's tools and reports any problem.
