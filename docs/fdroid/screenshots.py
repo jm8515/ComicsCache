@@ -184,7 +184,7 @@ def hide_reader_bars():
         dismiss_system_dialogs(nodes)
         if not any(READER_BAR.match(x.text or "") for x in nodes):
             return
-        # Below the centre (short chapters put NEXT CHAPTER there) but above the bottom bar.
+        # Below where a short chapter's NEXT CHAPTER button sits, but above the bottom bar.
         w, h = screen_size_now()
         tap(w // 2, h * 62 // 100)
         time.sleep(2)
@@ -192,10 +192,14 @@ def hide_reader_bars():
 
 
 def screen_size_now():
-    """The screen's size the way it is turned now."""
+    """The screen's size the way it is turned now, from the edges of what's on it."""
+    nodes = dump()
+    w = max((n.x2 for n in nodes), default=0)
+    h = max((n.y2 for n in nodes), default=0)
+    if w and h:
+        return w, h
     w, h = screen_size()
-    out = shell("dumpsys", "input")
-    m = re.search(r"SurfaceOrientation:\s*(\d)", out)
+    m = re.search(r"(?:SurfaceOrientation|orientation)[:=]\s*(\d)", shell("dumpsys", "input"))
     if m and m.group(1) in ("1", "3"):
         return h, w
     return w, h
