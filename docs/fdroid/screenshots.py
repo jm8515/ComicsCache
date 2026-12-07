@@ -109,6 +109,9 @@ def settle():
     time.sleep(15)
     # Don't let the reader's first full-screen view show Android's "swipe down to exit" hint.
     shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
+    # Gesture navigation: tablets then tuck the taskbar (and its app icons) away.
+    shell("cmd", "overlay", "enable-exclusive", "--category",
+          "com.android.internal.systemui.navbar.gestural", check=False)
     shell("am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS")
     dismiss_system_dialogs(dump())
 
@@ -141,8 +144,11 @@ def screen_size():
 
 
 def rotate(landscape):
+    """Turns the screen. Some tablets (the Pixel C) are sideways at rotation 0, so go by the size."""
+    w, h = screen_size()
+    upright = "0" if (w > h) == landscape else "1"
     shell("settings", "put", "system", "accelerometer_rotation", "0")
-    shell("settings", "put", "system", "user_rotation", "1" if landscape else "0")
+    shell("settings", "put", "system", "user_rotation", upright)
     time.sleep(3)
 
 
@@ -168,11 +174,21 @@ def clean_status_bar():
     shell(*demo, "notifications", "-e", "visible", "false")
 
 
+READER_BAR = re.compile(r"^(Page|Chapter) \d+ of \d+$")
+
+
 def hide_reader_bars():
-    """A tap in the middle of the page shows or hides the reader's bars."""
-    w, h = screen_size_now()
-    tap(w // 2, h // 2)
-    time.sleep(2)
+    """A tap in the middle third of the page shows or hides the reader's bars; tap until they're gone."""
+    for _ in range(4):
+        nodes = dump()
+        dismiss_system_dialogs(nodes)
+        if not any(READER_BAR.match(x.text or "") for x in nodes):
+            return
+        # Low in the middle: the text reader's short chapters put NEXT CHAPTER near the centre.
+        w, h = screen_size_now()
+        tap(w // 2, h * 78 // 100)
+        time.sleep(2)
+    raise RuntimeError("The reader's bars wouldn't hide")
 
 
 def screen_size_now():
@@ -181,7 +197,7 @@ def screen_size_now():
     out = shell("dumpsys", "input")
     m = re.search(r"SurfaceOrientation:\s*(\d)", out)
     if m and m.group(1) in ("1", "3"):
-        return max(w, h), min(w, h)
+        return h, w
     return w, h
 
 
