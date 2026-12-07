@@ -77,12 +77,34 @@ def find(nodes, label, exact=True):
 def wait_for(label, exact=True, timeout=60):
     end = time.time() + timeout
     while time.time() < end:
-        n = find(dump(), label, exact)
+        nodes = dump()
+        n = find(nodes, label, exact)
         if n:
             return n
+        dismiss_system_dialogs(nodes)
         time.sleep(1)
     names = sorted({x.text or x.desc for x in dump() if x.text or x.desc})
     raise RuntimeError(f"{label!r} didn't appear on screen. Showing: {names}")
+
+
+def dismiss_system_dialogs(nodes):
+    """A freshly booted emulator often shows "<app> isn't responding"; answer Wait."""
+    if any("isn't responding" in (x.text or "") for x in nodes):
+        w = find(nodes, "Wait")
+        if w:
+            tap(w.cx, w.cy)
+            time.sleep(1)
+
+
+def settle():
+    """Wait until the emulator has finished booting and the launcher is idle."""
+    for _ in range(120):
+        if shell("getprop", "sys.boot_completed").strip() == "1":
+            break
+        time.sleep(1)
+    time.sleep(15)
+    shell("am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS")
+    dismiss_system_dialogs(dump())
 
 
 def tap(x, y):
@@ -170,6 +192,7 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
 
+    settle()
     clean_status_bar()
     rotate(False)
     shell("am", "force-stop", PACKAGE)
@@ -188,13 +211,13 @@ def main():
     tap_on("SIGN IN")
 
     # 1: Home, with the reading the sample library starts with.
-    wait_for("Keep reading", timeout=90)
+    wait_for("KEEP READING", timeout=90)
     save(a.out, "1.png", settle=6)
 
     # 2: a series.
     tap_on("Library")
     tap_on("Starlight Rangers", exact=False)
-    wait_for("BOOKS")
+    wait_for("ISSUES")
     save(a.out, "2.png", settle=6)
 
     # 3: a comic in the reader, carrying on from page 5 of issue 3.
