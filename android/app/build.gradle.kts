@@ -22,9 +22,14 @@ android {
         applicationId = "app.comicscache.android"
         minSdk = 26
         targetSdk = 35
-        // The release workflow passes -PappVersionName=<tag version> and -PappVersionCode=<n>.
-        versionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 1
-        versionName = (findProperty("appVersionName") as String?) ?: "0.1.0"
+        // F-Droid reads these two lines to find the version, so keep them plain numbers and in step
+        // with the version in Cargo.toml (1.2.3 -> versionCode 10203). The Android app workflow
+        // checks that they agree. The release workflow also passes -PappVersionName and
+        // -PappVersionCode, worked out the same way, which override them below.
+        versionCode = 100
+        versionName = "0.1.0"
+        (findProperty("appVersionCode") as String?)?.let { versionCode = it.toInt() }
+        (findProperty("appVersionName") as String?)?.let { versionName = it }
 
         externalNativeBuild {
             cmake {
@@ -79,6 +84,13 @@ android {
                 version = "3.31.5"
             }
         }
+    }
+
+    // Leave out the dependency list Android's build tools add to the APK's signing block. It's
+    // encrypted with a Google key, so nobody else can read it, and F-Droid rejects APKs that carry it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     packaging {

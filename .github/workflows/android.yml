@@ -8,6 +8,9 @@ on:
       - "android/**"
       - ".gitmodules"
       - "src/design-system/tokens.json"
+      - "fastlane/**"
+      - "docs/fdroid/**"
+      - "Cargo.toml"
       - ".github/workflows/android.yml"
   push:
     branches: [main]
@@ -15,6 +18,9 @@ on:
       - "android/**"
       - ".gitmodules"
       - "src/design-system/tokens.json"
+      - "fastlane/**"
+      - "docs/fdroid/**"
+      - "Cargo.toml"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -37,6 +43,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: true
+
+      # The F-Droid store listing, the draft F-Droid recipe and the app's version must agree.
+      - name: Check the F-Droid metadata
+        working-directory: .
+        run: python3 docs/fdroid/check.py
 
       - uses: actions/setup-java@v6
         with:

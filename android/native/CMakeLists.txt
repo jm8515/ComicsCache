@@ -45,6 +45,12 @@ endif()
 if(ANDROID)
   # 16 KB pages, which Android 15 and newer phones (and Google Play) expect.
   target_link_options(comicscache_archive PRIVATE "-Wl,-z,max-page-size=16384")
+  # Reproducible builds (F-Droid checks its own build of the app against ours): no random build ID,
+  # and no folder names from the computer that built it inside the library.
+  target_link_options(comicscache_archive PRIVATE "-Wl,--build-id=none" "-Wl,--hash-style=gnu")
+  get_filename_component(repo_root "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+  target_compile_options(comicscache_archive PRIVATE "-ffile-prefix-map=${repo_root}=.")
+  target_compile_options(archive_static PRIVATE "-ffile-prefix-map=${repo_root}=.")
 else()
   if(NOT JNI_HOME)
     message(FATAL_ERROR "Pass -DJNI_HOME=<path to a JDK> so jni.h can be found.")

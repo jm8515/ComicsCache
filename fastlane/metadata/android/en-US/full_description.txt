@@ -1,0 +1,26 @@
+ComicsCache is a reader for your own comic, manga and eBook library. It connects to a ComicsCache server that you run yourself, on a PC, a NAS, a Raspberry Pi or in Docker. The server and this app are free and open source (MIT).
+
+<b>Read</b>
+• CBZ, CBR (RAR4 and RAR5), PDF, EPUB and MOBI.
+• Comics turn by page, left to right or right to left, or scroll as a long strip for webtoons.
+• Pages curl over like paper as you swipe, or flip, or slide.
+• Pinch and double-tap zoom, fit to screen or to width, full screen reading.
+• EPUB and MOBI open in a text reader with a text size slider.
+• Tablet mode: turned sideways, comics show two facing pages like an open book.
+• Your place is saved to the server as you read, and the next book in the series is offered at the end.
+
+<b>Offline and on the phone</b>
+• Save a book, a series or a whole read list to the phone and read it with no connection. Your place is sent to the server the next time the app can reach it.
+• Open comics and books stored on the phone itself, or with "Open with" from another app, with no server at all.
+
+<b>Browse</b>
+• Home shelves, libraries, search with filters, series and book pages, collections, read lists and story arcs.
+• Eight colour themes.
+
+<b>Manage (for the server's admins)</b>
+• Every setting the server's web app has: libraries and scans, metadata editing, users, jobs, backups, the trash and the logs.
+• The server's download tools: wanted issues, the pull list, the download queue, indexers and download clients.
+
+The app talks only to the ComicsCache server you sign in to. It has no ads, no tracking and no Google services, and it keeps only the server's sign-in token, never your password.
+
+You need a ComicsCache server to read your library. Setup guides are at https://comicscache.app

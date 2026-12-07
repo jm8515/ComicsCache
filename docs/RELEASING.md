@@ -68,3 +68,8 @@ From then on the release workflow signs the APK with it.
 
 The Android app's version name is the release version, and its version code is worked out from it
 (`1.2.3` becomes `10203`), so each release must have a higher version than the last.
+
+When you change the version in `Cargo.toml`, also change the `versionCode` and `versionName` lines in
+`android/app/build.gradle.kts` to match, and add the release's Android changelog as
+`fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (500 characters at most). F-Droid reads both;
+the Android app workflow fails until they agree. See [fdroid/README.md](fdroid/README.md).
