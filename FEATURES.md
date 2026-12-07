@@ -171,8 +171,9 @@ outside service or device (no account, hardware or network was available) · ☐
   graphic, changelog) and a draft build recipe (`docs/fdroid/`) are in the repository, and the Android app
   workflow checks they agree with the app's version. The APK leaves out Google's encrypted dependency block and
   its native library builds reproducibly. The first release is 0.1.1 (the 0.1.0 tag predates the
-  libarchive switch and was never published). Still to do: screenshots, tagging v0.1.1 and the merge request to
-  F-Droid's fdroiddata.
+  libarchive switch and was never published). The **Store screenshots** workflow takes phone, 7 inch and 10 inch tablet
+  screenshots in emulators against the generated sample library; its 12 pictures are in the listing (home, a
+  series, a comic and a book on each). Still to do: tagging v0.1.1 and the merge request to F-Droid's fdroiddata.
 - ☑ Every setting in the desktop window is also editable in the web app (Settings), including libraries, users and
   API keys, indexers, download clients, notifications and maintenance. A test checks no setting is missing.
 - ☑ “Open the web app” link in the desktop window, which opens the browser already signed in.
