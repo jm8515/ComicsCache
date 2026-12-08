@@ -14,3 +14,5 @@
 # The website build (see site/README.md)
 /site/public/
 /site/preview/
+/release.json
+__pycache__/
