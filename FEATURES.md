@@ -165,8 +165,10 @@ outside service or device (no account, hardware or network was available) · ☐
   reader's pick. Every command has a one-click Copy button.
 - ☑ Publishing the website: the **Website** workflow builds it on every pull request (with a preview to download)
   and publishes it with GitHub Pages from `main`. Live at https://comicscache.app over HTTPS (www redirects there).
-- ☐ Downloads on the website: no release is published yet, and the Android app isn't on Google Play, F-Droid or
-  Aurora Store yet (the Download page says "coming soon").
+- ☑ Downloads on the website: the Download page names the newest release and links straight to its Windows
+  installer, Linux files and Android APK. It's read from GitHub when the site is built, and publishing a release
+  rebuilds the site.
+- ☐ The Android app isn't on Google Play, F-Droid or Aurora Store yet (the Download page says "coming soon").
 - ◐ F-Droid: the store listing (`fastlane/metadata/android/en-US/`: name, summary, description, icon, feature
   graphic, changelog) and the build recipe (`docs/fdroid/`) are in the repository, and the Android app
   workflow checks they agree with the app's version. The APK leaves out Google's encrypted dependency block and

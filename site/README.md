@@ -9,9 +9,21 @@ from `src/design-system/` (copied in at build time, never edited here).
 ```sh
 python3 site/build.py              # builds site/public, the real site
 python3 site/build.py --preview    # links end in index.html, so you can open site/public/index.html from disk
+gh api repos/jm8515/ComicsCache/releases/latest > release.json
+python3 site/build.py --release release.json   # the Download page names that release and links to its files
+python3 -m unittest discover -s site           # tests for the builder
 ```
 
 The build stops with a list if any page links to a page or picture that doesn't exist.
+
+### The latest release on the Download page
+
+The Download page is built with the newest published release, read from GitHub when the site is built. In a page:
+
+- `{{version}}` is its version, like `0.1.1` (`<version>` when none is published yet).
+- `{{asset:comicscache-{version}-android.apk}}` is the download link of that file; while the file isn't attached
+  yet it falls back to the latest release page.
+- `{{#release}}…{{/release}}` shows only when a release is out, and `{{^release}}…{{/release}}` only when none is.
 
 ## Publishing
 
@@ -19,6 +31,10 @@ The build stops with a list if any page links to a page or picture that doesn't 
 download), and publishes it with GitHub Pages when the change is merged into `main`. One-time setup on GitHub:
 **Settings › Pages › Source: GitHub Actions**, then set the custom domain to `comicscache.app` and tick
 **Enforce HTTPS** once the certificate is ready.
+
+Publishing a release also rebuilds the site from `main` (and so does the Windows installer workflow once it has
+attached the setup file), so the Download page names the new version without anything else to do. To rebuild by
+hand: **Actions › Website › Run workflow** on `main`.
 
 ## Adding or editing a page
 

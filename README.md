@@ -109,7 +109,8 @@ website in your browser, at the page for what you're setting up. To point them a
 `COMICSCACHE_HELP_URL` (for example `http://192.168.1.5:8080`).
 
 The website's source is in [site/](site/README.md): Markdown pages turned into a static site by a small Python
-script, styled with ComiDex, and published with GitHub Pages by the **Website** workflow.
+script, styled with ComiDex, and published with GitHub Pages by the **Website** workflow. Its Download page links
+to the newest release's files, and publishing a release rebuilds the site.
 
 ## Using it
 
