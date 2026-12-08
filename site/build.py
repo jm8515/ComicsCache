@@ -476,10 +476,11 @@ def localise_comidex_css(css: str) -> str:
     offline use drop. Point those two @imports at the copies in assets/ instead (same as src/server/web.rs)."""
     lines = []
     for line in css.split("\n"):
-        bare = line.lstrip()
-        if bare.startswith("@import") and "fonts.googleapis.com" in bare:
+        found = re.fullmatch(r'\s*@import url\("([^"]+)"\);\s*', line)
+        url = found.group(1) if found else ""
+        if url.startswith("https://fonts.googleapis.com/"):
             line = '@import url("../fonts/fonts.css");'
-        elif bare.startswith("@import") and "unpkg.com/lucide-static" in bare:
+        elif url.startswith("https://unpkg.com/lucide-static@"):
             line = '@import url("../icons/lucide.css");'
         lines.append(line)
     return "\n".join(lines)

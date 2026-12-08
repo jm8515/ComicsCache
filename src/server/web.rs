@@ -221,10 +221,10 @@ pub fn local_comidex_css() -> String {
 pub fn localise_comidex_css(css: &str) -> String {
     css.lines()
         .map(|line| {
-            let l = line.trim_start();
-            if l.starts_with("@import") && l.contains("fonts.googleapis.com") {
+            let url = line.trim().strip_prefix(r#"@import url(""#).and_then(|l| l.strip_suffix(r#"");"#)).unwrap_or("");
+            if url.starts_with("https://fonts.googleapis.com/") {
                 r#"@import url("../fonts/fonts.css");"#
-            } else if l.starts_with("@import") && l.contains("unpkg.com/lucide-static") {
+            } else if url.starts_with("https://unpkg.com/lucide-static@") {
                 r#"@import url("../icons/lucide.css");"#
             } else {
                 line
