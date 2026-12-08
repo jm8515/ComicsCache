@@ -44,7 +44,13 @@ jobs:
         with:
           submodules: true
 
-      # The F-Droid store listing, the draft F-Droid recipe and the app's version must agree.
+      # F-Droid's own tools, so the check runs the same lint and formatter as fdroiddata's CI.
+      - name: Install F-Droid's tools
+        working-directory: .
+        run: pipx install fdroidserver
+
+      # The F-Droid store listing, the F-Droid recipe and the app's version must agree, and the recipe
+      # must pass F-Droid's lint and formatter unchanged.
       - name: Check the F-Droid metadata
         working-directory: .
         run: python3 docs/fdroid/check.py

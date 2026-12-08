@@ -193,7 +193,8 @@ only the server's sign-in token, never your password, and stays signed in until 
 **Get the app:** each change to `android/` builds a debug APK on GitHub Actions (the **Android app** workflow). Open
 a run, download **comicscache-android-debug** under Artifacts, unzip it and install the APK on your phone
 (Android asks you to allow installs from your browser or file manager). The APK isn't in any app store yet.
-Everything F-Droid needs (store listing, icon, build recipe) is ready in the repository; see
+Everything F-Droid needs (store listing, icon, screenshots, build recipe) is ready in the repository, and the recipe
+passes F-Droid's own checks; see
 [docs/fdroid/README.md](docs/fdroid/README.md).
 
 **Build it yourself:** install Android Studio (or a JDK 17 and the Android SDK). The CBR reader, libarchive, is a
