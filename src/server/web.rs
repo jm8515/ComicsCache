@@ -197,16 +197,65 @@ pub fn design_system(path: &str) -> Option<Reply> {
     let (ct, body) = match path {
         "css/index.css" => ("text/css; charset=utf-8", DS_INDEX_CSS),
         "css/tokens.css" => ("text/css; charset=utf-8", crate::design::TOKENS_CSS),
-        "css/comidex.css" => ("text/css; charset=utf-8", DS_COMIDEX_CSS),
+        "css/comidex.css" => return Some(Reply::text(200, "text/css; charset=utf-8", local_comidex_css()).with_header("Cache-Control", "max-age=3600")),
         "theme.js" => ("text/javascript; charset=utf-8", DS_THEME_JS),
-        _ => return None,
+        "fonts/fonts.css" => ("text/css; charset=utf-8", FONTS_CSS),
+        "icons/lucide.css" => ("text/css; charset=utf-8", LUCIDE_CSS),
+        _ => {
+            // The font and icon files never change for a given name, so browsers may keep them for a year.
+            let (_, bytes) = WEB_FONTS.iter().find(|(name, _)| *name == path)?;
+            return Some(Reply::bytes(200, "font/woff2", bytes.to_vec()).with_header("Cache-Control", "max-age=31536000, immutable"));
+        }
     };
     Some(Reply::text(200, ct, body.to_string()).with_header("Cache-Control", "max-age=3600"))
+}
+
+/// The design system's comidex.css loads its fonts from Google Fonts and its icons from unpkg. Ad and tracker
+/// blockers (uBlock Origin, Brave Shields, Helium) and offline servers drop those, so the pages fell back to plain
+/// system fonts. ComicsCache serves both itself: the two remote @imports point at the copies in `assets/`.
+pub fn local_comidex_css() -> String {
+    localise_comidex_css(DS_COMIDEX_CSS)
+}
+
+/// Swaps comidex.css's remote font and icon @imports for the local copies (shared with `site/build.py`).
+pub fn localise_comidex_css(css: &str) -> String {
+    css.lines()
+        .map(|line| {
+            let l = line.trim_start();
+            if l.starts_with("@import") && l.contains("fonts.googleapis.com") {
+                r#"@import url("../fonts/fonts.css");"#
+            } else if l.starts_with("@import") && l.contains("unpkg.com/lucide-static") {
+                r#"@import url("../icons/lucide.css");"#
+            } else {
+                line
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 const DS_INDEX_CSS: &str = include_str!("../design-system/css/index.css");
 const DS_COMIDEX_CSS: &str = include_str!("../design-system/css/comidex.css");
 const DS_THEME_JS: &str = include_str!("../design-system/theme.js");
+const FONTS_CSS: &str = include_str!("../../assets/fonts/fonts.css");
+const LUCIDE_CSS: &str = include_str!("../../assets/icons/lucide.css");
+
+macro_rules! web_fonts {
+    ($($dir:literal / $file:literal),* $(,)?) => {
+        &[$((concat!($dir, "/", $file), include_bytes!(concat!("../../assets/", $dir, "/", $file)) as &[u8])),*]
+    };
+}
+
+/// The woff2 files fonts.css and lucide.css name, served at `/design-system/<dir>/<file>`.
+const WEB_FONTS: &[(&str, &[u8])] = web_fonts![
+    "fonts" / "archivo-400-latin.woff2", "fonts" / "archivo-400-latin-ext.woff2", "fonts" / "archivo-400-vietnamese.woff2",
+    "fonts" / "archivo-italic-400-latin.woff2", "fonts" / "archivo-italic-400-latin-ext.woff2", "fonts" / "archivo-italic-400-vietnamese.woff2",
+    "fonts" / "bangers-400-latin.woff2", "fonts" / "bangers-400-latin-ext.woff2", "fonts" / "bangers-400-vietnamese.woff2",
+    "fonts" / "comic-neue-400-latin.woff2", "fonts" / "comic-neue-700-latin.woff2",
+    "fonts" / "space-mono-400-latin.woff2", "fonts" / "space-mono-400-latin-ext.woff2", "fonts" / "space-mono-400-vietnamese.woff2",
+    "fonts" / "space-mono-700-latin.woff2", "fonts" / "space-mono-700-latin-ext.woff2", "fonts" / "space-mono-700-vietnamese.woff2",
+    "icons" / "lucide.woff2",
+];
 
 #[cfg(test)]
 mod tests {
@@ -216,6 +265,30 @@ mod tests {
             assert!(super::design_system(f).is_some(), "{f}");
         }
         assert!(super::design_system("../Cargo.toml").is_none());
+    }
+
+    #[test]
+    fn fonts_and_icons_are_served_locally() {
+        // Blockers and offline servers drop Google Fonts and unpkg, so every font comes from ComicsCache itself.
+        let css = super::local_comidex_css();
+        assert!(!css.contains("fonts.googleapis.com") && !css.contains("unpkg.com"), "remote @import left in comidex.css");
+        assert!(css.contains(r#"@import url("../fonts/fonts.css");"#) && css.contains(r#"@import url("../icons/lucide.css");"#));
+        // Every file the two stylesheets name is served, and is a real woff2 file.
+        for (dir, sheet) in [("fonts", super::FONTS_CSS), ("icons", super::LUCIDE_CSS)] {
+            let names: Vec<&str> = sheet.split("url(").skip(1).map(|u| u.split(')').next().unwrap().trim_matches(['"', '\''])).collect();
+            assert!(!names.is_empty(), "{dir}");
+            for name in names {
+                let r = super::design_system(&format!("{dir}/{name}")).unwrap_or_else(|| panic!("{dir}/{name} not served"));
+                assert_eq!(r.content_type, "font/woff2");
+            }
+        }
+        for (name, bytes) in super::WEB_FONTS {
+            assert_eq!(&bytes[..4], b"wOF2", "{name}");
+        }
+        for f in ["fonts/fonts.css", "icons/lucide.css"] {
+            assert!(super::design_system(f).is_some(), "{f}");
+        }
+        assert!(super::design_system("fonts/../../Cargo.toml").is_none());
         let style = &super::PAGE[super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
         assert!(!style.contains('#') || !style.chars().collect::<Vec<_>>().windows(4).any(|w| w[0] == '#' && w[1..].iter().all(|c| c.is_ascii_hexdigit())), "raw hex colour in page CSS");
     }
