@@ -116,7 +116,8 @@ website in your browser, at the page for what you're setting up. To point them a
 `COMICSCACHE_HELP_URL` (for example `http://192.168.1.5:8080`).
 
 The website's source is in [site/](site/README.md): Markdown pages turned into a static site by a small Python
-script, styled with ComiDex, and published with GitHub Pages by the **Website** workflow.
+script, styled with ComiDex, and published with GitHub Pages by the **Website** workflow. Its Download page links
+to the newest release's files, and publishing a release rebuilds the site.
 
 ## Using it
 
@@ -200,7 +201,8 @@ only the server's sign-in token, never your password, and stays signed in until 
 **Get the app:** each change to `android/` builds a debug APK on GitHub Actions (the **Android app** workflow). Open
 a run, download **comicscache-android-debug** under Artifacts, unzip it and install the APK on your phone
 (Android asks you to allow installs from your browser or file manager). The APK isn't in any app store yet.
-Everything F-Droid needs (store listing, icon, build recipe) is ready in the repository; see
+Everything F-Droid needs (store listing, icon, screenshots, build recipe) is ready in the repository, and the recipe
+passes F-Droid's own checks; see
 [docs/fdroid/README.md](docs/fdroid/README.md).
 
 **Build it yourself:** install Android Studio (or a JDK 17 and the Android SDK). The CBR reader, libarchive, is a

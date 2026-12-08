@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import json
 import os
 import re
 import shutil
@@ -279,7 +280,55 @@ def read_page(path: Path) -> Page:
     return Page(path, url, meta, text)
 
 
+# ── Release ──────────────────────────────────────────────────────────────────────────────────────
+# The Download page names the newest release and links straight to its files. The website workflow saves
+# GitHub's "latest release" answer as JSON and passes it with --release; without it (or with no release
+# published yet) the page says so and points at the Releases page instead.
+#   {{version}}              the newest version, like 0.1.1 ("<version>" when there's no release)
+#   {{asset:NAME}}           the download link of the file NAME (NAME may use {version}); the latest
+#                            release page when that file isn't attached (yet)
+#   {{#release}}…{{/release}}  kept only when a release is out; {{^release}}…{{/release}} only when none is
+
+@dataclass
+class Release:
+    version: str = ""
+    url: str = ""
+    assets: dict[str, str] = field(default_factory=dict)
+
+
+RELEASE = Release()
+
+
+def load_release(path: Path | None) -> Release:
+    if not path or not path.exists():
+        return Release()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8") or "{}")
+    except json.JSONDecodeError:
+        return Release()
+    tag = data.get("tag_name") or ""
+    if not tag or data.get("draft") or data.get("prerelease"):
+        return Release()
+    assets = {a["name"]: a["browser_download_url"] for a in data.get("assets", [])
+              if a.get("name") and str(a.get("browser_download_url", "")).startswith(REPO + "/releases/download/")}
+    return Release(tag.removeprefix("v"), data.get("html_url") or f"{REPO}/releases/latest", assets)
+
+
+def expand_release(text: str, rel: Release) -> str:
+    out = rel.version != ""
+    text = re.sub(r"\{\{#release\}\}(.*?)\{\{/release\}\}", lambda m: m.group(1) if out else "", text, flags=re.S)
+    text = re.sub(r"\{\{\^release\}\}(.*?)\{\{/release\}\}", lambda m: "" if out else m.group(1), text, flags=re.S)
+
+    def asset(m: re.Match) -> str:
+        name = m.group(1).replace("{version}", rel.version)
+        return rel.assets.get(name, f"{REPO}/releases/latest")
+
+    text = re.sub(r"\{\{asset:(.+?)\}\}(?!\})", asset, text)
+    return text.replace("{{version}}", rel.version or "<version>")
+
+
 def expand(text: str) -> str:
+    text = expand_release(text, RELEASE)
     return text.replace("{{site_url}}", SITE_URL).replace("{{repo}}", REPO)
 
 
@@ -421,7 +470,9 @@ def check_links(out: Path) -> list[str]:
     return bad
 
 
-def build(out: Path, preview: bool) -> None:
+def build(out: Path, preview: bool, release: Path | None = None) -> None:
+    global RELEASE
+    RELEASE = load_release(release)
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -453,15 +504,16 @@ def build(out: Path, preview: bool) -> None:
     bad = check_links(out)
     if bad:
         sys.exit("Broken links:\n  " + "\n  ".join(bad))
-    print(f"Built {len(pages)} pages into {out}")
+    print(f"Built {len(pages)} pages into {out}" + (f" (release {RELEASE.version})" if RELEASE.version else " (no release)"))
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=SITE / "public", help="where to write the site (default: site/public)")
     ap.add_argument("--preview", action="store_true", help="end links in index.html so the pages open straight from disk")
+    ap.add_argument("--release", type=Path, help="GitHub's latest-release JSON, for the Download page's links")
     args = ap.parse_args()
-    build(args.out.resolve(), args.preview)
+    build(args.out.resolve(), args.preview, args.release)
 
 
 if __name__ == "__main__":

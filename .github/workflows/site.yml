@@ -1,7 +1,9 @@
 # Builds the ComicsCache website (https://comicscache.app) from site/ with site/build.py.
 # Pull requests: builds the site, fails on broken links, and uploads it as the "website-preview" artifact
 #   (download it, unzip it and open index.html; it's built with --preview so the pages open from disk).
-# Pushes to main: builds it and publishes it with GitHub Pages. Pages must be turned on first
+# Pushes to main: builds it and publishes it with GitHub Pages. The Download page links to the newest
+#   release's files, read from GitHub at build time, so publishing a release (and the Windows installer
+#   job attaching its setup file) starts a fresh run on main to update the page. Pages must be turned on first
 #   (Settings › Pages › Source: GitHub Actions) with comicscache.app as the custom domain.
 name: Website
 
@@ -11,6 +13,8 @@ on:
   push:
     branches: [main]
     paths: ["site/**", "src/design-system/**", ".github/workflows/site.yml"]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -21,15 +25,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A release event runs on the release's tag, which may not publish to GitHub Pages, so it starts the
+  # workflow again on main instead.
+  rebuild-for-release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Rebuild the site from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main
+
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Read the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # No release yet (404) leaves an empty file, and the Download page says so.
+        run: gh api "repos/$GITHUB_REPOSITORY/releases/latest" > release.json || echo '{}' > release.json
+      - name: Test the site builder
+        run: python3 -m unittest discover -s site
       - name: Build the site
-        run: python3 site/build.py
+        run: python3 site/build.py --release release.json
       - name: Build a preview that opens from disk
         if: github.event_name == 'pull_request'
-        run: python3 site/build.py --preview --out site/preview
+        run: python3 site/build.py --preview --out site/preview --release release.json
       - name: Upload the preview
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7

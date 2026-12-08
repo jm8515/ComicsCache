@@ -3,15 +3,19 @@ title: Download
 summary: Get ComicsCache for Windows, Linux, Docker or Podman, and the Android app for your phone or tablet.
 ---
 
+{{#release}}
+> **The latest version is {{version}}.** See [what's new]({{repo}}/releases/latest) and every earlier version on the [GitHub Releases page]({{repo}}/releases).
+{{/release}}{{^release}}
 > **No release is out yet.** Downloads appear on the [GitHub Releases page]({{repo}}/releases) when the first version is published. Until then you can build ComicsCache yourself or run it with [Docker or Podman](/wiki/docker/).
+{{/release}}
 
 ## Windows {#windows}
 
-<p class="btns"><a class="btn primary" href="{{repo}}/releases/latest"><i class="icon-download"></i> Windows installer</a></p>
+<p class="btns"><a class="btn primary" href="{{asset:ComicsCache-{version}-windows-x64-setup.exe}}"><i class="icon-download"></i> Windows installer</a></p>
 
-The installer is called `ComicsCache-<version>-windows-x64-setup.exe`. It needs 64-bit Windows 10 or 11.
+The installer is called `ComicsCache-{{version}}-windows-x64-setup.exe`. It needs 64-bit Windows 10 or 11.
 
-1. Download the setup file from the latest release and open it.
+1. Download the setup file with the button above and open it.
 2. Windows SmartScreen may warn you, because the installer isn't code-signed yet. Choose **More info**, then **Run anyway**.
 3. Pick "only for me" (no admin prompt) or "for all users", and tick the desktop shortcut if you want one.
 4. Start ComicsCache from the Start menu. On first start it makes an **admin** account and a small Sample Library. Add your own folders under **Settings › Libraries**.
@@ -24,15 +28,15 @@ Your library, settings and database live in `%APPDATA%\ComicsCache`. Installing 
 
 Each release has three Linux files:
 
-- `comicscache-<version>-linux-x64.tar.gz`: the desktop program for 64-bit PCs.
-- `comicscache-server-<version>-linux-x64.tar.gz`: the server with no window, for a home server or NAS.
-- `comicscache-server-<version>-linux-arm64.tar.gz`: the server for a Raspberry Pi 4 or 5 and other 64-bit ARM boards.
+- [`comicscache-{{version}}-linux-x64.tar.gz`]({{asset:comicscache-{version}-linux-x64.tar.gz}}): the desktop program for 64-bit PCs.
+- [`comicscache-server-{{version}}-linux-x64.tar.gz`]({{asset:comicscache-server-{version}-linux-x64.tar.gz}}): the server with no window, for a home server or NAS.
+- [`comicscache-server-{{version}}-linux-arm64.tar.gz`]({{asset:comicscache-server-{version}-linux-arm64.tar.gz}}): the server for a Raspberry Pi 4 or 5 and other 64-bit ARM boards.
 
 Unpack one and start it, for example:
 
 ```sh
-tar xzf comicscache-server-<version>-linux-arm64.tar.gz
-cd comicscache-server-<version>-linux-arm64
+tar xzf comicscache-server-{{version}}-linux-arm64.tar.gz
+cd comicscache-server-{{version}}-linux-arm64
 COMICSCACHE_ADMIN_PASSWORD=choose-one ./comicscache --server-only --data-dir ~/comicscache
 ```
 
@@ -96,7 +100,7 @@ The Android app reads from your ComicsCache server or offline, and admins can ma
 <div class="platform"><h3>Aurora Store</h3><p>Aurora Store installs apps from Google Play without a Google account, so ComicsCache appears there once it's on Google Play.</p><span class="btn soon" aria-disabled="true">Coming soon</span></div>
 </div>
 
-Until then, each release has the app as `comicscache-<version>-android.apk`: download it from the [latest release]({{repo}}/releases/latest) on your phone and open it. Android asks you to allow installs from your browser or file manager. Releases are signed with the same key, so a newer APK installs over the older one and keeps your offline books.
+Until then, each release has the app as `comicscache-{{version}}-android.apk`: [download the APK]({{asset:comicscache-{version}-android.apk}}) on your phone and open it. Android asks you to allow installs from your browser or file manager. Releases are signed with the same key, so a newer APK installs over the older one and keeps your offline books.
 
 Every change to the app also builds a test APK on GitHub. Open the [Android app workflow]({{repo}}/actions/workflows/android.yml), pick the latest successful run, and download **comicscache-android-debug** under Artifacts (you need to be signed in to GitHub). Unzip it and open the APK on your phone. A test APK can't update a release APK (or the other way round) because they are signed differently; uninstall the other one first. See [The Android app](/wiki/android/) for signing in.
 

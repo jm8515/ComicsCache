@@ -1,0 +1,182 @@
+# Takes the Android app's store screenshots (F-Droid's phone, 7 inch and 10 inch tablet folders) in
+# emulators, against a ComicsCache server holding the generated sample library, whose pictures are all
+# drawn in code. The pictures are kept on the run (Actions > this run > Artifacts > store-screenshots).
+# On a pull request from this repository, every size that came out whole (1.png to 4.png) is also
+# committed to fastlane/metadata/android/en-US/images/ on that pull request's branch, so it can be
+# looked over in the pull request before merging. Nothing is published.
+name: Store screenshots
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/screenshots.yml"
+      - "docs/fdroid/screenshots.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: server only
+
+      - name: Build the server
+        run: cargo build --locked --no-default-features
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshot-server
+          path: target/debug/comicscache
+          if-no-files-found: error
+
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build the app
+        run: ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshot-app
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  shots:
+    name: Screenshots (${{ matrix.folder }})
+    needs: [server, app]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - folder: phoneScreenshots
+            profile: pixel_6
+            tablet: ""
+          - folder: sevenInchScreenshots
+            profile: Nexus 7 2013
+            tablet: "--tablet"
+          - folder: tenInchScreenshots
+            profile: pixel_c
+            tablet: "--tablet"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: screenshot-server
+          path: server
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: screenshot-app
+          path: app
+
+      # The first start makes the admin account and the sample library and stops (this build has no
+      # window); the second keeps serving on port 8585.
+      - name: Start the server
+        env:
+          COMICSCACHE_ADMIN_PASSWORD: screenshots
+        run: |
+          chmod +x server/comicscache
+          server/comicscache --data-dir "$RUNNER_TEMP/cc" --port 8585
+          nohup server/comicscache --server-only --data-dir "$RUNNER_TEMP/cc" --port 8585 > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8585/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8585/health
+
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Take the screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: adb install -r app/*.apk && python3 docs/fdroid/screenshots.py --out "shots/${{ matrix.folder }}" --password screenshots ${{ matrix.tablet }}
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: store-screenshots-${{ matrix.folder }}
+          path: shots/
+          if-no-files-found: ignore
+
+      - name: Server log
+        if: failure()
+        run: tail -n 100 "$RUNNER_TEMP/server.log" || true
+
+  commit:
+    # Puts the finished pictures on the pull request's own branch for review.
+    needs: shots
+    if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: store-screenshots-*
+          merge-multiple: true
+          path: shots
+      - name: Commit the screenshots
+        run: |
+          dest=fastlane/metadata/android/en-US/images
+          for d in phoneScreenshots sevenInchScreenshots tenInchScreenshots; do
+            if [ -f "shots/$d/1.png" ] && [ -f "shots/$d/2.png" ] && [ -f "shots/$d/3.png" ] && [ -f "shots/$d/4.png" ]; then
+              mkdir -p "$dest/$d"
+              cp "shots/$d/"[1-4].png "$dest/$d/"
+            fi
+          done
+          git add "$dest"
+          if git diff --cached --quiet; then echo "No finished screenshots to commit."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Store screenshots from the emulators [skip ci]"
+          git push origin "HEAD:${{ github.head_ref }}"

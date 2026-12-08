@@ -165,14 +165,17 @@ outside service or device (no account, hardware or network was available) · ☐
   reader's pick. Every command has a one-click Copy button.
 - ☑ Publishing the website: the **Website** workflow builds it on every pull request (with a preview to download)
   and publishes it with GitHub Pages from `main`. Live at https://comicscache.app over HTTPS (www redirects there).
-- ☐ Downloads on the website: no release is published yet, and the Android app isn't on Google Play, F-Droid or
-  Aurora Store yet (the Download page says "coming soon").
+- ☑ Downloads on the website: the Download page names the newest release and links straight to its Windows
+  installer, Linux files and Android APK. It's read from GitHub when the site is built, and publishing a release
+  rebuilds the site.
+- ☐ The Android app isn't on Google Play, F-Droid or Aurora Store yet (the Download page says "coming soon").
 - ◐ F-Droid: the store listing (`fastlane/metadata/android/en-US/`: name, summary, description, icon, feature
-  graphic, changelog) and a draft build recipe (`docs/fdroid/`) are in the repository, and the Android app
+  graphic, changelog) and the build recipe (`docs/fdroid/`) are in the repository, and the Android app
   workflow checks they agree with the app's version. The APK leaves out Google's encrypted dependency block and
   its native library builds reproducibly. The first release is 0.1.1 (the 0.1.0 tag predates the
-  libarchive switch and was never published). Still to do: screenshots, tagging v0.1.1 and the merge request to
-  F-Droid's fdroiddata.
+  libarchive switch and was never published). The **Store screenshots** workflow takes phone, 7 inch and 10 inch tablet
+  screenshots in emulators against the generated sample library; its 12 pictures are in the listing (home, a
+  series, a comic and a book on each). v0.1.1 is tagged. The recipe is in F-Droid's own format, listed under Ebook Reader and Reading, and the Android app workflow runs F-Droid's `fdroid lint` and `fdroid rewritemeta` on it. Still to do: publishing the v0.1.1 release and the merge request to F-Droid's fdroiddata.
 - ☑ Every setting in the desktop window is also editable in the web app (Settings), including libraries, users and
   API keys, indexers, download clients, notifications and maintenance. A test checks no setting is missing.
 - ☑ “Open the web app” link in the desktop window, which opens the browser already signed in.
