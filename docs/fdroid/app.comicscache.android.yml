@@ -1,11 +1,5 @@
-# Draft build recipe for F-Droid. It goes in F-Droid's fdroiddata repository as
-# metadata/app.comicscache.android.yml, by a merge request on GitLab. It is kept here until then;
-# docs/fdroid/README.md says how to submit it. docs/fdroid/check.py (run by the Android app workflow)
-# checks it against the app's build files.
-#
-# The listing's name, summary, description, icon, feature graphic, screenshots and changelogs come from
-# fastlane/metadata/android/ in this repository, so they're not repeated here.
 Categories:
+  - Ebook Reader
   - Reading
 License: MIT
 WebSite: https://comicscache.app
@@ -23,21 +17,11 @@ Builds:
     versionCode: 101
     commit: v0.1.1
     subdir: android/app
-    # libarchive (the CBR reader, BSD) is a git submodule, built from source with the app.
     submodules: true
     gradle:
       - yes
-    # The app pins this CMake (Android SDK package) and NDK r27d; both come from the Android SDK.
     prebuild: sdkmanager 'cmake;3.31.5'
     ndk: 27.3.13750724
-
-# Reproducible builds: once the project signs its own release APKs (docs/RELEASING.md, "The Android
-# signing key"), F-Droid can rebuild each version, check it matches the GitHub release APK byte for byte,
-# and ship the project's own signed APK. To turn that on, add these two lines, with the SHA-256 of the
-# release signing certificate (lower case, no colons; `apksigner verify --print-certs` shows it):
-#   Binaries: https://github.com/jm8515/ComicsCache/releases/download/v%v/comicscache-%v-android.apk
-#   AllowedAPKSigningKeys: <sha-256 of the signing certificate>
-# Without them F-Droid signs the APK with its own key.
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$

@@ -10,12 +10,19 @@ It checks that:
 - the draft recipe (docs/fdroid/app.comicscache.android.yml) builds a release's tag with that release's
   versionCode, and uses the same NDK and CMake as the build files;
 - the store listing in fastlane/metadata/android/en-US/ has every required file within F-Droid's limits,
-  a changelog for the current versionCode, PNG/JPEG images, and only the HTML F-Droid allows.
+  a changelog for the current versionCode, PNG/JPEG images, and only the HTML F-Droid allows;
+- the recipe can be copied into fdroiddata as it is: it has no comments (F-Droid's formatter drops them, and
+  fdroiddata's CI fails on any file the formatter would change), and, when F-Droid's own tools are installed
+  (`fdroid` on the PATH, from the fdroidserver package), `fdroid rewritemeta` leaves it unchanged and
+  `fdroid lint` finds nothing.
 Exits 1 with a list of problems, or prints "F-Droid metadata OK".
 """
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GRADLE = ROOT / "android/app/build.gradle.kts"
@@ -152,9 +159,46 @@ def check_listing(code):
                 problem(f"listing: images/{d}/{f.name} isn't a PNG or JPEG")
 
 
+APP_ID = RECIPE.stem
+
+
+def check_recipe_format():
+    """The recipe must go into fdroiddata unchanged, so it has to be in F-Droid's own format."""
+    recipe = RECIPE.read_text()
+    for n, line in enumerate(recipe.splitlines(), 1):
+        if line.lstrip().startswith("#"):
+            problem(f"recipe line {n}: comments aren't allowed (F-Droid's formatter removes them); "
+                    "put notes in docs/fdroid/README.md")
+    fdroid = shutil.which("fdroid")
+    if not fdroid:
+        print("(fdroid not installed: skipping F-Droid's own lint and formatter)")
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = pathlib.Path(tmp)
+        (repo / "metadata").mkdir()
+        (repo / "config").mkdir()
+        copy = repo / "metadata" / RECIPE.name
+        copy.write_text(recipe)
+        # fdroiddata keeps its list of categories in config/categories.yml; list the recipe's own here so
+        # lint judges everything else. (Both categories it uses are on f-droid.org.)
+        cats = re.findall(r"^\s+-\s+(.+?)\s*$", recipe.split("Categories:", 1)[1].split("\n\n", 1)[0], re.M)
+        (repo / "config" / "categories.yml").write_text("".join(f"{c}:\n  name: {c}\n" for c in cats))
+        (repo / "config.yml").write_text("repo_url: https://example.invalid/repo\n")
+        lint = subprocess.run([fdroid, "lint", "-f", APP_ID], cwd=repo, capture_output=True, text=True)
+        for line in (lint.stdout + lint.stderr).splitlines():
+            if line.startswith(APP_ID + ":"):
+                problem(f"fdroid lint: {line[len(APP_ID) + 1:].strip()}")
+        if lint.returncode and not any(p.startswith("fdroid lint") for p in problems):
+            problem(f"fdroid lint failed: {(lint.stderr or lint.stdout).strip()[-300:]}")
+        subprocess.run([fdroid, "rewritemeta", APP_ID], cwd=repo, capture_output=True, text=True)
+        if copy.read_text() != recipe:
+            problem("recipe: `fdroid rewritemeta` would reformat it; copy the formatter's output back")
+
+
 def main():
     code = check_version()
     check_listing(code)
+    check_recipe_format()
     if problems:
         print("F-Droid metadata problems:")
         for p in problems:
