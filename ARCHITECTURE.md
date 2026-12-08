@@ -13,11 +13,11 @@ and a small responsive web reader for phones and tablets).
 | Target hardware | Everything from a Raspberry Pi 4 (4 GB) to a desktop PC. Memory use must stay low and nothing may require a JVM or Python runtime. |
 | Library size | 50,000+ books. Every list is paginated or virtualised, every filter column is indexed, and all heavy work runs in background jobs. |
 | Single or multi-user | Multi-user. The first account is an admin. Admins manage downloads, indexers and settings; regular users read. Each user has library access, an age-rating cap and label rules. |
-| Licence | **MIT** for this project. All dependencies are MIT/Apache-2.0/BSD/Zlib/public domain, except the RAR decoder (see below). No GPL code is used, so nothing from Mylar3 is copied. |
+| Licence | **Apache 2.0** for this project (MIT up to release 0.1.1). All dependencies are MIT/Apache-2.0/BSD/Zlib/public domain, except the RAR decoder (see below). No GPL code is used, so nothing from Mylar3 is copied. |
 
 **Licence note (please read):** RAR/CBR support uses the `unrar` crate, which compiles RARLAB's freeware
 UnRAR source. Its licence allows free use and redistribution for *extraction*, but forbids using it to
-build a RAR *compressor*. It does **not** turn this project into GPL, and the rest stays MIT. If you'd rather
+build a RAR *compressor*. It does **not** turn this project into GPL, and the rest stays Apache 2.0. If you'd rather
 avoid it, CBR support can be switched off at build time, and ComicsCache can convert CBR to CBZ once on a
 machine that has it.
 

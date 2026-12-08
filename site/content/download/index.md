@@ -106,4 +106,4 @@ Every change to the app also builds a test APK on GitHub. Open the [Android app 
 
 ## Source code
 
-ComicsCache is free and open source under the MIT licence. The source code, the issue tracker and every release are on [GitHub]({{repo}}).
+ComicsCache is free and open source under the Apache 2.0 licence. The source code, the issue tracker and every release are on [GitHub]({{repo}}).

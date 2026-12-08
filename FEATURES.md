@@ -220,6 +220,8 @@ outside service or device (no account, hardware or network was available) · ☐
   confirmation; removals go to the trash.
 - ☑ Secrets encrypted at rest (ChaCha20-Poly1305), passwords and API keys hashed, logs redacted (URLs in logs and errors lose their query string and any `user:password@`).
 - ☑ Clear error messages and structured JSON-lines logs with rotation.
+- ☑ Licence: Apache 2.0 (`LICENSE`, with `NOTICE` shipped in every release archive and the Windows installer).
+  Releases up to 0.1.1 were MIT. A test keeps `LICENSE`, `Cargo.toml` and the F-Droid recipe in step.
 
 ## Deliverables
 - ☑ Source in a Git repository · ☑ README with install steps and screenshots · ☑ this checklist ·

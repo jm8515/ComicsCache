@@ -130,7 +130,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p "dist/${{ matrix.asset }}"
-          cp "target/release/${{ matrix.exe }}" LICENSE README.md "dist/${{ matrix.asset }}/"
+          cp "target/release/${{ matrix.exe }}" LICENSE NOTICE README.md "dist/${{ matrix.asset }}/"
           cd dist
           if [ "$RUNNER_OS" = "Windows" ]; then
             7z a -tzip "${{ matrix.asset }}.zip" "${{ matrix.asset }}" > /dev/null
@@ -242,7 +242,7 @@ jobs:
             org.opencontainers.image.title=ComicsCache
             org.opencontainers.image.version=${{ needs.version.outputs.version }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.licenses=Apache-2.0
           outputs: ${{ env.PUBLISH == 'true' && format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', env.IMAGE) || 'type=cacheonly' }}
           cache-from: type=gha,scope=docker-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=docker-${{ matrix.arch }}

@@ -11,7 +11,7 @@ F-Droid builds apps itself, from this repository's source, and signs them with i
 
 ## Why the app qualifies
 
-- Free software: the app is MIT, and its one native library, libarchive (the CBR reader), is BSD and built from
+- Free software: the app is Apache-2.0, and its one native library, libarchive (the CBR reader), is BSD and built from
   source as a git submodule. No prebuilt binaries are used; the Gradle wrapper jar is replaced by F-Droid's own.
 - Every library comes from Maven Central or Google's Maven repository and is Apache-2.0: AndroidX, Jetpack
   Compose, Kotlin coroutines and serialization, OkHttp and Coil.
