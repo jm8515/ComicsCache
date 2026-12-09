@@ -1,0 +1,72 @@
+# Snap of the ComicsCache desktop app. See packaging/README.md for building it and for putting it in the Snap Store.
+#
+#   snapcraft pack                       # needs snapd and LXD, or Multipass
+#   sudo snap install --dangerous ./comicscache_*.snap
+#   sudo snap connect comicscache:removable-media   # only for libraries on USB drives or under /mnt, /media
+name: comicscache
+base: core24
+# The name, summary, description and icon come from the AppStream file; the version from Cargo.toml.
+adopt-info: comicscache
+grade: stable
+confinement: strict
+# MIT, plus the UnRAR source built in for CBR files, which has its own freeware licence (packaging/README.md).
+license: MIT AND Proprietary
+# Store and software-centre icon; also used for the menu entry.
+icon: packaging/linux/icons/256/app.comicscache.ComicsCache.png
+
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  comicscache:
+    command: bin/comicscache
+    # Window, GPU, fonts, Wayland and X11 come from the GNOME extension's content snap.
+    extensions: [gnome]
+    common-id: app.comicscache.ComicsCache
+    desktop: usr/share/applications/app.comicscache.ComicsCache.desktop
+    plugs:
+      # Library metadata, indexers, download clients, the torrent client and the library server on port 8585
+      - network
+      - network-bind
+      # Comic folders: home is connected on install; USB drives, /media and /mnt need removable-media.
+      - home
+      - removable-media
+
+parts:
+  comicscache:
+    plugin: rust
+    source: .
+    # The toolchain comes from the rust-deps part below. "none" stops the plugin calling rustup when it pulls,
+    # which runs before rust-deps is built.
+    rust-channel: none
+    after: [rust-deps]
+    build-packages:
+      # unrar's C++ source and the bundled SQLite are compiled by the cc crate.
+      - g++
+      - pkg-config
+    override-pull: |
+      craftctl default
+      craftctl set version="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -1)"
+    override-build: |
+      craftctl default
+      install -Dm644 packaging/linux/app.comicscache.ComicsCache.desktop \
+        -t "$CRAFT_PART_INSTALL/usr/share/applications/"
+      install -Dm644 packaging/linux/app.comicscache.ComicsCache.metainfo.xml \
+        -t "$CRAFT_PART_INSTALL/usr/share/metainfo/"
+      for size in 64 128 256 512; do
+        install -Dm644 "packaging/linux/icons/$size/app.comicscache.ComicsCache.png" \
+          "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/${size}x${size}/apps/app.comicscache.ComicsCache.png"
+      done
+    parse-info:
+      - usr/share/metainfo/app.comicscache.ComicsCache.metainfo.xml
+
+  # Installs the current stable Rust (the program needs a newer one than Ubuntu 24.04 ships) with the official
+  # rustup installer into $HOME/.cargo, which the rust plugin puts on PATH. Nothing from here goes into the snap.
+  rust-deps:
+    plugin: nil
+    build-packages:
+      - curl
+    override-build: |
+      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+      "$HOME/.cargo/bin/rustc" --version

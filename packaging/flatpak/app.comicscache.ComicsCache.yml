@@ -1,0 +1,69 @@
+# Flatpak manifest for the ComicsCache desktop app. Builds the program from this checkout, offline, as Flathub
+# does. See packaging/README.md for how to build it, and for why this file can't be the one sent to Flathub.
+#
+#   python3 flatpak-cargo-generator.py Cargo.lock -o packaging/flatpak/cargo-sources.json
+#   flatpak-builder --user --install --force-clean --install-deps-from=flathub build-flatpak \
+#     packaging/flatpak/app.comicscache.ComicsCache.yml
+#   flatpak run app.comicscache.ComicsCache
+id: app.comicscache.ComicsCache
+runtime: org.freedesktop.Platform
+runtime-version: "26.08"
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: comicscache
+
+finish-args:
+  # The window: Wayland first, X11 when there is no Wayland, and the GPU for drawing (OpenGL).
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  # Metadata lookups, indexers, download clients, the built-in torrent client and the library server
+  # (port 8585) that the Android app, OPDS and KOReader connect to.
+  - --share=network
+  # Comic libraries are whole folder trees that the app scans, watches and files new downloads into, so a
+  # file picker grant per file isn't enough. Home, plus the usual places for USB drives and NAS mounts.
+  - --filesystem=home
+  - --filesystem=/media
+  - --filesystem=/run/media
+  - --filesystem=/mnt
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+
+modules:
+  - name: comicscache
+    buildsystem: simple
+    build-options:
+      env:
+        # flatpak-cargo-generator's sources unpack the crates under cargo/vendor and point Cargo at them.
+        CARGO_HOME: /run/build/comicscache/cargo
+        CARGO_NET_OFFLINE: "true"
+    build-commands:
+      - cargo --offline build --release --locked
+      - install -Dm755 target/release/comicscache -t /app/bin/
+      - install -Dm644 packaging/linux/app.comicscache.ComicsCache.desktop -t /app/share/applications/
+      - install -Dm644 packaging/linux/app.comicscache.ComicsCache.metainfo.xml -t /app/share/metainfo/
+      - |
+        for size in 64 128 256 512; do
+          install -Dm644 "packaging/linux/icons/$size/app.comicscache.ComicsCache.png" \
+            "/app/share/icons/hicolor/${size}x${size}/apps/app.comicscache.ComicsCache.png"
+        done
+      - install -Dm644 LICENSE -t /app/share/licenses/app.comicscache.ComicsCache/
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - .git
+          - target
+          - android
+          - site
+          - docker
+          - docs
+          - fastlane
+          - build-flatpak
+          - .flatpak-builder
+      # Made from Cargo.lock by flatpak-cargo-generator (not kept in git: it changes with every dependency
+      # update). The Flatpak workflow makes it before each build.
+      - cargo-sources.json
