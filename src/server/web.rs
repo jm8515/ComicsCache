@@ -76,6 +76,8 @@ input[type=checkbox]{accent-color:var(--md-sys-color-primary)}
 .msg{margin:var(--space-3) 0;padding:var(--space-3) var(--space-4);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-sm);background:var(--md-sys-color-tertiary-container);color:var(--md-sys-color-on-tertiary-container)}
 .msg.err{background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}
 .cdx-theme{font:var(--type-label);color:var(--paper-50);display:flex;gap:var(--space-2);align-items:center;text-transform:uppercase;letter-spacing:var(--tracking-label)}
+.cdx-theme select{padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);border:var(--border-thin) solid var(--border-ink);background:var(--surface-card);color:var(--text-primary);font:var(--type-body);text-transform:none;letter-spacing:normal}
+option{background:var(--surface-card);color:var(--text-primary)}option:checked{background:var(--accent-secondary);color:var(--text-on-yellow)}
 @media(max-width:760px){.frow{grid-template-columns:1fr}main{padding:var(--space-5)}}
 </style>
 <script type="module">
@@ -291,6 +293,20 @@ mod tests {
         assert!(super::design_system("fonts/../../Cargo.toml").is_none());
         let style = &super::PAGE[super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
         assert!(!style.contains('#') || !style.chars().collect::<Vec<_>>().windows(4).any(|w| w[0] == '#' && w[1..].iter().all(|c| c.is_ascii_hexdigit())), "raw hex colour in page CSS");
+    }
+
+    #[test]
+    fn dropdown_options_name_their_colours() {
+        // The header's theme picker inherited the chrome's light text, and the browser drew its open list and
+        // chosen option in system colours: in Noir the chosen option was unreadable. Options now use the
+        // card surface, and the chosen one the yellow highlight with its ink text.
+        let style = &super::PAGE[super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
+        let rule = |sel: &str| style.split(&format!("{sel}{{")).nth(1).map(|r| r.split('}').next().unwrap().to_string()).unwrap_or_default();
+        assert!(rule(".cdx-theme select").contains("color:var(--text-primary)"), "{style}");
+        assert!(rule(".cdx-theme select").contains("background:var(--surface-card)"));
+        assert!(rule("option").contains("color:var(--text-primary)"));
+        let checked = rule("option:checked");
+        assert!(checked.contains("background:var(--accent-secondary)") && checked.contains("color:var(--text-on-yellow)"), "{checked}");
     }
 
     #[test]
