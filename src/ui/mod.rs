@@ -144,6 +144,7 @@ pub struct App {
 
 impl App {
     pub fn new(cc: &eframe::CreationContext, core: CoreRef, screenshot: Option<PathBuf>, server_status: String) -> App {
+        widgets::install_fonts(&cc.egui_ctx);
         apply_theme(&cc.egui_ctx, &core.settings().ui_theme);
         let users = crate::auth::list_users(&core.db);
         let wanted: Option<i64> = core.db.setting("desktop_user_id").and_then(|v| v.parse().ok());
@@ -452,7 +453,7 @@ impl App {
                         self.go_back();
                     }
                     ui.label(RichText::new("📖").color(pal().accent).size(20.0));
-                    ui.label(RichText::new("COMICSCACHE").strong().size(20.0).color(pal().accent));
+                    ui.label(RichText::new("COMICSCACHE").font(widgets::display_font(24.0)).color(pal().accent));
                     ui.add_space(24.0);
                     let resp = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(t("search.hint")).desired_width(360.0).margin(egui::vec2(10.0, 6.0)));
                     if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !self.search.trim().is_empty() {

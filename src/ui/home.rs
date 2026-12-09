@@ -61,7 +61,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     egui::ScrollArea::vertical().id_salt("home").auto_shrink([false, false]).show(ui, |ui| {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("{}, {}", t("home.welcome"), app.user.username)).size(24.0).strong().color(pal().text));
+            ui.label(RichText::new(format!("{}, {}", t("home.welcome"), app.user.username)).font(crate::ui::widgets::display_font(30.0)).color(pal().text));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let s = &app.home.stats;
                 ui.label(RichText::new(format!("{} {} · {} {} · {} {} · {}", s.series, t("stats.series"), s.books, t("stats.books"), s.wanted, t("stats.wanted"), crate::repo::human_size(s.bytes))).color(pal().muted));

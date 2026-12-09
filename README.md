@@ -154,6 +154,12 @@ Light, Noir, Steel, Bolt, Knight, Wildcard, Tycoon and Carnival. Pick the deskto
 remembers its own choice). The reader stays dark in every theme. Text on the ink sidebar and top bar uses
 ComiDex `paper-50`, so it stays readable in the dark themes (Noir, Knight, Wildcard and Tycoon) too.
 
+The ComiDex fonts (Bangers for headings and buttons, Archivo for text, Space Mono for numbers and paths) and the
+Lucide icons are built into the program, so nothing needs installing. The desktop window draws with them directly
+(on Windows and Linux alike), and the web app and the website serve their own copies instead of loading them from
+Google Fonts, so they still show offline, in Docker without internet access, and in browsers that block Google
+Fonts (uBlock Origin, Brave, Helium). The files and their licences (SIL OFL 1.1 and ISC) are in `assets/`.
+
 Every action is a ComiDex button, never a bare text link: a chunky ink border, a hard ink shadow that grows
 when you hover and drops when you press, and uppercase labels. There are five kinds, the same on every
 platform: **primary** (red, the one main action of a screen), **secondary** (yellow, also used while jobs are

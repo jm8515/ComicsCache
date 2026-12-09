@@ -202,6 +202,9 @@ outside service or device (no account, hardware or network was available) · ☐
   (a test checks the contrast in all 8). The window, web app and Android sign-in show the ComicsCache name.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
+- ☑ ComiDex fonts built in: the desktop window draws with Bangers, Archivo and Space Mono (not egui's default
+  font), and the web app, Docker image and website serve the fonts and Lucide icons themselves instead of from
+  Google Fonts and unpkg, so blockers and offline use don't drop them. Licences ship as `FONT-LICENSES.txt`.
 - ☑ One name everywhere: the program, binary, Android app (`app.comicscache.android`), Docker image and user,
   Podman unit, log files, OPDS ids and environment variables are all ComicsCache. Installs from before the rename
   keep working: `COMICCOLLECT_*` variables are still read, an old `comiccollect.db` (and its logs) is renamed on
