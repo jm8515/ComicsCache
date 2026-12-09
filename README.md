@@ -152,7 +152,8 @@ newsprint paper, thick black ink borders, hard offset shadows and four-colour co
 Light, Noir, Steel, Bolt, Knight, Wildcard, Tycoon and Carnival. Pick the desktop theme under
 **Settings › Interface › Theme**. In the web app, use the **Theme** menu in the top bar (each browser
 remembers its own choice). The reader stays dark in every theme. Text on the ink sidebar and top bar uses
-ComiDex `paper-50`, so it stays readable in the dark themes (Noir, Knight, Wildcard and Tycoon) too.
+ComiDex `paper-50`, so it stays readable in the dark themes (Noir, Knight, Wildcard and Tycoon) too. In an open
+dropdown, the chosen option sits on the yellow highlight in ink text in every theme, on the desktop and on the web.
 
 The ComiDex fonts (Bangers for headings and buttons, Archivo for text, Space Mono for numbers and paths) and the
 Lucide icons are built into the program, so nothing needs installing. The desktop window draws with them directly

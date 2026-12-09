@@ -128,7 +128,9 @@ pub fn apply_theme(ctx: &egui::Context, theme: &str) {
     v.faint_bg_color = p.sunken;
     v.code_bg_color = p.sunken;
     v.hyperlink_color = p.accent;
-    v.override_text_color = Some(p.text);
+    // No `override_text_color`: egui bakes it into every label, so the ink text a selected or pressed
+    // widget asks for (`on_highlight`) was ignored and dark themes drew light text on the yellow highlight,
+    // e.g. the chosen option of an open dropdown in Noir. Text takes each widget state's `fg_stroke` instead.
     v.warn_fg_color = p.warn;
     v.error_fg_color = p.bad;
     v.selection.bg_fill = p.highlight;
@@ -632,6 +634,51 @@ mod theme_text_tests {
             }
         }
         assert!(bare.is_empty(), "bold text without a colour (unreadable in dark themes): {bare:?}");
+    }
+
+    /// WCAG contrast ratio of two colours.
+    fn contrast(a: egui::Color32, b: egui::Color32) -> f32 {
+        let lin = |c: u8| {
+            let c = c as f32 / 255.0;
+            if c <= 0.03928 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+        };
+        let l = |c: egui::Color32| 0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b());
+        let (x, y) = (l(a), l(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    /// The text egui really draws on a widget in a given state: the override when one is set, else the state's.
+    fn drawn_text(v: &egui::Visuals, state_fg: egui::Color32) -> egui::Color32 {
+        v.override_text_color.unwrap_or(state_fg)
+    }
+
+    /// Open a dropdown (the theme picker in Settings → Interface, sort, filters…) and the chosen option sits
+    /// on the yellow highlight. In Noir its light text vanished there; every theme must keep it readable, and
+    /// the hovered and plain options too.
+    #[test]
+    fn dropdown_options_read_in_every_theme() {
+        let ctx = egui::Context::default();
+        let mut bad = Vec::new();
+        for (id, name, _) in crate::design::THEMES {
+            super::apply_theme(&ctx, id);
+            let v = ctx.global_style().visuals.clone();
+            let w = &v.widgets;
+            let cases = [
+                ("selected option", v.selection.bg_fill, drawn_text(&v, v.selection.stroke.color)),
+                ("hovered option", w.hovered.weak_bg_fill, drawn_text(&v, w.hovered.fg_stroke.color)),
+                ("pressed option", w.active.weak_bg_fill, drawn_text(&v, w.active.fg_stroke.color)),
+                ("open dropdown button", w.open.weak_bg_fill, drawn_text(&v, w.open.fg_stroke.color)),
+                ("plain option", v.window_fill, drawn_text(&v, w.inactive.fg_stroke.color)),
+                ("label", v.panel_fill, drawn_text(&v, w.noninteractive.fg_stroke.color)),
+            ];
+            for (what, bg, fg) in cases {
+                let r = contrast(fg, bg);
+                if r < 4.5 {
+                    bad.push(format!("{name} {what}: {r:.1}:1 ({fg:?} on {bg:?})"));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "unreadable text: {bad:#?}");
     }
 
     #[test]

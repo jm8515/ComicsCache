@@ -199,7 +199,8 @@ outside service or device (no account, hardware or network was available) · ☐
   folder's `i18n` folder. A test checks every key has English text.
 - ☑ ComiDex design system: one set of tokens styles the desktop window, the web app and the Android app, with 8
   switchable themes. Sidebar and top-bar text uses `paper-50`, so it reads in Noir and the other dark themes
-  (a test checks the contrast in all 8). The window, web app and Android sign-in show the ComicsCache name.
+  (a test checks the contrast in all 8). Dropdown options, including the chosen one on the yellow highlight, pass
+  WCAG AA contrast in all 8 themes on the desktop (tested) and use themed colours on the web. The window, web app and Android sign-in show the ComicsCache name.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
 - ☑ ComiDex fonts built in: the desktop window draws with Bangers, Archivo and Space Mono (not egui's default
