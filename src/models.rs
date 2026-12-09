@@ -287,6 +287,9 @@ pub struct ReadList {
     pub name: String,
     pub summary: String,
     pub book_count: i64,
+    /// Entries of an imported .cbl list, owned or not (0 for lists made by hand).
+    #[serde(default)]
+    pub entry_count: i64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -13,6 +13,12 @@ pub fn admin_js() -> Reply {
 
 const ADMIN_JS: &str = include_str!("web_admin.js");
 
+pub fn lists_js() -> Reply {
+    Reply::text(200, "text/javascript; charset=utf-8", LISTS_JS.to_string()).with_header("Cache-Control", "no-cache")
+}
+
+const LISTS_JS: &str = include_str!("web_lists.js");
+
 const PAGE: &str = r##"<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -73,6 +79,10 @@ input[type=checkbox]{accent-color:var(--md-sys-color-primary)}
 .acts{display:flex;gap:var(--space-3);flex-wrap:wrap;margin-top:var(--space-4)}
 .helpbtn{color:var(--md-sys-color-on-tertiary-container);border:var(--border-thin) solid var(--border-ink);background:var(--md-sys-color-tertiary-container);border-radius:var(--radius-sm);padding:var(--space-3) var(--space-4);display:inline-block;font:var(--type-label);letter-spacing:var(--tracking-label);text-transform:uppercase}
 .danger{color:var(--danger)}.ok{color:var(--success)}
+table.rl{width:100%;border-collapse:collapse;font:var(--type-body)}table.rl th{text-align:left;font:var(--type-label);letter-spacing:var(--tracking-label);text-transform:uppercase;padding:var(--space-3);border-bottom:var(--border-base) solid var(--border-ink)}
+table.rl td{padding:var(--space-3);border-bottom:1px solid var(--border-soft);vertical-align:middle}table.found{width:100%;border-collapse:collapse}table.found td{padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--border-soft);word-break:break-word}
+.tag{display:inline-block;padding:var(--space-1) var(--space-3);border-radius:var(--radius-pill);border:var(--border-thin) solid var(--border-ink);font:var(--type-label);letter-spacing:var(--tracking-label);text-transform:uppercase}
+.tag{background:var(--surface-card)}.tag.own{color:var(--success)}.tag.miss{color:var(--danger)}
 .msg{margin:var(--space-3) 0;padding:var(--space-3) var(--space-4);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-sm);background:var(--md-sys-color-tertiary-container);color:var(--md-sys-color-on-tertiary-container)}
 .msg.err{background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}
 .cdx-theme{font:var(--type-label);color:var(--paper-50);display:flex;gap:var(--space-2);align-items:center;text-transform:uppercase;letter-spacing:var(--tracking-label)}
@@ -88,7 +98,7 @@ const $=s=>document.querySelector(s);const app=$('#app');let me=null;
 async function api(p,o={}){const r=await fetch(p,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},o));if(r.status==401){location.hash='#/login';throw 'auth'}if(!r.ok){let e=await r.json().catch(()=>({error:r.statusText}));throw e.error}return r.status==204?null:r.json()}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const HELP_URL='__HELP_URL__';function helpUrl(id){return HELP_URL+'/wiki/'+(id&&id!='overview'?id.replace(/_/g,'-')+'/':'')}
-function header(q=''){const h=location.hash;const on=p=>h.startsWith(p)?'class=on':'';return `<header><a href="#/"><b>ComicsCache</b></a><input id=q placeholder="Search" value="${esc(q)}" onkeydown="if(event.key=='Enter')location.hash='#/browse?q='+encodeURIComponent(this.value)"><nav><a ${on('#/browse')} href="#/browse">Browse</a>${me&&me.is_admin?`<a ${on('#/settings')} href="#/settings">Settings</a>`:''}<a href="${helpUrl()}" target=_blank rel=noopener>Help ↗</a><a href="javascript:logout()">Sign out</a></nav>${themePicker()}</header>`}
+function header(q=''){const h=location.hash;const on=p=>h.startsWith(p)?'class=on':'';return `<header><a href="#/"><b>ComicsCache</b></a><input id=q placeholder="Search" value="${esc(q)}" onkeydown="if(event.key=='Enter')location.hash='#/browse?q='+encodeURIComponent(this.value)"><nav><a ${on('#/browse')} href="#/browse">Browse</a><a ${on('#/lists')} href="#/lists">Read lists</a>${me&&me.is_admin?`<a ${on('#/settings')} href="#/settings">Settings</a>`:''}<a href="${helpUrl()}" target=_blank rel=noopener>Help ↗</a><a href="javascript:logout()">Sign out</a></nav>${themePicker()}</header>`}
 function themePicker(){const c=window.cdx;if(!c)return '';return `<label class=cdx-theme>Theme <select onchange="cdx.setTheme(this.value)">${c.THEMES.map(t=>`<option value="${t.id}" ${t.id==c.getTheme()?'selected':''}>${t.name}</option>`).join('')}</select></label>`}
 window.addEventListener('cdx-ready',()=>{const h=document.querySelector('header');if(h&&!h.querySelector('.cdx-theme'))h.insertAdjacentHTML('beforeend',themePicker())});
 function bookCard(c){const b=c.book,p=c.progress;const pct=p?(p.completed?100:Math.round(100*(p.page+1)/Math.max(1,b.page_count))):0;
@@ -188,9 +198,9 @@ function eturn(forward){if(!E)return;const k=E.k+(forward?1:-1);
 async function route(){const h=location.hash.slice(1)||'/';const [path,query]=h.split('?');const qs=new URLSearchParams(query||'');const parts=path.split('/').filter(Boolean);
  if(parts[0]!='read'){R=null;E=null;bareOn=false;document.onkeydown=null;fullscreen(false)}
  try{if(parts[0]=='login')return loginView();if(!me)me=await api('/api/v2/me');
-  if(!parts.length)return home();if(parts[0]=='browse')return browse(qs);if(parts[0]=='series')return series(parts[1]);if(parts[0]=='read')return reader(parts[1],qs);if(parts[0]=='help'){location.replace(helpUrl(parts[1]));return}if(parts[0]=='settings')return settingsPage(parts[1]||'server',parts[2])}
+  if(!parts.length)return home();if(parts[0]=='browse')return browse(qs);if(parts[0]=='series')return series(parts[1]);if(parts[0]=='read')return reader(parts[1],qs);if(parts[0]=='lists')return readlistsPage(parts[1],qs);if(parts[0]=='help'){location.replace(helpUrl(parts[1]));return}if(parts[0]=='settings')return settingsPage(parts[1]||'server',parts[2])}
  catch(e){if(e!='auth')app.innerHTML=header()+`<main><p>${esc(e)}</p></main>`}}
-</script><script src="/admin.js"></script></body></html>"##;
+</script><script src="/admin.js"></script><script src="/lists.js"></script></body></html>"##;
 
 /// Serves the ComiDex design-system files the page loads (`/design-system/...`).
 pub fn design_system(path: &str) -> Option<Reply> {

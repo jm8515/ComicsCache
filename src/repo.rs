@@ -604,8 +604,8 @@ pub fn collections_of_series(db: &Db, series_id: i64) -> Vec<i64> {
 
 pub fn readlists(db: &Db) -> Vec<ReadList> {
     db.with(|c| {
-        let mut st = c.prepare("SELECT r.id,r.name,r.summary,(SELECT COUNT(*) FROM readlist_books rb WHERE rb.readlist_id=r.id) FROM readlists r ORDER BY r.name COLLATE NOCASE")?;
-        let v = st.query_map([], |r| Ok(ReadList { id: r.get(0)?, name: r.get(1)?, summary: r.get(2)?, book_count: r.get(3)? }))?.collect::<Result<_, _>>()?;
+        let mut st = c.prepare("SELECT r.id,r.name,r.summary,(SELECT COUNT(*) FROM readlist_books rb WHERE rb.readlist_id=r.id),(SELECT COUNT(*) FROM readlist_entries re WHERE re.readlist_id=r.id) FROM readlists r ORDER BY r.name COLLATE NOCASE")?;
+        let v = st.query_map([], |r| Ok(ReadList { id: r.get(0)?, name: r.get(1)?, summary: r.get(2)?, book_count: r.get(3)?, entry_count: r.get(4)? }))?.collect::<Result<_, _>>()?;
         Ok(v)
     })
     .unwrap_or_default()
@@ -620,13 +620,13 @@ pub fn readlists_for(db: &Db, access: &Access) -> Vec<ReadList> {
     let hidden: Vec<String> = access.hide.iter().filter(|r| r.field == crate::groups::RuleField::ReadList).map(|r| r.value.parse::<i64>().unwrap_or(-1).to_string()).collect();
     let not_hidden = if hidden.is_empty() { String::new() } else { format!(" AND rl.id NOT IN ({})", hidden.join(",")) };
     let sql = format!(
-        "SELECT rl.id,rl.name,rl.summary,(SELECT COUNT(*) FROM readlist_books rb JOIN books b ON b.id=rb.book_id JOIN series s ON s.id=b.series_id WHERE rb.readlist_id=rl.id AND {}) FROM readlists rl WHERE {}{not_hidden} ORDER BY rl.name COLLATE NOCASE",
+        "SELECT rl.id,rl.name,rl.summary,(SELECT COUNT(*) FROM readlist_books rb JOIN books b ON b.id=rb.book_id JOIN series s ON s.id=b.series_id WHERE rb.readlist_id=rl.id AND {}),(SELECT COUNT(*) FROM readlist_entries re WHERE re.readlist_id=rl.id) FROM readlists rl WHERE {}{not_hidden} ORDER BY rl.name COLLATE NOCASE",
         access.book_sql(),
         access.readlist_sql()
     );
     db.with(|c| {
         let mut st = c.prepare(&sql)?;
-        let v = st.query_map([], |r| Ok(ReadList { id: r.get(0)?, name: r.get(1)?, summary: r.get(2)?, book_count: r.get(3)? }))?.collect::<Result<_, _>>()?;
+        let v = st.query_map([], |r| Ok(ReadList { id: r.get(0)?, name: r.get(1)?, summary: r.get(2)?, book_count: r.get(3)?, entry_count: r.get(4)? }))?.collect::<Result<_, _>>()?;
         Ok(v)
     })
     .unwrap_or_default()
@@ -658,7 +658,11 @@ pub fn add_to_readlist(db: &Db, readlist_id: i64, book_id: i64) -> DbResult<()> 
 }
 
 pub fn remove_from_readlist(db: &Db, readlist_id: i64, book_id: i64) -> DbResult<()> {
-    db.with(|c| c.execute("DELETE FROM readlist_books WHERE readlist_id=?1 AND book_id=?2", [readlist_id, book_id]))?;
+    db.with(|c| {
+        c.execute("DELETE FROM readlist_books WHERE readlist_id=?1 AND book_id=?2", [readlist_id, book_id])?;
+        // An imported list drops the entry too, so the book doesn't link straight back in.
+        c.execute("DELETE FROM readlist_entries WHERE readlist_id=?1 AND book_id=?2", [readlist_id, book_id])
+    })?;
     bump_version();
     Ok(())
 }
