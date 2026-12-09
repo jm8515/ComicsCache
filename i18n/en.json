@@ -452,6 +452,12 @@
   "set.translations": "Add translations as JSON files in",
   "set.update_check": "Check for updates daily",
   "set.update_url": "Update feed",
+  "set.start_at_login": "Start when I sign in",
+  "set.start_at_login_help": "Opens ComicsCache when you sign in to this computer, so the server and downloads are always running",
+  "set.start_in_tray": "Start in the tray",
+  "set.start_in_tray_help": "At sign-in, stay as an icon in the notification area instead of opening the window",
+  "set.close_to_tray": "Closing keeps it running",
+  "set.close_to_tray_help": "Closing the window hides it in the notification area; the server and downloads keep going. Quit from the tray icon",
   "set.url": "Address",
   "set.use_trash": "Use the trash bin",
   "set.use_trash_help": "Deleted files can be restored until the trash is emptied",
@@ -529,5 +535,7 @@
   "rule.series": "Series",
   "rule.series_type": "Type",
   "rule.tag": "Tag",
-  "rule.title": "Hide or allow comics"
+  "rule.title": "Hide or allow comics",
+  "tray.open": "Open ComicsCache",
+  "tray.quit": "Quit"
 }

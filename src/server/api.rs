@@ -1232,7 +1232,14 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                 }
             }
             let st: crate::settings::AppSettings = serde_json::from_value(v).map_err(bad)?;
+            let old = core.settings();
+            let startup_changed = (old.start_at_login, old.start_in_tray) != (st.start_at_login, st.start_in_tray);
             core.save_settings(st).map_err(db_err)?;
+            if startup_changed {
+                if let Err(e) = crate::sync_autostart(core) {
+                    log::warn!(target: "comicscache", "{e}");
+                }
+            }
             Ok(Reply::json(&core.settings().sanitized()))
         }
 

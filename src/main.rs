@@ -5,6 +5,7 @@
 //! ComicsCache: comic/manga/eBook library server + reader + automated downloader in one program.
 
 mod auth;
+mod autostart;
 mod barcode;
 mod ctx;
 mod db;
@@ -16,6 +17,7 @@ mod help;
 mod http;
 mod i18n;
 mod imaging;
+mod instance;
 mod jobs;
 mod legacy;
 mod logging;
@@ -43,10 +45,14 @@ struct Args {
     port: Option<u16>,
     no_sample: bool,
     page: Option<String>,
+    /// Start hidden in the notification area (the sign-in entry passes this).
+    tray: bool,
+    /// Ask a running copy to quit, then exit (the installer uses this before upgrading).
+    quit: bool,
 }
 
 fn parse_args() -> Args {
-    let mut a = Args { screenshot: None, server_only: false, data_dir: None, port: None, no_sample: false, page: None };
+    let mut a = Args { screenshot: None, server_only: false, data_dir: None, port: None, no_sample: false, page: None, tray: false, quit: false };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
         match arg.as_str() {
@@ -56,6 +62,8 @@ fn parse_args() -> Args {
             "--port" => a.port = it.next().and_then(|p| p.parse().ok()),
             "--no-sample" => a.no_sample = true,
             "--page" => a.page = it.next(),
+            "--tray" => a.tray = true,
+            "--quit" => a.quit = true,
             "--openapi" => {
                 let p = it.next().unwrap_or_else(|| "openapi.json".into());
                 std::fs::write(&p, serde_json::to_string_pretty(&server::openapi::spec()).unwrap()).expect("write the OpenAPI file");
@@ -64,10 +72,10 @@ fn parse_args() -> Args {
             }
             "--help" | "-h" => {
                 println!(
-                    "ComicsCache {}\n\nUsage: comicscache [options]\n  --server-only        run without a window (Docker, NAS, Raspberry Pi)\n  --data-dir <folder>  where the database, thumbnails and logs live\n  --port <n>           network server port (default 8585)\n  --no-sample          don't create the sample library on first start\n  --screenshot <png>   draw ~120 frames, save a picture of the window, exit
+                    "ComicsCache {}\n\nUsage: comicscache [options]\n  --server-only        run without a window (Docker, NAS, Raspberry Pi)\n  --data-dir <folder>  where the database, thumbnails and logs live\n  --port <n>           network server port (default 8585)\n  --no-sample          don't create the sample library on first start\n  --tray               start hidden in the notification area (Windows; used at sign-in)\n  --quit               ask a running ComicsCache to quit, then exit\n  --screenshot <png>   draw ~120 frames, save a picture of the window, exit
   --openapi <file>     write the REST API description (OpenAPI 3) and exit
   --page <name>        start on a page: home, browse, series:<id>, book:<id>, read:<id>,
-                       collections, readlists, downloader, jobs, settings, maintenance,\n                       user-form:<id>, group-form:<id>\n\nEnvironment: COMICSCACHE_DATA (data folder), COMICSCACHE_ADMIN_PASSWORD (first admin password);\n             the older COMICCOLLECT_* names still work",
+                       collections, readlists, downloader, jobs, settings, settings:interface, maintenance,\n                       user-form:<id>, group-form:<id>\n\nEnvironment: COMICSCACHE_DATA (data folder), COMICSCACHE_ADMIN_PASSWORD (first admin password);\n             the older COMICCOLLECT_* names still work",
                     env!("CARGO_PKG_VERSION")
                 );
                 std::process::exit(0);
@@ -79,10 +87,19 @@ fn parse_args() -> Args {
 }
 
 fn data_dir(a: &Args) -> PathBuf {
-    a.data_dir
-        .clone()
-        .or_else(|| legacy::env_var_os("DATA").map(PathBuf::from))
-        .unwrap_or_else(|| dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("ComicsCache"))
+    a.data_dir.clone().or_else(|| legacy::env_var_os("DATA").map(PathBuf::from)).unwrap_or_else(default_data_dir)
+}
+
+/// The data folder used when neither `--data-dir` nor COMICSCACHE_DATA says otherwise.
+pub fn default_data_dir() -> PathBuf {
+    dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("ComicsCache")
+}
+
+/// Adds, updates or removes the "start when I sign in" entry to match the settings.
+pub fn sync_autostart(core: &ctx::CoreRef) -> Result<(), String> {
+    let st = core.settings();
+    let custom_dir = (core.data_dir != default_data_dir()).then_some(core.data_dir.as_path());
+    autostart::apply(st.start_at_login, st.start_in_tray, custom_dir)
 }
 
 /// Creates the generated sample library and registers it.
@@ -183,6 +200,16 @@ fn main() {
         eprintln!("Can't create the data folder {}: {e}", dir.display());
         std::process::exit(1);
     }
+    if args.quit {
+        instance::quit_running(&dir, std::time::Duration::from_secs(20));
+        std::process::exit(0);
+    }
+    // One window per data folder: a second start brings the first copy's (maybe hidden) window back.
+    // Screenshots and `--page` runs are tools and checks, so they always run on their own.
+    if cfg!(feature = "desktop") && !args.server_only && args.screenshot.is_none() && args.page.is_none() && !instance::claim(&dir) {
+        println!("ComicsCache is already running; showing its window");
+        std::process::exit(0);
+    }
     logging::init(&dir.join("logs"));
     log::info!(target: "comicscache", "ComicsCache {} starting; data folder {}", env!("CARGO_PKG_VERSION"), dir.display());
     if let Some(msg) = legacy::migrate_data_dir(&dir) {
@@ -236,9 +263,17 @@ fn run_window(core: ctx::CoreRef, args: &Args, status: String) {
         persist_window: shot.is_none(),
         ..Default::default()
     };
+    // Keep the sign-in entry pointing at this program (it may have moved), except in tool runs.
+    if shot.is_none() && start_page.is_none() {
+        autostart::manage_entry();
+        if let Err(e) = sync_autostart(&core) {
+            log::warn!(target: "comicscache", "{e}");
+        }
+    }
+    let start_hidden = args.tray && shot.is_none();
     let c2 = core.clone();
     let result = eframe::run_native("ComicsCache", options, Box::new(move |cc| {
-        let mut app = ui::App::new(cc, c2, shot, status);
+        let mut app = ui::App::new(cc, c2, shot, status, start_hidden);
         if let Some(p) = start_page {
             app.start_on(&cc.egui_ctx, &p);
         }

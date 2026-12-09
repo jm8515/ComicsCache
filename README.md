@@ -56,6 +56,23 @@ The Windows installer installs for just you without an admin prompt (or for all 
 Start menu shortcut, an optional desktop shortcut and an uninstaller (Settings › Apps). Your library, settings and
 database stay in `%APPDATA%\ComicsCache`, so upgrading or uninstalling doesn't touch them.
 
+### Keep it running in the background (Windows)
+
+ComicsCache is the server for your other devices and runs your downloads, so it can keep going without its window.
+Under **Settings › Interface**:
+
+- **Start when I sign in** opens ComicsCache when you sign in to Windows (an entry under
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`; no admin needed). With **Start in the tray** (on by
+  default) it starts as an icon in the notification area instead of opening the window.
+- **Closing keeps it running** turns the window's close button into "hide": the window goes to the notification
+  area and the server, downloads, torrents and scheduled jobs keep going.
+
+Click the tray icon (or pick **Open ComicsCache** from its menu) to bring the window back, and use **Quit** in the
+menu to stop everything. Starting ComicsCache again from the Start menu while it's running also brings its window
+back instead of starting a second copy. Upgrading or uninstalling asks a running copy to quit first, and
+uninstalling removes the sign-in entry. On Linux, **Start when I sign in** adds `~/.config/autostart/comicscache.desktop`
+(there's no tray icon there, so the window opens).
+
 ### Desktop from source (Windows, macOS, Linux)
 
 1. Install Rust from <https://rustup.rs> (on Windows also install "Visual Studio Build Tools" with the C++ workload;
@@ -273,8 +290,11 @@ language under **Settings › Interface**.
 
 ```
 comicscache [--server-only] [--data-dir <folder>] [--port <n>] [--no-sample]
-             [--screenshot <file.png>] [--page <name>] [--openapi <file>]
+             [--screenshot <file.png>] [--page <name>] [--openapi <file>] [--tray] [--quit]
 ```
+
+`--tray` starts hidden in the notification area (Windows; the sign-in entry uses it). `--quit` asks a copy that's
+already running on the same data folder to quit, waits for it, and exits.
 
 `--screenshot` draws about 120 frames, saves a picture of the window and exits. `--page` opens a screen at
 start (`browse`, `series:<id>`, `read:<id>`, `downloader`, `settings`, …).
