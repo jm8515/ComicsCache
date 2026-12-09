@@ -42,6 +42,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -373,6 +374,9 @@ fun FieldEditor(f: Field, value: String, onChange: (String) -> Unit) {
         }
         else -> {
           val help = f.help?.takeIf { it.isNotBlank() }
+          val secret = f.kind == "secret"
+          // Secrets start hidden; the Show/Hide button inside the field reveals what was typed or pasted.
+          var shown by remember(f.key) { mutableStateOf(false) }
           OutlinedTextField(
             value = value,
             onValueChange = onChange,
@@ -380,7 +384,8 @@ fun FieldEditor(f: Field, value: String, onChange: (String) -> Unit) {
             supportingText = if (help != null) { { Text(help) } } else null,
             singleLine = f.kind != "multiline",
             minLines = if (f.kind == "multiline") 3 else 1,
-            visualTransformation = if (f.kind == "secret") PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+            visualTransformation = if (secret && !shown) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+            trailingIcon = if (secret) { { TextButton(onClick = { shown = !shown }) { Text(if (shown) "HIDE" else "SHOW") } } } else null,
             keyboardOptions = KeyboardOptions(
                 keyboardType = when (f.kind) {
                     "number" -> KeyboardType.Number

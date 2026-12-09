@@ -222,6 +222,8 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ Files are never changed without "Allow ComicsCache to change my files" (Settings › Safety) or an explicit
   confirmation; removals go to the trash.
 - ☑ Secrets encrypted at rest (ChaCha20-Poly1305), passwords and API keys hashed, logs redacted (URLs in logs and errors lose their query string and any `user:password@`).
+- ☑ Key and password fields accept paste (the desktop window is built with clipboard support) and have a show/hide
+  button inside the field in the desktop window, the web app and the Android app.
 - ☑ Clear error messages and structured JSON-lines logs with rotation.
 - ☑ Licence: Apache 2.0 (`LICENSE`, with `NOTICE` shipped in every release archive and the Windows installer).
   Releases up to 0.1.1 were MIT. A test keeps `LICENSE`, `Cargo.toml` and the F-Droid recipe in step.

@@ -227,6 +227,8 @@ sudo pacman -S --needed cmake base-devel   # Arch
 
 Settings are edited in the window (**Settings**) or through `PATCH /api/v2/settings`. They're stored in the
 database, and secrets (API keys, passwords) are encrypted with a key kept in `secret.key` beside it.
+Key and password fields are masked; paste into them as usual (Ctrl+V, or long-press on Android) and use the eye
+button (**Show** on Android) inside the field to check what you pasted.
 
 | Where | What |
 |---|---|
