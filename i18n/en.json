@@ -333,6 +333,8 @@
   "set.copy": "Copy",
   "set.cv_interval": "Time between ComicVine requests",
   "set.cv_key": "ComicVine API key",
+  "set.show_secret": "Show",
+  "set.hide_secret": "Hide",
   "set.cv_note": "Get a free key at comicvine.gamespot.com/api. Requests are spaced out, cached and retried with back-off so the key isn't blocked.",
   "set.delete_user": "Delete user",
   "set.dest_lib": "Put new series in",

@@ -160,8 +160,35 @@ fn text(ui: &mut egui::Ui, label: &str, v: &mut String) {
 
 fn secret(ui: &mut egui::Ui, label: &str, v: &mut String) {
     row(ui, label, |ui| {
-        ui.add(egui::TextEdit::singleline(v).password(true).desired_width(380.0));
+        secret_field(ui, label, v, 380.0);
     });
+}
+
+/// A masked text field with an eye button inside its right end that shows or hides what was typed.
+/// Whether it is revealed lives in egui's memory for this field only, so every field starts hidden.
+pub(crate) fn secret_field(ui: &mut egui::Ui, id_source: &str, v: &mut String, width: f32) -> egui::Response {
+    let id = ui.scope_id().with(("secret_reveal", id_source));
+    let mut shown = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+    const EYE: f32 = 26.0;
+    let edit = ui.add(
+        egui::TextEdit::singleline(v)
+            .id_salt(("secret_text", id_source))
+            .password(!shown)
+            .desired_width(width - EYE)
+            .vertical_align(egui::Align::Center)
+            .margin(egui::Margin { left: 4, right: EYE as i8 + 2, top: 2, bottom: 2 }),
+    );
+    let eye_rect = egui::Rect::from_min_max(egui::pos2(edit.rect.right() - EYE, edit.rect.top()), edit.rect.right_bottom()).shrink(2.0);
+    let eye = ui.put(
+        eye_rect,
+        egui::Button::new(RichText::new("👁").size(16.0).color(if shown { pal().accent } else { pal().muted })).frame(false),
+    );
+    let eye = eye.on_hover_text(t(if shown { "set.hide_secret" } else { "set.show_secret" }));
+    if eye.clicked() {
+        shown = !shown;
+        ui.data_mut(|d| d.insert_temp(id, shown));
+    }
+    edit
 }
 
 fn folder(ui: &mut egui::Ui, label: &str, v: &mut String) {
@@ -1239,5 +1266,53 @@ fn notifications_tab(app: &mut App, ui: &mut egui::Ui) {
         if keep {
             app.settings_ui.n_edit = Some(n);
         }
+    }
+}
+
+#[cfg(test)]
+mod secret_field_tests {
+    /// Without eframe's "clipboard" feature the window never reads the system clipboard, so Ctrl+V
+    /// did nothing in any field (the ComicVine API key field was where people noticed).
+    #[test]
+    fn the_window_is_built_with_clipboard_support() {
+        let cargo = include_str!("../../Cargo.toml");
+        let eframe = cargo.lines().find(|l| l.starts_with("eframe =")).unwrap();
+        assert!(eframe.contains("\"clipboard\""), "{eframe}");
+    }
+
+    fn frame(ctx: &egui::Context, events: Vec<egui::Event>, key: &mut String) -> egui::Response {
+        let mut resp = None;
+        let input = egui::RawInput { events, ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| {
+            resp = Some(super::secret_field(ui, "cv", key, 380.0));
+        });
+        out.textures_delta.clear();
+        resp.unwrap()
+    }
+
+    #[test]
+    fn a_pasted_key_lands_in_the_masked_field_and_the_eye_reveals_it() {
+        let ctx = egui::Context::default();
+        let mut key = String::new();
+        let r = frame(&ctx, vec![], &mut key);
+        ctx.memory_mut(|m| m.request_focus(r.id));
+        frame(&ctx, vec![], &mut key);
+        frame(&ctx, vec![egui::Event::Paste("abc123\n".into())], &mut key);
+        assert_eq!(key, "abc123 ", "single-line fields turn the newline into a space");
+
+        // The eye sits inside the field's right end; clicking it flips the field to plain text.
+        let r = frame(&ctx, vec![], &mut key);
+        let eye = egui::pos2(r.rect.right() - 13.0, r.rect.center().y);
+        let press = |pressed| egui::Event::PointerButton { pos: eye, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        frame(&ctx, vec![egui::Event::PointerMoved(eye)], &mut key);
+        frame(&ctx, vec![press(true)], &mut key);
+        frame(&ctx, vec![press(false)], &mut key);
+        let mut shown = false;
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            shown = ui.data(|d| d.get_temp::<bool>(ui.scope_id().with(("secret_reveal", "cv")))).unwrap_or(false);
+        });
+        out.textures_delta.clear();
+        assert!(shown, "the eye button should reveal the key");
+        assert_eq!(key, "abc123 ", "clicking the eye leaves the key alone");
     }
 }
