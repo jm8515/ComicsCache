@@ -28,6 +28,7 @@ ROOT = SITE.parent
 CONTENT = SITE / "content"
 STATIC = SITE / "static"
 DESIGN = ROOT / "src" / "design-system"
+ASSETS = ROOT / "assets"
 
 SITE_URL = "https://comicscache.app"
 REPO = "https://github.com/jm8515/ComicsCache"
@@ -470,6 +471,21 @@ def check_links(out: Path) -> list[str]:
     return bad
 
 
+def localise_comidex_css(css: str) -> str:
+    """comidex.css loads its fonts from Google Fonts and its icons from unpkg, which ad and tracker blockers and
+    offline use drop. Point those two @imports at the copies in assets/ instead (same as src/server/web.rs)."""
+    lines = []
+    for line in css.split("\n"):
+        found = re.fullmatch(r'\s*@import url\("([^"]+)"\);\s*', line)
+        url = found.group(1) if found else ""
+        if url.startswith("https://fonts.googleapis.com/"):
+            line = '@import url("../fonts/fonts.css");'
+        elif url.startswith("https://unpkg.com/lucide-static@"):
+            line = '@import url("../icons/lucide.css");'
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def build(out: Path, preview: bool, release: Path | None = None) -> None:
     global RELEASE
     RELEASE = load_release(release)
@@ -479,8 +495,12 @@ def build(out: Path, preview: bool, release: Path | None = None) -> None:
     shutil.copytree(STATIC, out, dirs_exist_ok=True)
     ds = out / "design-system"
     (ds / "css").mkdir(parents=True)
-    for name in ("index.css", "tokens.css", "comidex.css"):
+    for name in ("index.css", "tokens.css"):
         shutil.copy2(DESIGN / "css" / name, ds / "css" / name)
+    # Fonts and icons are served from the site itself (see localise_comidex_css).
+    (ds / "css" / "comidex.css").write_text(localise_comidex_css((DESIGN / "css" / "comidex.css").read_text(encoding="utf-8")), encoding="utf-8")
+    for folder in ("fonts", "icons"):
+        shutil.copytree(ASSETS / folder, ds / folder)
     shutil.copy2(DESIGN / "theme.js", ds / "theme.js")
 
     pages = [read_page(p) for p in sorted(CONTENT.rglob("*")) if p.suffix in (".md", ".html")]

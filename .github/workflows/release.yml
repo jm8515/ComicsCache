@@ -130,7 +130,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p "dist/${{ matrix.asset }}"
-          cp "target/release/${{ matrix.exe }}" LICENSE README.md "dist/${{ matrix.asset }}/"
+          cp "target/release/${{ matrix.exe }}" LICENSE assets/FONT-LICENSES.txt README.md "dist/${{ matrix.asset }}/"
           cd dist
           if [ "$RUNNER_OS" = "Windows" ]; then
             7z a -tzip "${{ matrix.asset }}.zip" "${{ matrix.asset }}" > /dev/null
