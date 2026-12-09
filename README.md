@@ -318,9 +318,10 @@ The website at <https://comicscache.app> (home page, Download page and wiki) is 
 
 ## Licence
 
-MIT (see [LICENSE](LICENSE)). The code is original. CBR support compiles RARLAB's freeware **UnRAR** source
-through the `unrar` crate. Its licence allows free use for extracting archives (not for creating RAR files) and
-does not change ComicsCache's MIT licence. No code from Komga, Mylar3 or ComicTagger is included.
+Apache License 2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). Releases up to and including 0.1.1 were
+published under the MIT licence, and stay MIT for anyone who has them. The code is original. CBR support compiles
+RARLAB's freeware **UnRAR** source through the `unrar` crate. Its licence allows free use for extracting archives
+(not for creating RAR files) and does not change ComicsCache's Apache 2.0 licence. No code from Komga, Mylar3 or ComicTagger is included.
 
 The Android app uses Jetpack Compose, OkHttp, kotlinx.serialization, Coil (Apache 2.0) and libarchive (BSD) for
 phone CBR files. libarchive's RAR readers are its own code, not RARLAB's, and are built from source with the app, so

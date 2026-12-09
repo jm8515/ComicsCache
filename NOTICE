@@ -1,0 +1,8 @@
+ComicsCache
+Copyright 2026 ComicsCache contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+Releases 0.1.1 and earlier were published under the MIT License.
+
+CBR support in the desktop app and server compiles RARLAB's freeware UnRAR source (through the unrar
+crate), which is under its own licence and may be used for extracting RAR archives only.

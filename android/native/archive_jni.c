@@ -1,6 +1,6 @@
 /*
  * JNI bridge from the Android app's Kotlin code (app.comicscache.core.format.NativeArchive)
- * to libarchive, for reading CBR (RAR 4 and RAR 5) files. MIT licence, like the rest of
+ * to libarchive, for reading CBR (RAR 4 and RAR 5) files. Apache 2.0 licence, like the rest of
  * ComicsCache; libarchive itself is under its own BSD licence (libarchive/COPYING).
  *
  * A handle is one open libarchive reader. libarchive reads an archive front to back, so the
