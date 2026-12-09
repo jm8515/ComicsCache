@@ -299,8 +299,8 @@ mod tests {
     #[test]
     fn secret_fields_have_an_eye_button_and_never_block_paste() {
         let js = super::ADMIN_JS;
-        let secret = js.lines().find(|l| l.contains("f.kind == 'secret') input =")).unwrap();
-        assert!(secret.contains("class=secret") && secret.contains("onclick=\"reveal(this)\"") && secret.contains("icon-eye"), "{secret}");
+        let field_html = js.lines().find(|l| l.contains("f.kind == 'secret') input =")).unwrap();
+        assert!(field_html.contains("class=secret") && field_html.contains("onclick=\"reveal(this)\"") && field_html.contains("icon-eye"), "{field_html}");
         assert!(js.contains("function reveal(b)") && js.contains("icon-eye-off"));
         for page in [js, super::PAGE] {
             assert!(!page.contains("onpaste") && !page.contains("'paste'") && !page.contains("\"paste\""), "something handles paste");
