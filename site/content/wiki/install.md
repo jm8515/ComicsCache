@@ -13,6 +13,15 @@ Use the installer from the [Download page](/download/#windows). It installs for 
 
 > Until the first release is published there's no installer to download yet, so build it as below.
 
+### Keep it running in the background
+
+Downloads, torrents and the server for your other devices only run while ComicsCache does. In **Settings › Interface**:
+
+- **Start when I sign in** starts ComicsCache when you sign in to Windows. With **Start in the tray** it starts as an icon in the notification area (by the clock) instead of opening the window.
+- **Closing keeps it running** makes the window's close button hide the window to that icon; everything keeps going.
+
+Click the icon, or right-click it and pick **Open ComicsCache**, to bring the window back. Right-click › **Quit** stops ComicsCache. Starting it from the Start menu while it's already running opens the running copy's window.
+
 ## Build it yourself
 
 1. Install Rust from [rustup.rs](https://rustup.rs). On Windows, also install "Visual Studio Build Tools" with the C++ workload. On Linux, install a compiler and Git:
@@ -67,4 +76,6 @@ The admin password is printed on the first start if you don't set one. Run it as
 | `--data-dir <folder>` | Keeps the database, thumbnails, logs and backups in that folder. |
 | `--port <n>` | Serves on another port than 8585. |
 | `--no-sample` | Skips the Sample Library on the first start. |
+| `--tray` | Starts hidden in the notification area (Windows). |
+| `--quit` | Asks a running ComicsCache to quit. |
 | `--help` | Lists every option. |

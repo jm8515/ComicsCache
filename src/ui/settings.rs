@@ -374,10 +374,23 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 });
                 check(ui, t("set.update_check"), &mut d.update_check, "");
                 text(ui, t("set.update_url"), &mut d.update_url);
+                if crate::autostart::SUPPORTED {
+                    check(ui, t("set.start_at_login"), &mut d.start_at_login, t("set.start_at_login_help"));
+                }
+                if super::tray::AVAILABLE {
+                    let on = d.start_at_login;
+                    row(ui, t("set.start_in_tray"), |ui| {
+                        ui.add_enabled(on, egui::Checkbox::new(&mut d.start_in_tray, RichText::new(t("set.start_in_tray_help")).color(pal().muted)));
+                    });
+                    check(ui, t("set.close_to_tray"), &mut d.close_to_tray, t("set.close_to_tray_help"));
+                }
             });
             muted(ui, format!("{} {}", t("set.translations"), app.core.data_dir.join("i18n").display()));
             if save_button(app, ui) {
                 crate::i18n::set_language(&app.core.data_dir, &app.core.settings().language);
+                if let Err(e) = crate::sync_autostart(&app.core) {
+                    app.report(Err::<String, String>(e));
+                }
             }
         }
     });
