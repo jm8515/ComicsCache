@@ -184,6 +184,12 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ Windows installer (Inno Setup): GitHub Actions builds a setup .exe with a Start menu shortcut, optional desktop
   shortcut and uninstaller, tests installing and uninstalling it, and attaches it to published releases. Not
   code-signed yet; the library in `%APPDATA%\ComicsCache` is never touched by install or uninstall.
+- ◐ Run in the background on Windows (Settings › Interface): "Start when I sign in" (a Run entry in the user's
+  registry, optionally starting hidden in the tray), and "Closing keeps it running", which hides the window to a
+  notification-area icon (Open, Quit) while the server and downloads carry on. A second start shows the running
+  copy's window instead of starting another; the installer asks a running copy to quit (`--quit`) before
+  upgrading or uninstalling and removes the sign-in entry on uninstall. Linux gets the sign-in option as an XDG
+  autostart file (no tray). Built and cross-compiled for Windows but not yet tried on a Windows desktop.
 - ◐ Docker image (amd64 + arm64 via `docker buildx`) and sample `docker-compose.yml` (not built here: no Docker
   on this machine).
 - ◐ Release workflow (`.github/workflows/release.yml`): pushing a `v*` tag builds the Windows and Linux desktop
@@ -223,7 +229,11 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ Files are never changed without "Allow ComicsCache to change my files" (Settings › Safety) or an explicit
   confirmation; removals go to the trash.
 - ☑ Secrets encrypted at rest (ChaCha20-Poly1305), passwords and API keys hashed, logs redacted (URLs in logs and errors lose their query string and any `user:password@`).
+- ☑ Key and password fields accept paste (the desktop window is built with clipboard support) and have a show/hide
+  button inside the field in the desktop window, the web app and the Android app.
 - ☑ Clear error messages and structured JSON-lines logs with rotation.
+- ☑ Licence: Apache 2.0 (`LICENSE`, with `NOTICE` shipped in every release archive and the Windows installer).
+  Releases up to 0.1.1 were MIT. A test keeps `LICENSE`, `Cargo.toml` and the F-Droid recipe in step.
 
 ## Deliverables
 - ☑ Source in a Git repository · ☑ README with install steps and screenshots · ☑ this checklist ·

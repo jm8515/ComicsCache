@@ -56,6 +56,23 @@ The Windows installer installs for just you without an admin prompt (or for all 
 Start menu shortcut, an optional desktop shortcut and an uninstaller (Settings › Apps). Your library, settings and
 database stay in `%APPDATA%\ComicsCache`, so upgrading or uninstalling doesn't touch them.
 
+### Keep it running in the background (Windows)
+
+ComicsCache is the server for your other devices and runs your downloads, so it can keep going without its window.
+Under **Settings › Interface**:
+
+- **Start when I sign in** opens ComicsCache when you sign in to Windows (an entry under
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`; no admin needed). With **Start in the tray** (on by
+  default) it starts as an icon in the notification area instead of opening the window.
+- **Closing keeps it running** turns the window's close button into "hide": the window goes to the notification
+  area and the server, downloads, torrents and scheduled jobs keep going.
+
+Click the tray icon (or pick **Open ComicsCache** from its menu) to bring the window back, and use **Quit** in the
+menu to stop everything. Starting ComicsCache again from the Start menu while it's running also brings its window
+back instead of starting a second copy. Upgrading or uninstalling asks a running copy to quit first, and
+uninstalling removes the sign-in entry. On Linux, **Start when I sign in** adds `~/.config/autostart/comicscache.desktop`
+(there's no tray icon there, so the window opens).
+
 ### Desktop from source (Windows, macOS, Linux)
 
 1. Install Rust from <https://rustup.rs> (on Windows also install "Visual Studio Build Tools" with the C++ workload;
@@ -228,6 +245,8 @@ sudo pacman -S --needed cmake base-devel   # Arch
 
 Settings are edited in the window (**Settings**) or through `PATCH /api/v2/settings`. They're stored in the
 database, and secrets (API keys, passwords) are encrypted with a key kept in `secret.key` beside it.
+Key and password fields are masked; paste into them as usual (Ctrl+V, or long-press on Android) and use the eye
+button (**Show** on Android) inside the field to check what you pasted.
 
 | Where | What |
 |---|---|
@@ -274,8 +293,11 @@ language under **Settings › Interface**.
 
 ```
 comicscache [--server-only] [--data-dir <folder>] [--port <n>] [--no-sample]
-             [--screenshot <file.png>] [--page <name>] [--openapi <file>]
+             [--screenshot <file.png>] [--page <name>] [--openapi <file>] [--tray] [--quit]
 ```
+
+`--tray` starts hidden in the notification area (Windows; the sign-in entry uses it). `--quit` asks a copy that's
+already running on the same data folder to quit, waits for it, and exits.
 
 `--screenshot` draws about 120 frames, saves a picture of the window and exits. `--page` opens a screen at
 start (`browse`, `series:<id>`, `read:<id>`, `downloader`, `settings`, …).
@@ -319,9 +341,10 @@ The website at <https://comicscache.app> (home page, Download page and wiki) is 
 
 ## Licence
 
-MIT (see [LICENSE](LICENSE)). The code is original. CBR support compiles RARLAB's freeware **UnRAR** source
-through the `unrar` crate. Its licence allows free use for extracting archives (not for creating RAR files) and
-does not change ComicsCache's MIT licence. No code from Komga, Mylar3 or ComicTagger is included.
+Apache License 2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). Releases up to and including 0.1.1 were
+published under the MIT licence, and stay MIT for anyone who has them. The code is original. CBR support compiles
+RARLAB's freeware **UnRAR** source through the `unrar` crate. Its licence allows free use for extracting archives
+(not for creating RAR files) and does not change ComicsCache's Apache 2.0 licence. No code from Komga, Mylar3 or ComicTagger is included.
 
 The Android app uses Jetpack Compose, OkHttp, kotlinx.serialization, Coil (Apache 2.0) and libarchive (BSD) for
 phone CBR files. libarchive's RAR readers are its own code, not RARLAB's, and are built from source with the app, so

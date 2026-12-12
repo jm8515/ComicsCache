@@ -397,7 +397,7 @@ def layout(page: Page, content: str, wide: bool = False) -> str:
 <nav class="main" aria-label="Site">{"".join(nav)}</nav>
 <label class="theme">Theme <select id="theme" aria-label="Theme">{themes}</select></label></header>
 <main id="main" class="{"wide" if wide else ""}">{content}</main>
-<footer class="foot"><p>ComicsCache is free and open source under the MIT licence. <a href="{REPO}" rel="noopener">Source code on GitHub</a> · <a href="{REPO}/issues" rel="noopener">Report a problem</a> · <a href="{REPO}/edit/main/site/content/{page.src.relative_to(CONTENT).as_posix()}" rel="noopener">Edit this page</a></p></footer>
+<footer class="foot"><p>ComicsCache is free and open source under the Apache 2.0 licence. <a href="{REPO}" rel="noopener">Source code on GitHub</a> · <a href="{REPO}/issues" rel="noopener">Report a problem</a> · <a href="{REPO}/edit/main/site/content/{page.src.relative_to(CONTENT).as_posix()}" rel="noopener">Edit this page</a></p></footer>
 <script type="module">
 import {{initTheme,setTheme,getTheme}} from '/design-system/theme.js';
 initTheme();const s=document.getElementById('theme');s.value=getTheme();s.onchange=()=>setTheme(s.value);
