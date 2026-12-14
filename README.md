@@ -14,6 +14,9 @@ post-processes shows up in the library straight away.
   reader's settings.
 - Organise libraries, series, collections and read lists; edit metadata; import ComicInfo.xml, EPUB details,
   series.json and ComicRack reading lists.
+- An imported ComicRack (.cbl) reading list shows every issue it names, in order, in the window and the web page:
+  issues you own are marked and open in the reader; for each missing one, Find searches your indexers and you
+  pick a result to download. It's filed into the library and the list marks it owned by itself.
 - Watch series on ComicVine, follow the weekly pull list and story arcs, search Newznab/Torznab indexers and
   send releases to SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent, a blackhole folder or the
   built-in torrent client.

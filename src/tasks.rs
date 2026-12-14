@@ -214,14 +214,23 @@ pub fn update_check(core: &Core) -> Option<u64> {
 pub fn import_cbl(core: &Core, path: PathBuf) -> Option<u64> {
     let c = arc(core);
     core.jobs.submit(format!("cbl:{}", path.display()), "Read lists", "Import a ComicRack reading list", Priority::High, move |_| {
-        let raw = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
-        import_cbl_text(&c, &raw)
+        let raw = std::fs::read(&path).map_err(|e| e.to_string())?;
+        import_cbl_text(&c, &crate::metadata::cbl::decode(&raw))
     })
 }
 
+/// Creates a read list from a .cbl file's text. Every entry is kept, in order, owned or not; the
+/// returned message names the new list and how much of it the library has.
 pub fn import_cbl_text(core: &Core, raw: &str) -> Result<String, String> {
+    import_cbl_list(core, raw).map(|(_, msg)| msg)
+}
+
+/// Like [`import_cbl_text`], also returning the new read list's id.
+pub fn import_cbl_list(core: &Core, raw: &str) -> Result<(i64, String), String> {
     let cbl = crate::metadata::cbl::parse(raw)?;
-    let (ids, missing) = crate::metadata::cbl::match_books(&core.db, &cbl);
+    if cbl.entries.is_empty() {
+        return Err("That reading list has no books in it".into());
+    }
     let mut name = cbl.name.clone();
     let mut n = 1;
     let rl = loop {
@@ -234,10 +243,9 @@ pub fn import_cbl_text(core: &Core, raw: &str) -> Result<String, String> {
             Err(e) => return Err(e),
         }
     };
-    for id in &ids {
-        crate::repo::add_to_readlist(&core.db, rl, *id).map_err(|e| e.to_string())?;
-    }
-    Ok(format!("Created \"{name}\" with {} books ({} not in your library)", ids.len(), missing.len()))
+    let owned = crate::metadata::cbl::store_entries(&core.db, rl, &cbl).map_err(|e| e.to_string())?;
+    let total = cbl.entries.len();
+    Ok((rl, format!("Created \"{name}\" with {total} issues: {owned} in your library, {} missing", total - owned)))
 }
 
 /// Times timed jobs. Runs on its own thread for the life of the program.

@@ -55,7 +55,10 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ Multiple libraries, each with its own folder and settings.
 - ☑ Folder-based series detection (subfolder = series, file = book; files at the root are one-shots).
 - ☑ Collections (groups of series) and read lists (ordered books, reorderable).
-- ☑ Import ComicRack `.cbl` read lists (matched by series name, number and year).
+- ☑ Import ComicRack `.cbl` read lists (matched by ComicVine id, or series name, number and year; annuals too;
+  UTF-8 or UTF-16 files). Every issue is kept in order, owned or not: a table in the window and the web page
+  (Read lists) marks what you own, and for each missing issue Find searches the indexers and Download sends the
+  result you pick to a download client (filed into the library when done). New books link in by themselves.
 - ☑ One-shots folder option.
 - ☑ Import books from outside the libraries straight into a chosen series folder (Series › Manage).
 

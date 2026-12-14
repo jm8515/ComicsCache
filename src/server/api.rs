@@ -667,8 +667,9 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("POST", ["readlists", "import-cbl"]) => {
             req.admin()?;
-            let text = String::from_utf8_lossy(&req.body).to_string();
-            Ok(Reply::json(&json!({"message": crate::tasks::import_cbl_text(core, &text).map_err(bad)?})))
+            let text = crate::metadata::cbl::decode(&req.body);
+            let (id, message) = crate::tasks::import_cbl_list(core, &text).map_err(bad)?;
+            Ok(Reply::json(&json!({"id": id, "message": message})))
         }
         ("DELETE", ["readlists", rid]) => {
             req.admin()?;
@@ -679,6 +680,43 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let access = req.access()?;
             let (items, total) = repo::list_books(db, &access, &BookFilter { readlist_id: Some(id(rid)?), ..Default::default() }, 0, 10000).map_err(db_err)?;
             Ok(paged(serde_json::to_value(items).unwrap(), total, 0, total.max(1)))
+        }
+        ("GET", ["readlists", rid, "entries"]) => {
+            // Every issue of an imported .cbl list in order, owned or not. Books the user can't see count as missing.
+            let access = req.access()?;
+            let rid = id(rid)?;
+            if !repo::readlists_for(db, &access).iter().any(|r| r.id == rid) {
+                return Err(Reply::not_found());
+            }
+            let mut items = crate::metadata::cbl::entries(db, rid);
+            if !access.is_admin {
+                let (visible, _) = repo::list_books(db, &access, &BookFilter { readlist_id: Some(rid), ..Default::default() }, 0, 10000).map_err(db_err)?;
+                let visible: std::collections::HashSet<i64> = visible.iter().map(|b| b.book.id).collect();
+                for e in &mut items {
+                    e.book_id = e.book_id.filter(|b| visible.contains(b));
+                }
+            }
+            let owned = items.iter().filter(|e| e.owned()).count();
+            let rows: Vec<Value> = items.iter().map(|e| json!({"entry": e, "label": e.label(), "owned": e.owned()})).collect();
+            Ok(Reply::json(&json!({"items": rows, "total": items.len(), "owned": owned})))
+        }
+        ("POST", ["readlists", rid, "entries", eid, "search"]) => {
+            req.admin()?;
+            let eid = id(eid)?;
+            if crate::metadata::cbl::entry(db, eid).map(|(r, _)| r) != Some(id(rid)?) {
+                return Err(Reply::not_found());
+            }
+            Ok(Reply::json(&json!({"results": crate::downloader::lists::search(core, eid).map_err(bad)?})))
+        }
+        ("POST", ["readlists", rid, "entries", eid, "download"]) => {
+            req.admin()?;
+            let eid = id(eid)?;
+            if crate::metadata::cbl::entry(db, eid).map(|(r, _)| r) != Some(id(rid)?) {
+                return Err(Reply::not_found());
+            }
+            let b = req.json()?;
+            let index = b["index"].as_u64().ok_or_else(|| bad("index is required"))? as usize;
+            Ok(Reply::json(&json!({"message": crate::downloader::lists::download(core, eid, index).map_err(bad)?})))
         }
         ("POST", ["readlists", rid, "books"]) => {
             req.admin()?;

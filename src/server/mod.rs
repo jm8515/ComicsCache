@@ -212,6 +212,7 @@ fn route(req: &Req) -> Handled {
     match s.as_slice() {
         [] | ["index.html"] => Ok(web::index()),
         ["admin.js"] => Ok(web::admin_js()),
+        ["lists.js"] => Ok(web::lists_js()),
         ["design-system", rest @ ..] => web::design_system(&rest.join("/")).ok_or_else(Reply::not_found),
         ["health"] => Ok(Reply::json(&serde_json::json!({"status": "ok", "version": env!("CARGO_PKG_VERSION")}))),
         ["api", "v2", "openapi.json"] => Ok(Reply::json(&openapi::spec())),
@@ -553,6 +554,31 @@ mod tests {
         assert_eq!(get(&format!("/readlists/{rl}/books"))["items"][0]["book"]["id"], b1);
         assert_eq!(status(send("POST", &format!("/readlists/{rl}/books/{b1}/move"), json!({}))), 400);
 
+        // An imported .cbl list keeps every issue in order, owned or not (UTF-16, as ComicRack saves it).
+        let n0 = books["items"][0]["book"]["number"].as_str().unwrap().to_string();
+        let cbl = format!(r#"<?xml version="1.0" encoding="utf-16"?><ReadingList><Name>Rangers order</Name><Books><Book Series="Nowhere Comics" Number="5" Volume="1999" Year="1999"/><Book Series="Starlight Rangers" Number="{n0}"/><Book Series="Starlight Rangers" Number="7"/></Books></ReadingList>"#);
+        let mut utf16 = vec![0xFF, 0xFE];
+        utf16.extend(cbl.encode_utf16().flat_map(|u| u.to_le_bytes()));
+        let imported: serde_json::Value = agent.post(&url("/readlists/import-cbl")).set("X-Api-Key", &key).send_bytes(&utf16).unwrap().into_json().unwrap();
+        assert!(imported["message"].as_str().unwrap().contains("3 issues: 1 in your library, 2 missing"), "{imported}");
+        let crl = imported["id"].as_i64().unwrap();
+        let entries = get(&format!("/readlists/{crl}/entries"));
+        assert_eq!((entries["total"].as_i64(), entries["owned"].as_i64()), (Some(3), Some(1)));
+        let rows = entries["items"].as_array().unwrap();
+        assert_eq!(rows.iter().map(|r| r["owned"].as_bool().unwrap()).collect::<Vec<_>>(), [false, true, false]);
+        assert_eq!(rows[0]["label"], "Nowhere Comics (1999) #5");
+        assert_eq!(rows[1]["entry"]["book_id"], b0);
+        assert_eq!(get(&format!("/readlists/{crl}/books"))["items"][0]["book"]["id"], b0, "owned books are readable in order");
+        let listed = get("/readlists");
+        let listed = listed.as_array().unwrap().iter().find(|r| r["id"] == crl).unwrap().clone();
+        assert_eq!((listed["book_count"].as_i64(), listed["entry_count"].as_i64()), (Some(1), Some(3)));
+        let missing = rows[0]["entry"]["id"].as_i64().unwrap();
+        let seven = rows[2]["entry"]["id"].as_i64().unwrap();
+        assert_eq!(status(send("POST", &format!("/readlists/{crl}/entries/{missing}/search"), json!({}))), 400, "no indexers yet");
+        assert_eq!(status(send("POST", &format!("/readlists/{rl}/entries/{missing}/search"), json!({}))), 404, "entry of another list");
+        assert_eq!(status(send("POST", &format!("/readlists/{crl}/entries/{missing}/download"), json!({"index": 0}))), 400, "search first");
+        assert_eq!(status(agent.post(&url(&format!("/readlists/{crl}/entries/{missing}/search"))).set("X-Api-Key", &kid_key).send_json(json!({}))), 403);
+
         // A series' collections, cover and metadata tools.
         let col = send("POST", "/collections", json!({"name": "Space"})).unwrap().into_json::<serde_json::Value>().unwrap()["id"].as_i64().unwrap();
         send("POST", &format!("/collections/{col}/series"), json!({"series_id": sid})).unwrap();
@@ -582,6 +608,12 @@ mod tests {
         assert!(msg["message"].as_str().unwrap().starts_with("Imported 1"));
         assert_eq!(get(&format!("/series/{sid}/books"))["total"].as_i64().unwrap(), before + 1);
         assert_eq!(status(up("Starlight%20Rangers%20007.cbz", &bytes, &key)), 400, "nothing is overwritten");
+        // The read list picks up the new issue by itself.
+        let entries = get(&format!("/readlists/{crl}/entries"));
+        let row = entries["items"].as_array().unwrap().iter().find(|r| r["entry"]["id"] == seven).unwrap().clone();
+        assert_eq!(row["owned"], true, "{entries}");
+        assert_eq!(entries["owned"], 2);
+        assert!(agent.get(&format!("{base}/lists.js")).call().unwrap().into_string().unwrap().contains("findEntry"));
         assert!(std::fs::read_dir(dir.path().join("tmp")).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().starts_with("upload-")), "the upload is cleaned up");
 
         // Story arcs.
