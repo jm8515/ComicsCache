@@ -109,7 +109,7 @@ pub fn now() -> String {
     chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
 }
 
-pub const SCHEMA_VERSION: i64 = 3;
+pub const SCHEMA_VERSION: i64 = 4;
 
 const SCHEMA_V1: &str = r#"
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -456,6 +456,25 @@ pub fn migrate(c: &Connection) -> DbResult<()> {
             }
         }
         c.execute_batch("PRAGMA user_version=3")?;
+    }
+    if v < 4 {
+        // v4: every entry of an imported reading list (.cbl), owned or not, in the list's order.
+        c.execute_batch(
+            "CREATE TABLE IF NOT EXISTS readlist_entries(
+                id INTEGER PRIMARY KEY,
+                readlist_id INTEGER NOT NULL REFERENCES readlists(id) ON DELETE CASCADE,
+                position INTEGER NOT NULL,
+                series TEXT NOT NULL DEFAULT '',
+                number TEXT NOT NULL DEFAULT '',
+                volume TEXT NOT NULL DEFAULT '',
+                year TEXT NOT NULL DEFAULT '',
+                comicvine_issue_id TEXT,
+                book_id INTEGER REFERENCES books(id) ON DELETE SET NULL,
+                download_id INTEGER REFERENCES downloads(id) ON DELETE SET NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_readlist_entries_list ON readlist_entries(readlist_id, position);
+            PRAGMA user_version=4;",
+        )?;
     }
     // User groups and hide/allow rules. Not tied to a version number: every statement is
     // idempotent, so it runs on each start and merges cleanly with other schema changes.

@@ -4,6 +4,7 @@
 pub mod clients;
 pub mod ddl;
 pub mod indexers;
+pub mod lists;
 pub mod postprocess;
 pub mod torrent;
 pub mod watch;
@@ -18,19 +19,25 @@ use rusqlite::{params, OptionalExtension};
 
 /// How well a release title fits an issue. None means "not this issue".
 pub fn score_release(r: &Release, series: &Series, issue: &Issue, min_mb: u32, max_mb: u32, prefer_torrent: bool) -> Option<i64> {
+    let issue_year: Option<i64> = issue.cover_date.get(..4).and_then(|y| y.parse().ok()).or(series.year);
+    score_for(r, &series.name, issue.number_sort, issue.is_annual, issue_year, min_mb, max_mb, prefer_torrent)
+}
+
+/// [`score_release`] for an issue given by its parts (a reading-list entry has no `Issue` row).
+#[allow(clippy::too_many_arguments)]
+pub fn score_for(r: &Release, series_name: &str, number_sort: f64, is_annual: bool, issue_year: Option<i64>, min_mb: u32, max_mb: u32, prefer_torrent: bool) -> Option<i64> {
     let p = naming::parse_filename(&format!("{}.x", r.title));
-    let want = naming::match_key(&series.name);
+    let want = naming::match_key(series_name);
     let got = naming::match_key(&p.series);
     if got != want {
         return None;
     }
-    if (naming::number_sort(&p.number) - issue.number_sort).abs() > 1e-6 || p.number.is_empty() {
+    if (naming::number_sort(&p.number) - number_sort).abs() > 1e-6 || p.number.is_empty() {
         return None;
     }
-    if p.is_annual != issue.is_annual {
+    if p.is_annual != is_annual {
         return None;
     }
-    let issue_year: Option<i64> = issue.cover_date.get(..4).and_then(|y| y.parse().ok()).or(series.year);
     if let (Some(a), Some(b)) = (p.year, issue_year) {
         if (a - b).abs() > 1 {
             return None;
@@ -61,7 +68,7 @@ pub fn score_release(r: &Release, series: &Series, issue: &Issue, min_mb: u32, m
     Some(score)
 }
 
-fn blocklisted(core: &Core, url: &str) -> bool {
+pub(crate) fn blocklisted(core: &Core, url: &str) -> bool {
     core.db.with(|c| c.query_row("SELECT 1 FROM blocklist WHERE url=?1", [url], |_| Ok(())).optional()).ok().flatten().is_some()
 }
 
@@ -130,12 +137,21 @@ pub fn search_issue(core: &Core, job: &JobCtx, issue_id: i64) -> Result<String, 
 
 /// Sends a release to the right client and records it.
 pub fn snatch(core: &Core, issue: &Issue, series: &Series, r: &Release) -> Result<String, String> {
+    send_release(core, Some((issue, series)), r).map(|(_, msg)| msg)
+}
+
+/// Sends a release to the right client and records it, for a watched issue or (None) for a book that
+/// belongs to no watched series, such as a reading-list entry. Those are filed into the library by
+/// their file name when they finish. Returns the download's id and a message.
+pub fn send_release(core: &Core, target: Option<(&Issue, &Series)>, r: &Release) -> Result<(i64, String), String> {
     let db = &core.db;
+    let issue_id = target.map(|t| t.0.id);
+    let series_id = target.map(|t| t.1.id);
     let did = db
         .with(|c| {
             c.execute(
                 "INSERT INTO downloads(issue_id,series_id,title,indexer,kind,url,status,size,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,'Snatched',?7,?8,?8)",
-                params![issue.id, series.id, r.title, r.indexer, r.kind, r.link, r.size, now()],
+                params![issue_id, series_id, r.title, r.indexer, r.kind, r.link, r.size, now()],
             )?;
             Ok(c.last_insert_rowid())
         })
@@ -160,18 +176,21 @@ pub fn snatch(core: &Core, issue: &Issue, series: &Series, r: &Release) -> Resul
     match result {
         Ok((client_id, reference)) => {
             let _ = db.with(|c| c.execute("UPDATE downloads SET client_id=?2, client_ref=?3, updated_at=?4 WHERE id=?1", params![did, client_id, reference, now()]));
-            let _ = crate::repo::set_issue_status(db, issue.id, "Snatched");
+            if let Some(iid) = issue_id {
+                let _ = crate::repo::set_issue_status(db, iid, "Snatched");
+            }
             let msg = format!("Snatched {} from {}", r.title, r.indexer);
-            crate::repo::add_history(db, "Snatched", Some(series.id), Some(issue.id), &msg);
+            crate::repo::add_history(db, "Snatched", series_id, issue_id, &msg);
             crate::notify::send(core, crate::notify::Event::Snatch, &msg);
             if fetch_here {
-                let _ = postprocess::process_path(core, &JobCtx::detached(), std::path::Path::new(&reference), Some(issue.id), Some(did));
+                let _ = postprocess::process_path_with(core, &JobCtx::detached(), std::path::Path::new(&reference), issue_id, Some(did), issue_id.is_none());
             }
             bump_version();
-            Ok(msg)
+            Ok((did, msg))
         }
         Err(e) => {
             let _ = db.with(|c| c.execute("UPDATE downloads SET status='Failed', message=?2, updated_at=?3 WHERE id=?1", params![did, e, now()]));
+            bump_version();
             Err(e)
         }
     }
@@ -286,7 +305,8 @@ pub fn poll_downloads(core: &Core, job: &JobCtx) -> Result<String, String> {
         match clients::status(cl, &reference) {
             Ok(clients::RemoteStatus::Completed(path)) => {
                 let _ = core.db.with(|c| c.execute("UPDATE downloads SET status='Completed', path=?2, updated_at=?3 WHERE id=?1", params![did, path.to_string_lossy(), now()]));
-                match postprocess::process_path(core, job, &path, issue_id, Some(did)) {
+                // A download with no issue (a reading-list entry) is filed by its file name.
+                match postprocess::process_path_with(core, job, &path, issue_id, Some(did), issue_id.is_none()) {
                     Ok(m) => log::info!(target: "comicscache::downloader", "{m}"),
                     Err(e) => log::warn!(target: "comicscache::downloader", "Post-processing failed: {e}"),
                 }
