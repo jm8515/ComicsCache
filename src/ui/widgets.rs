@@ -126,7 +126,7 @@ pub fn apply_theme(ctx: &egui::Context, theme: &str) {
     v.window_fill = p.panel;
     v.extreme_bg_color = p.panel;
     v.faint_bg_color = p.sunken;
-    v.code_bg_color = p.sunken;
+    v.code.bg_color = p.sunken;
     v.hyperlink_color = p.accent;
     // No `override_text_color`: egui bakes it into every label, so the ink text a selected or pressed
     // widget asks for (`on_highlight`) was ignored and dark themes drew light text on the yellow highlight,
@@ -374,7 +374,7 @@ fn placeholder(ui: &Ui, rect: Rect, title: &str) {
 
 /// Draws an image so it covers `rect` (cropping the overflow) with rounded corners.
 pub fn paint_cover(ui: &Ui, tex: &TextureHandle, rect: Rect) {
-    let [w, h] = tex.size();
+    let [w, h] = tex.resolution();
     let (w, h) = (w as f32, h as f32);
     let want = rect.width() / rect.height();
     let have = w / h;
