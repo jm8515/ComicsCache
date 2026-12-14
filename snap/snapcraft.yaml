@@ -9,8 +9,8 @@ base: core24
 adopt-info: comicscache
 grade: stable
 confinement: strict
-# MIT, plus the UnRAR source built in for CBR files, which has its own freeware licence (packaging/README.md).
-license: MIT AND Proprietary
+# Apache-2.0, plus the UnRAR source built in for CBR files, which has its own freeware licence (packaging/README.md).
+license: Apache-2.0 AND Proprietary
 # Store and software-centre icon; also used for the menu entry.
 icon: packaging/linux/icons/256/app.comicscache.ComicsCache.png
 

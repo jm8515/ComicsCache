@@ -5,9 +5,9 @@
 <component type="desktop-application">
   <id>app.comicscache.ComicsCache</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <!-- ComicsCache is MIT. The CBR reader builds in RARLAB's UnRAR source (extraction only), which has its own
+  <!-- ComicsCache is Apache-2.0. The CBR reader builds in RARLAB's UnRAR source (extraction only), which has its own
        freeware licence; see packaging/README.md. -->
-  <project_license>MIT AND LicenseRef-proprietary=https://www.rarlab.com/license.htm</project_license>
+  <project_license>Apache-2.0 AND LicenseRef-proprietary=https://www.rarlab.com/license.htm</project_license>
 
   <name>ComicsCache</name>
   <summary>Read, organise and collect your comics, manga and eBooks</summary>

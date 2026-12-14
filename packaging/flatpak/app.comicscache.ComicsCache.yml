@@ -50,7 +50,7 @@ modules:
           install -Dm644 "packaging/linux/icons/$size/app.comicscache.ComicsCache.png" \
             "/app/share/icons/hicolor/${size}x${size}/apps/app.comicscache.ComicsCache.png"
         done
-      - install -Dm644 LICENSE -t /app/share/licenses/app.comicscache.ComicsCache/
+      - install -Dm644 LICENSE NOTICE -t /app/share/licenses/app.comicscache.ComicsCache/
     sources:
       - type: dir
         path: ../..
