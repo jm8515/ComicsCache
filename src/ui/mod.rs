@@ -10,6 +10,7 @@ mod lists;
 mod reader;
 mod series;
 mod settings;
+pub mod tray;
 pub mod widgets;
 
 use crate::auth::Access;
@@ -140,11 +141,26 @@ pub struct App {
     screenshot_image: std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<egui::ColorImage>>>>,
     frames: u32,
     server_status: String,
+    /// The notification-area icon (Windows); kept here so it stays while the window runs.
+    _tray: Option<tray::Tray>,
+    /// Started with `--tray`: hide the window once eframe has shown it (it always shows after the first frame).
+    start_hidden: bool,
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext, core: CoreRef, screenshot: Option<PathBuf>, server_status: String) -> App {
+    pub fn new(cc: &eframe::CreationContext, core: CoreRef, screenshot: Option<PathBuf>, server_status: String, start_hidden: bool) -> App {
         widgets::install_fonts(&cc.egui_ctx);
+        tray::remember_window(cc);
+        let tray_icon = if screenshot.is_none() { tray::create(&cc.egui_ctx, &core) } else { None };
+        // Another copy started on this data folder brings this window back (or quits it, for the installer).
+        {
+            let (ctx, core) = (cc.egui_ctx.clone(), core.clone());
+            crate::instance::on_request(move |r| match r {
+                crate::instance::Request::Show => tray::show(&ctx),
+                crate::instance::Request::Quit => tray::quit(&ctx, &core),
+            });
+        }
+        let start_hidden = start_hidden && tray_icon.is_some();
         apply_theme(&cc.egui_ctx, &core.settings().ui_theme);
         let users = crate::auth::list_users(&core.db);
         let wanted: Option<i64> = core.db.setting("desktop_user_id").and_then(|v| v.parse().ok());
@@ -177,6 +193,8 @@ impl App {
             screenshot_image: Default::default(),
             frames: 0,
             server_status,
+            _tray: tray_icon,
+            start_hidden,
         }
     }
 
@@ -192,7 +210,12 @@ impl App {
             ("readlists", _) => self.page = Page::ReadLists,
             ("downloader", _) => self.page = Page::Downloader,
             ("jobs", _) => self.page = Page::Jobs,
-            ("settings", _) => self.page = Page::Settings,
+            ("settings", _) => {
+                if name == "settings:interface" {
+                    self.settings_ui.tab = settings::Tab::Interface;
+                }
+                self.page = Page::Settings;
+            }
             ("maintenance", _) => self.page = Page::Maintenance,
             ("help", _) => self.page = Page::Help(name.split_once(':').map(|x| x.1).unwrap_or("overview").to_string()),
             ("client-form", _) => {
@@ -658,6 +681,29 @@ impl App {
         }
     }
 
+    /// Start hidden (`--tray`), and turn closing the window into hiding it when "close to the tray" is on.
+    fn tray_step(&mut self, ctx: &egui::Context) {
+        if self.start_hidden {
+            // eframe shows the window after painting the first frame, so hide it on the second.
+            if self.frames >= 2 {
+                self.start_hidden = false;
+                tray::hide();
+            } else {
+                ctx.request_repaint();
+            }
+        }
+        let close = ctx.input(|i| i.viewport().close_requested());
+        if close && self._tray.is_some() && self.core.settings().close_to_tray && !tray::quitting() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            if self.reader.is_some() && self.reader_in_window(ctx) {
+                // The reader window would otherwise stay on screen by itself.
+                self.reader = None;
+                self.remember_reader_size();
+            }
+            tray::hide();
+        }
+    }
+
     fn screenshot_step(&mut self, ctx: &egui::Context) {
         let Some((path, state)) = self.screenshot.clone() else { return };
         ctx.request_repaint();
@@ -699,6 +745,7 @@ impl eframe::App for App {
     fn ui(&mut self, root: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = &root.ctx().clone();
         self.frames += 1;
+        self.tray_step(ctx);
         self.thumbs.begin_frame(ctx);
         let v = crate::db::data_version();
         let changed = v != self.seen_version;

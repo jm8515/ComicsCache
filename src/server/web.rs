@@ -73,6 +73,9 @@ header nav a.on{background:var(--accent-secondary);color:var(--text-on-yellow)}
 .frow label{padding-top:var(--space-3);font:var(--type-label);letter-spacing:var(--tracking-label);text-transform:uppercase}
 .frow input:not([type=checkbox]),.frow select,.panel input:not([type=checkbox]),.panel select{width:100%;max-width:440px;padding:var(--space-3);border-radius:var(--radius-sm);border:var(--border-thin) solid var(--border-ink);background:var(--surface-page);color:var(--text-primary);font:var(--type-body)}
 .frow input:focus,.panel input:focus,.panel select:focus{outline:var(--border-thin) solid var(--focus-ring);background:var(--md-sys-color-secondary-container)}
+.secret{position:relative;display:block;max-width:440px}.frow .secret input:not([type=checkbox]),.panel .secret input:not([type=checkbox]){max-width:none;padding-right:calc(var(--space-3) * 2 + 1.25em)}
+.secret .reveal{position:absolute;top:50%;right:var(--space-2);transform:translateY(-50%);display:flex;align-items:center;padding:var(--space-1);border:0;background:none;box-shadow:none;color:var(--text-muted);font-size:1.1em;cursor:pointer;border-radius:var(--radius-sm)}
+.secret .reveal:hover,.secret .reveal[aria-pressed=true]{color:var(--text-primary);transform:translateY(-50%);box-shadow:none}.secret .reveal:focus-visible{outline:var(--border-thin) solid var(--focus-ring)}
 .frow input[type=number]{max-width:140px}.chk{display:flex;gap:var(--space-3);align-items:center;padding-top:var(--space-3)}
 input[type=checkbox]{accent-color:var(--md-sys-color-primary)}
 .item{display:flex;gap:var(--space-4);align-items:center;flex-wrap:wrap;padding:var(--space-4) 0;border-bottom:1px solid var(--border-soft)}.item .grow{flex:1;min-width:200px}
@@ -86,6 +89,8 @@ table.rl td{padding:var(--space-3);border-bottom:1px solid var(--border-soft);ve
 .msg{margin:var(--space-3) 0;padding:var(--space-3) var(--space-4);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-sm);background:var(--md-sys-color-tertiary-container);color:var(--md-sys-color-on-tertiary-container)}
 .msg.err{background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}
 .cdx-theme{font:var(--type-label);color:var(--paper-50);display:flex;gap:var(--space-2);align-items:center;text-transform:uppercase;letter-spacing:var(--tracking-label)}
+.cdx-theme select{padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);border:var(--border-thin) solid var(--border-ink);background:var(--surface-card);color:var(--text-primary);font:var(--type-body);text-transform:none;letter-spacing:normal}
+option{background:var(--surface-card);color:var(--text-primary)}option:checked{background:var(--accent-secondary);color:var(--text-on-yellow)}
 @media(max-width:760px){.frow{grid-template-columns:1fr}main{padding:var(--space-5)}}
 </style>
 <script type="module">
@@ -301,6 +306,31 @@ mod tests {
         assert!(super::design_system("fonts/../../Cargo.toml").is_none());
         let style = &super::PAGE[super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
         assert!(!style.contains('#') || !style.chars().collect::<Vec<_>>().windows(4).any(|w| w[0] == '#' && w[1..].iter().all(|c| c.is_ascii_hexdigit())), "raw hex colour in page CSS");
+    }
+
+    #[test]
+    fn dropdown_options_name_their_colours() {
+        // The header's theme picker inherited the chrome's light text, and the browser drew its open list and
+        // chosen option in system colours: in Noir the chosen option was unreadable. Options now use the
+        // card surface, and the chosen one the yellow highlight with its ink text.
+        let style = &super::PAGE[super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
+        let rule = |sel: &str| style.split(&format!("{sel}{{")).nth(1).map(|r| r.split('}').next().unwrap().to_string()).unwrap_or_default();
+        assert!(rule(".cdx-theme select").contains("color:var(--text-primary)"), "{style}");
+        assert!(rule(".cdx-theme select").contains("background:var(--surface-card)"));
+        assert!(rule("option").contains("color:var(--text-primary)"));
+        let checked = rule("option:checked");
+        assert!(checked.contains("background:var(--accent-secondary)") && checked.contains("color:var(--text-on-yellow)"), "{checked}");
+    }
+
+    #[test]
+    fn secret_fields_have_an_eye_button_and_never_block_paste() {
+        let js = super::ADMIN_JS;
+        let field_html = js.lines().find(|l| l.contains("f.kind == 'secret') input =")).unwrap();
+        assert!(field_html.contains("class=secret") && field_html.contains("onclick=\"reveal(this)\"") && field_html.contains("icon-eye"), "{field_html}");
+        assert!(js.contains("function reveal(b)") && js.contains("icon-eye-off"));
+        for page in [js, super::PAGE] {
+            assert!(!page.contains("onpaste") && !page.contains("'paste'") && !page.contains("\"paste\""), "something handles paste");
+        }
     }
 
     #[test]

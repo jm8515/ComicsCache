@@ -11,7 +11,8 @@ built-in HTTP server (REST API, OPDS v1/v2 + PSE, KOReader sync, and a small web
 
 ## Repository
 - GitHub: https://github.com/jm8515/ComicsCache (remote `origin`, branch `main`). Push only when the
-  owner asks. The licence stays MIT (the owner chose to replace GitHub's starter GPL-3.0 file).
+  owner asks. The licence is Apache 2.0 (the owner moved from MIT after release 0.1.1; GitHub's starter
+  GPL-3.0 file was replaced long before). Keep `LICENSE`, `NOTICE` and `Cargo.toml` in step.
 
 ## Build, run, test
 - Build: `cargo build` (run in this folder; `Cargo.toml` lives here, not in a subfolder).
@@ -40,7 +41,7 @@ built-in HTTP server (REST API, OPDS v1/v2 + PSE, KOReader sync, and a small web
   downloads), built by `python3 site/build.py`. See `site/README.md`.
 
 ## Rules
-- Licence is MIT. Never copy code from Mylar3 (GPL-3.0). Ask the owner before adding any dependency
+- Licence is Apache 2.0. Never copy code from Mylar3 (GPL-3.0). Ask the owner before adding any dependency
   that would change the licence. `unrar` (RARLAB freeware, extraction only) is the one exception, already
   agreed.
 - Never delete or modify the user's comic files without a setting that allows it or explicit confirmation;

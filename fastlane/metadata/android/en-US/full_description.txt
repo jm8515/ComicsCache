@@ -1,4 +1,4 @@
-ComicsCache is a reader for your own comic, manga and eBook library. It connects to a ComicsCache server that you run yourself, on a PC, a NAS, a Raspberry Pi or in Docker. The server and this app are free and open source (MIT).
+ComicsCache is a reader for your own comic, manga and eBook library. It connects to a ComicsCache server that you run yourself, on a PC, a NAS, a Raspberry Pi or in Docker. The server and this app are free and open source (Apache 2.0).
 
 <b>Read</b>
 • CBZ, CBR (RAR4 and RAR5), PDF, EPUB and MOBI.
