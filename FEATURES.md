@@ -41,6 +41,12 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ On-the-fly conversion of WebP/BMP/other images to JPEG/PNG for clients that can't show them (`Accept`
   header aware; `?convert=png|jpeg`).
 - ☑ Per-user read progress; Keep Reading and On Deck shelves on the home page (desktop, web, OPDS, API).
+- ☑ Customizable Home page (desktop and web, per user): 2 to 12 widgets in a 4-column grid, each Small, Medium,
+  Large or Wide (bigger shows more). Widgets: Keep Reading, On Deck, Recently Added series and books,
+  Collections and Read Lists (all, or one you pick), Library stats, Publishers chart (series, issues and
+  characters per publisher; click to browse), This Week's Releases and Coming Next Week (pull list) and Wanted
+  Issues (those three for admins). Customize adds, moves, resizes and removes; Reset brings back the old four
+  shelves. API: `/api/v2/home`, `/api/v2/home/widgets/{kind}`.
 - ☑ Full-text search (SQLite FTS5) plus filters: genre, author, publisher, tag, language, age rating, read
   status, kind (issues/TPB/GN/one-shot), watched, collection; several sort orders.
 - ☑ Download single books, whole series and read lists (desktop: copy to a folder; API/web: file or ZIP).
@@ -55,6 +61,9 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## 3. Metadata
 - ☑ Embedded metadata: ComicInfo.xml (archives), EPUB OPF (title, authors, series, ISBN…), PDF document info.
+- ☑ Characters per book (ComicInfo.xml `Characters`, filled by ComicVine tagging): shown and editable on the book
+  page, searchable, written back when tagging, and counted per publisher on the Home page. Books scanned before
+  this get their characters once, in a background job, from their ComicInfo.xml.
 - ☑ Manual editing of series and book details, with a lock so scans don't overwrite edits.
 - ☑ Roll book metadata up into the series (automatic for empty fields; on demand to overwrite).
 - ☑ Choose which book's cover represents the series; thumbnails generated automatically (background loading).

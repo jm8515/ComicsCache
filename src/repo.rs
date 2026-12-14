@@ -258,7 +258,7 @@ pub struct BookFilter {
 }
 
 fn book_card(r: &rusqlite::Row) -> rusqlite::Result<BookCard> {
-    let n = 29;
+    let n = 30;
     let page: Option<i64> = r.get(n + 1)?;
     Ok(BookCard {
         book: Book::from_row(r)?,
@@ -487,7 +487,7 @@ fn index_series_c(c: &Connection, id: i64) -> DbResult<()> {
 fn index_book_c(c: &Connection, id: i64) -> DbResult<()> {
     c.execute("DELETE FROM search_fts WHERE entity='b' AND entity_id=?1", [id])?;
     c.execute(
-        "INSERT INTO search_fts(entity,entity_id,title,body) SELECT 'b', b.id, s.name || ' ' || b.number || ' ' || b.title, b.writers || ' ' || b.artists || ' ' || b.summary || ' ' || b.tags || ' ' || b.genres || ' ' || b.isbn || ' ' || b.story_arc || ' ' || b.file_name FROM books b JOIN series s ON s.id=b.series_id WHERE b.id=?1 AND b.deleted_at IS NULL",
+        "INSERT INTO search_fts(entity,entity_id,title,body) SELECT 'b', b.id, s.name || ' ' || b.number || ' ' || b.title, b.writers || ' ' || b.artists || ' ' || b.summary || ' ' || b.tags || ' ' || b.genres || ' ' || b.isbn || ' ' || b.story_arc || ' ' || b.characters || ' ' || b.file_name FROM books b JOIN series s ON s.id=b.series_id WHERE b.id=?1 AND b.deleted_at IS NULL",
         [id],
     )?;
     Ok(())
@@ -513,7 +513,7 @@ pub fn rebuild_index(db: &Db) -> DbResult<()> {
     db.tx(|c| {
         c.execute("DELETE FROM search_fts", [])?;
         c.execute("INSERT INTO search_fts(entity,entity_id,title,body) SELECT 's', id, name, publisher || ' ' || COALESCE(year,'') || ' ' || genres || ' ' || tags || ' ' || summary || ' ' || labels FROM series", [])?;
-        c.execute("INSERT INTO search_fts(entity,entity_id,title,body) SELECT 'b', b.id, s.name || ' ' || b.number || ' ' || b.title, b.writers || ' ' || b.artists || ' ' || b.summary || ' ' || b.tags || ' ' || b.genres || ' ' || b.isbn || ' ' || b.story_arc || ' ' || b.file_name FROM books b JOIN series s ON s.id=b.series_id WHERE b.deleted_at IS NULL", [])?;
+        c.execute("INSERT INTO search_fts(entity,entity_id,title,body) SELECT 'b', b.id, s.name || ' ' || b.number || ' ' || b.title, b.writers || ' ' || b.artists || ' ' || b.summary || ' ' || b.tags || ' ' || b.genres || ' ' || b.isbn || ' ' || b.story_arc || ' ' || b.characters || ' ' || b.file_name FROM books b JOIN series s ON s.id=b.series_id WHERE b.deleted_at IS NULL", [])?;
         Ok(())
     })
 }
@@ -749,7 +749,7 @@ pub fn history(db: &Db, limit: i64) -> Vec<HistoryRow> {
     .unwrap_or_default()
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize)]
 pub struct Stats {
     pub libraries: i64,
     pub series: i64,

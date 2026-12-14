@@ -593,6 +593,35 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                 "recently_added_series": repo::recently_added_series(db, &access, 20),
             })))
         }
+        // ------------------------------------------------ customizable Home page
+        ("GET", ["home"]) => {
+            let u = req.user()?;
+            Ok(Reply::json(&json!({"layout": crate::home::load(db, u.id), "catalog": crate::home::catalog(u.is_admin)})))
+        }
+        ("PUT", ["home"]) => {
+            let u = req.user()?;
+            let layout: crate::home::Layout = serde_json::from_value(req.json()?).map_err(bad)?;
+            layout.validate_for(u.is_admin).map_err(bad)?;
+            crate::home::save(db, u.id, &layout).map_err(bad)?;
+            Ok(Reply::json(&json!({"layout": layout})))
+        }
+        ("DELETE", ["home"]) => {
+            let u = req.user()?;
+            crate::home::reset(db, u.id).map_err(bad)?;
+            Ok(Reply::json(&json!({"layout": crate::home::Layout::default()})))
+        }
+        ("GET", ["home", "widgets", kind]) => {
+            let access = req.access()?;
+            let kind = crate::home::Kind::from_id(kind).ok_or_else(Reply::not_found)?;
+            let target = req.q("target").and_then(|t| t.parse().ok());
+            Ok(Reply::json(&crate::home::widget_json(core, &access, kind, target)))
+        }
+        ("GET", ["home", "widgets", kind, "targets"]) => {
+            let access = req.access()?;
+            let kind = crate::home::Kind::from_id(kind).ok_or_else(Reply::not_found)?;
+            let v: Vec<Value> = crate::home::targets(db, &access, kind).into_iter().map(|(id, name, count)| json!({"id": id, "name": name, "count": count})).collect();
+            Ok(Reply::json(&json!(v)))
+        }
         ("GET", ["facets"]) => {
             let f = repo::facets(db, &req.access()?);
             Ok(Reply::json(&json!({"publishers": f.publishers, "genres": f.genres, "tags": f.tags, "languages": f.languages, "authors": f.authors})))

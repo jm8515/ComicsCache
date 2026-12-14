@@ -86,6 +86,11 @@ On first start ComicsCache creates an **admin** account and a small generated **
 shows the admin password once, for signing in from phones, e-readers and browsers. Add your own folders under
 **Settings › Libraries**.
 
+The Home page is yours to arrange: click **Customize** to pick 2 to 12 widgets (reading shelves, your collections
+and read lists, library stats, a chart of series per publisher, this week's and next week's releases, wanted
+issues), move them, and make each Small, Medium, Large or Wide. Each user has their own layout, shared by the
+desktop window and the web app. See the [Home page guide](https://comicscache.app/wiki/home-page/).
+
 ### Headless / Raspberry Pi / NAS (no window)
 
 ```sh

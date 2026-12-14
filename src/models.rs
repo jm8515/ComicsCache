@@ -184,10 +184,13 @@ pub struct Book {
     pub locked: bool,
     pub missing: bool,
     pub deleted_at: Option<String>,
+    /// Characters featured, comma-separated (ComicInfo.xml "Characters").
+    #[serde(default)]
+    pub characters: String,
 }
 
 impl Book {
-    pub const COLS: &'static str = "b.id,b.series_id,b.library_id,b.path,b.file_name,b.format,b.size,b.mtime,b.file_hash,b.page_count,b.number,b.number_sort,b.title,b.summary,b.release_date,b.writers,b.artists,b.publisher,b.genres,b.tags,b.age_rating,b.isbn,b.comicvine_id,b.story_arc,b.is_annual,b.is_text,b.locked,b.missing,b.deleted_at";
+    pub const COLS: &'static str = "b.id,b.series_id,b.library_id,b.path,b.file_name,b.format,b.size,b.mtime,b.file_hash,b.page_count,b.number,b.number_sort,b.title,b.summary,b.release_date,b.writers,b.artists,b.publisher,b.genres,b.tags,b.age_rating,b.isbn,b.comicvine_id,b.story_arc,b.is_annual,b.is_text,b.locked,b.missing,b.deleted_at,b.characters";
     pub fn from_row(r: &Row) -> rusqlite::Result<Self> {
         Ok(Book {
             id: r.get(0)?,
@@ -219,6 +222,7 @@ impl Book {
             locked: r.get(26)?,
             missing: r.get(27)?,
             deleted_at: r.get(28)?,
+            characters: r.get(29)?,
         })
     }
 
