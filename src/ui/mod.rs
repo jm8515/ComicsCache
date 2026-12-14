@@ -7,6 +7,7 @@ mod downloader;
 mod help;
 mod home;
 mod lists;
+mod maker;
 mod reader;
 mod series;
 mod settings;
@@ -33,6 +34,7 @@ pub enum Page {
     Collections,
     ReadLists,
     Downloader,
+    MakeCbz,
     Jobs,
     Settings,
     Maintenance,
@@ -131,6 +133,7 @@ pub struct App {
     pub reader: Option<reader::ReaderState>,
     pub lists: lists::State,
     pub dl: downloader::State,
+    pub make: maker::State,
     pub settings_ui: settings::State,
     pub admin: admin::State,
     pub help: help::State,
@@ -185,6 +188,7 @@ impl App {
             reader: None,
             lists: Default::default(),
             dl: Default::default(),
+            make: Default::default(),
             admin: Default::default(),
             help: Default::default(),
             switch_user: None,
@@ -209,6 +213,7 @@ impl App {
             ("collections", _) => self.page = Page::Collections,
             ("readlists", _) => self.page = Page::ReadLists,
             ("downloader", _) => self.page = Page::Downloader,
+            ("make", _) => self.page = Page::MakeCbz,
             ("jobs", _) => self.page = Page::Jobs,
             ("settings", _) => {
                 if name == "settings:interface" {
@@ -571,6 +576,9 @@ impl App {
                     if item(ui, "🛠", t("nav.maintenance"), p == Page::Maintenance) {
                         self.go(Page::Maintenance);
                     }
+                    if item(ui, "📦", t("nav.make"), p == Page::MakeCbz) {
+                        self.go(Page::MakeCbz);
+                    }
                 }
                 if item(ui, "⏱", t("nav.jobs"), p == Page::Jobs) {
                     self.go(Page::Jobs);
@@ -786,6 +794,7 @@ impl eframe::App for App {
             Page::Collections => lists::show_collections(self, ui),
             Page::ReadLists => lists::show_readlists(self, ui),
             Page::Downloader => downloader::show(self, ui),
+            Page::MakeCbz => maker::show(self, ui),
             Page::Jobs => admin::show_jobs(self, ui),
             Page::Settings => settings::show(self, ui),
             Page::Maintenance => admin::show_maintenance(self, ui),

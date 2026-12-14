@@ -26,6 +26,8 @@ post-processes shows up in the library straight away.
   page or the Android app, watch its progress, and the finished comics and books land in the library by
   themselves. No separate torrent program needed.
 - Finished downloads are renamed, tagged, converted to CBZ and filed into the right series folder automatically.
+- Make your own CBZ in the desktop app from a folder of images, images you pick, a scanned PDF or a CBR, with
+  optional ComicInfo details (typed in or filled from ComicVine), filed straight into your library.
 
 | Home | Reader | Series |
 |---|---|---|
@@ -164,6 +166,21 @@ shows how many series and books that person can see with the saved settings.
   downloads, OPDS apps, KOReader sync, the API and typed-in addresses (which answer "not found").
 
 The rules are in the REST API too (`/api/v2/groups`, `/api/v2/users/{id}/rules`, `/api/v2/access/options`).
+
+### Making your own CBZ
+
+**Create CBZ** in the desktop window's left-hand menu (admins) builds a new CBZ:
+
+1. **Pages** from a folder of images (natural name order, subfolders included), images you pick and put in order,
+   a scanned PDF (each page's picture), or an existing CBR or CBZ (CBR to CBZ, keeping its ComicInfo.xml).
+2. **Details** (optional): a ComicInfo.xml form with every field. **Find on ComicVine** searches for the series
+   and fills in the issue with your issue number.
+3. **Save**: when the details name a series, the file goes into your library's usual layout (the series' own
+   folder, or one named with the folder and file formats in Settings › Downloader) and appears in the library at
+   once. Otherwise you choose where to save it; a place inside a library is scanned too.
+
+Only CBZ is written: CBR is a RAR archive, and RAR can only be written with WinRAR's licensed tool. Source files
+are only read, and an existing file is never replaced. See the [Create your own CBZ](https://comicscache.app/wiki/create-cbz/) wiki page.
 
 ### Look and themes
 
