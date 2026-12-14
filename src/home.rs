@@ -415,6 +415,11 @@ pub fn catalog(is_admin: bool) -> Value {
 mod tests {
     use super::*;
 
+    /// A user with a random password (these tests never sign in).
+    fn user(db: &Db, name: &str, admin: bool) -> i64 {
+        crate::auth::create_user(db, name, &crate::auth::random_token(16), admin).unwrap()
+    }
+
     #[test]
     fn default_layout_is_the_old_home_page() {
         let l = Layout::default();
@@ -439,8 +444,8 @@ mod tests {
     fn saves_loads_and_resets_per_user() {
         let dir = tempfile::tempdir().unwrap();
         let db = Db::open_temp(dir.path()).unwrap();
-        let a = crate::auth::create_user(&db, "a", "secret123", true).unwrap();
-        let b = crate::auth::create_user(&db, "b", "secret123", false).unwrap();
+        let a = user(&db, "a", true);
+        let b = user(&db, "b", false);
         let mine = Layout { widgets: vec![Widget { kind: Kind::Collections, size: Size::Large, target: Some(7) }, Widget::new(Kind::Publishers), Widget::new(Kind::ThisWeek)] };
         save(&db, a, &mine).unwrap();
         assert_eq!(load(&db, a), mine);
@@ -455,7 +460,7 @@ mod tests {
     fn unreadable_saved_layout_falls_back_to_default() {
         let dir = tempfile::tempdir().unwrap();
         let db = Db::open_temp(dir.path()).unwrap();
-        let a = crate::auth::create_user(&db, "a", "secret123", true).unwrap();
+        let a = user(&db, "a", true);
         db.with(|c| c.execute("INSERT INTO home_layouts(user_id,layout,updated_at) VALUES(?1,'{\"widgets\":[{\"kind\":\"gone\",\"size\":\"small\"}]}','x')", [a])).unwrap();
         assert_eq!(load(&db, a), Layout::default());
     }
@@ -527,7 +532,7 @@ mod tests {
     fn publisher_stats_count_series_books_and_characters() {
         let dir = tempfile::tempdir().unwrap();
         let db = Db::open_temp(dir.path()).unwrap();
-        let uid = crate::auth::create_user(&db, "u", "secret123", true).unwrap();
+        let uid = user(&db, "u", true);
         db.with(|c| {
             c.execute_batch(
                 "INSERT INTO libraries(id,name,root_path,created_at) VALUES(1,'L','/x','t');
@@ -553,8 +558,8 @@ mod tests {
     fn reading_stats_count_only_this_user() {
         let dir = tempfile::tempdir().unwrap();
         let db = Db::open_temp(dir.path()).unwrap();
-        let a = crate::auth::create_user(&db, "a", "secret123", true).unwrap();
-        let b = crate::auth::create_user(&db, "b", "secret123", false).unwrap();
+        let a = user(&db, "a", true);
+        let b = user(&db, "b", false);
         db.with(|c| {
             c.execute_batch("INSERT INTO libraries(id,name,root_path,created_at) VALUES(1,'L','/x','t'); INSERT INTO series(id,library_id,folder_path,name,created_at,updated_at) VALUES(1,1,'/x/a','A','t','t');")?;
             for i in 1..=3 {
