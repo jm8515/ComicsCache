@@ -825,8 +825,8 @@ mod tests {
         let root = crate::sample::create(dir.path()).unwrap();
         let lib = crate::repo::create_library(&core.db, "Sample", root.to_str().unwrap(), &Default::default()).unwrap();
         crate::scanner::scan_library(&core, &crate::jobs::JobCtx::detached(), lib, None).unwrap();
-        let admin = crate::auth::create_user(&core.db, "admin", "secret123", true).unwrap();
-        let reader = crate::auth::create_user(&core.db, "kid", "secret123", false).unwrap();
+        let admin = crate::auth::create_user(&core.db, "admin", &crate::auth::random_token(16), true).unwrap();
+        let reader = crate::auth::create_user(&core.db, "kid", &crate::auth::random_token(16), false).unwrap();
         let key = crate::auth::create_api_key(&core.db, admin, "test").unwrap();
         let kid_key = crate::auth::create_api_key(&core.db, reader, "kid").unwrap();
         let port = start_on(core.clone(), "127.0.0.1:0").unwrap();
