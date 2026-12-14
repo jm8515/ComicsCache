@@ -53,5 +53,23 @@ class ReleaseTests(unittest.TestCase):
             self.assertNotIn("{{", out)
 
 
+class FontTests(unittest.TestCase):
+    def test_fonts_and_icons_come_from_the_site(self):
+        css = build.localise_comidex_css((build.DESIGN / "css" / "comidex.css").read_text(encoding="utf-8"))
+        self.assertNotIn("fonts.googleapis.com", css)
+        self.assertNotIn("unpkg.com", css)
+        self.assertIn('@import url("../fonts/fonts.css");', css)
+        self.assertIn('@import url("../icons/lucide.css");', css)
+
+    def test_every_font_file_named_exists(self):
+        import re
+        for folder, sheet in (("fonts", "fonts.css"), ("icons", "lucide.css")):
+            text = (build.ASSETS / folder / sheet).read_text(encoding="utf-8")
+            names = re.findall(r"url\(['\"]?([^'\")]+)['\"]?\)", text)
+            self.assertTrue(names, sheet)
+            for name in names:
+                self.assertTrue((build.ASSETS / folder / name).is_file(), f"{folder}/{name}")
+
+
 if __name__ == "__main__":
     unittest.main()

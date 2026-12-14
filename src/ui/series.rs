@@ -126,7 +126,7 @@ pub fn show_series(app: &mut App, ui: &mut egui::Ui, id: i64) {
             ui.add_space(14.0);
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(&s.name).size(26.0).strong().color(pal().text));
+                    ui.label(RichText::new(&s.name).font(crate::ui::widgets::display_font(30.0)).color(pal().text));
                     if let Some(y) = s.year {
                         ui.label(RichText::new(format!("({y})")).size(20.0).color(pal().muted));
                     }

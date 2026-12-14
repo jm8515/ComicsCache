@@ -128,7 +128,9 @@ pub fn apply_theme(ctx: &egui::Context, theme: &str) {
     v.faint_bg_color = p.sunken;
     v.code_bg_color = p.sunken;
     v.hyperlink_color = p.accent;
-    v.override_text_color = Some(p.text);
+    // No `override_text_color`: egui bakes it into every label, so the ink text a selected or pressed
+    // widget asks for (`on_highlight`) was ignored and dark themes drew light text on the yellow highlight,
+    // e.g. the chosen option of an open dropdown in Noir. Text takes each widget state's `fg_stroke` instead.
     v.warn_fg_color = p.warn;
     v.error_fg_color = p.bad;
     v.selection.bg_fill = p.highlight;
@@ -165,12 +167,44 @@ pub fn apply_theme(ctx: &egui::Context, theme: &str) {
         s.spacing.button_padding = egui::vec2(12.0, 5.0);
         s.spacing.interact_size.y = 28.0;
         use egui::TextStyle::*;
-        s.text_styles.insert(Heading, FontId::proportional(28.0));
+        s.text_styles.insert(Heading, display_font(28.0));
         s.text_styles.insert(Body, FontId::proportional(14.5));
         s.text_styles.insert(Button, FontId::proportional(14.0));
         s.text_styles.insert(Small, FontId::proportional(12.0));
         s.text_styles.insert(Monospace, FontId::monospace(13.0));
     });
+}
+
+/// The ComiDex fonts, built into the program: Archivo for text, Bangers for display text (headings, buttons,
+/// the wordmark) and Space Mono for numbers and paths. egui draws only fonts it is given, never the ones installed
+/// in Windows or Linux, so without this the window fell back to egui's own Ubuntu Light. egui's fonts stay behind
+/// each one as fallbacks for symbols and emoji. The files and their OFL licences are in `assets/desktop-fonts/`.
+pub fn install_fonts(ctx: &egui::Context) {
+    ctx.set_fonts(font_definitions());
+}
+
+const DISPLAY: &str = "display";
+
+/// Bangers, the ComiDex display face (the web's `--font-display`).
+pub fn display_font(size: f32) -> FontId {
+    FontId::new(size, egui::FontFamily::Name(DISPLAY.into()))
+}
+
+pub fn font_definitions() -> egui::FontDefinitions {
+    use egui::{FontData, FontFamily};
+    let mut f = egui::FontDefinitions::default();
+    for (name, bytes) in [
+        ("archivo", &include_bytes!("../../assets/desktop-fonts/Archivo-Regular.ttf")[..]),
+        ("bangers", &include_bytes!("../../assets/desktop-fonts/Bangers-Regular.ttf")[..]),
+        ("space-mono", &include_bytes!("../../assets/desktop-fonts/SpaceMono-Regular.ttf")[..]),
+    ] {
+        f.font_data.insert(name.to_owned(), std::sync::Arc::new(FontData::from_static(bytes)));
+    }
+    let fallbacks = f.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    f.families.entry(FontFamily::Proportional).or_default().insert(0, "archivo".to_owned());
+    f.families.entry(FontFamily::Monospace).or_default().insert(0, "space-mono".to_owned());
+    f.families.insert(FontFamily::Name(DISPLAY.into()), std::iter::once("bangers".to_owned()).chain(fallbacks).collect());
+    f
 }
 
 /// The reader is the one dark surface in every theme: switch a panel's text and buttons to it.
@@ -452,7 +486,7 @@ pub fn chip(ui: &mut Ui, text: &str, selected: bool) -> Response {
 
 pub fn section_title(ui: &mut Ui, text: &str) {
     ui.add_space(4.0);
-    ui.label(egui::RichText::new(text.to_uppercase()).size(22.0).strong().color(pal().text));
+    ui.label(egui::RichText::new(text.to_uppercase()).font(display_font(24.0)).color(pal().text));
     ui.add_space(4.0);
 }
 
@@ -556,6 +590,31 @@ mod glyph_tests {
 }
 
 #[cfg(test)]
+mod font_tests {
+    #[test]
+    fn the_comidex_fonts_are_built_in() {
+        // Archivo, Bangers and Space Mono come first in their families, with egui's fonts behind them for symbols.
+        let f = super::font_definitions();
+        assert_eq!(f.families[&egui::FontFamily::Proportional][0], "archivo");
+        assert_eq!(f.families[&egui::FontFamily::Monospace][0], "space-mono");
+        let display = &f.families[&egui::FontFamily::Name(super::DISPLAY.into())];
+        assert_eq!(display[0], "bangers");
+        assert!(display.len() > 1, "display text needs fallbacks for symbols");
+        let ctx = egui::Context::default();
+        ctx.set_fonts(f);
+        let mut out = ctx.run_ui(Default::default(), |_| {});
+        out.textures_delta.clear();
+        ctx.fonts_mut(|fonts| {
+            for c in "COMICSCACHE Welcome é 0123".chars().filter(|c| !c.is_whitespace()) {
+                assert!(fonts.has_glyph(&super::display_font(20.0), c), "{c}");
+                assert!(fonts.has_glyph(&egui::FontId::monospace(13.0), c), "{c}");
+            }
+            assert!(fonts.has_glyph(&super::display_font(20.0), '📖'), "emoji falls back");
+        });
+    }
+}
+
+#[cfg(test)]
 mod theme_text_tests {
     /// egui draws `.strong()` text in the *pressed-widget* colour, which is ink in every theme so it reads
     /// on the yellow highlight. In Noir and the other dark themes that made bold headings and names vanish
@@ -575,6 +634,51 @@ mod theme_text_tests {
             }
         }
         assert!(bare.is_empty(), "bold text without a colour (unreadable in dark themes): {bare:?}");
+    }
+
+    /// WCAG contrast ratio of two colours.
+    fn contrast(a: egui::Color32, b: egui::Color32) -> f32 {
+        let lin = |c: u8| {
+            let c = c as f32 / 255.0;
+            if c <= 0.03928 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+        };
+        let l = |c: egui::Color32| 0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b());
+        let (x, y) = (l(a), l(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    /// The text egui really draws on a widget in a given state: the override when one is set, else the state's.
+    fn drawn_text(v: &egui::Visuals, state_fg: egui::Color32) -> egui::Color32 {
+        v.override_text_color.unwrap_or(state_fg)
+    }
+
+    /// Open a dropdown (the theme picker in Settings → Interface, sort, filters…) and the chosen option sits
+    /// on the yellow highlight. In Noir its light text vanished there; every theme must keep it readable, and
+    /// the hovered and plain options too.
+    #[test]
+    fn dropdown_options_read_in_every_theme() {
+        let ctx = egui::Context::default();
+        let mut bad = Vec::new();
+        for (id, name, _) in crate::design::THEMES {
+            super::apply_theme(&ctx, id);
+            let v = ctx.global_style().visuals.clone();
+            let w = &v.widgets;
+            let cases = [
+                ("selected option", v.selection.bg_fill, drawn_text(&v, v.selection.stroke.color)),
+                ("hovered option", w.hovered.weak_bg_fill, drawn_text(&v, w.hovered.fg_stroke.color)),
+                ("pressed option", w.active.weak_bg_fill, drawn_text(&v, w.active.fg_stroke.color)),
+                ("open dropdown button", w.open.weak_bg_fill, drawn_text(&v, w.open.fg_stroke.color)),
+                ("plain option", v.window_fill, drawn_text(&v, w.inactive.fg_stroke.color)),
+                ("label", v.panel_fill, drawn_text(&v, w.noninteractive.fg_stroke.color)),
+            ];
+            for (what, bg, fg) in cases {
+                let r = contrast(fg, bg);
+                if r < 4.5 {
+                    bad.push(format!("{name} {what}: {r:.1}:1 ({fg:?} on {bg:?})"));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "unreadable text: {bad:#?}");
     }
 
     #[test]

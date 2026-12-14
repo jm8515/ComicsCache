@@ -184,6 +184,12 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ Windows installer (Inno Setup): GitHub Actions builds a setup .exe with a Start menu shortcut, optional desktop
   shortcut and uninstaller, tests installing and uninstalling it, and attaches it to published releases. Not
   code-signed yet; the library in `%APPDATA%\ComicsCache` is never touched by install or uninstall.
+- ◐ Run in the background on Windows (Settings › Interface): "Start when I sign in" (a Run entry in the user's
+  registry, optionally starting hidden in the tray), and "Closing keeps it running", which hides the window to a
+  notification-area icon (Open, Quit) while the server and downloads carry on. A second start shows the running
+  copy's window instead of starting another; the installer asks a running copy to quit (`--quit`) before
+  upgrading or uninstalling and removes the sign-in entry on uninstall. Linux gets the sign-in option as an XDG
+  autostart file (no tray). Built and cross-compiled for Windows but not yet tried on a Windows desktop.
 - ◐ Docker image (amd64 + arm64 via `docker buildx`) and sample `docker-compose.yml` (not built here: no Docker
   on this machine).
 - ◐ Release workflow (`.github/workflows/release.yml`): pushing a `v*` tag builds the Windows and Linux desktop
@@ -203,9 +209,13 @@ outside service or device (no account, hardware or network was available) · ☐
   folder's `i18n` folder. A test checks every key has English text.
 - ☑ ComiDex design system: one set of tokens styles the desktop window, the web app and the Android app, with 8
   switchable themes. Sidebar and top-bar text uses `paper-50`, so it reads in Noir and the other dark themes
-  (a test checks the contrast in all 8). The window, web app and Android sign-in show the ComicsCache name.
+  (a test checks the contrast in all 8). Dropdown options, including the chosen one on the yellow highlight, pass
+  WCAG AA contrast in all 8 themes on the desktop (tested) and use themed colours on the web. The window, web app and Android sign-in show the ComicsCache name.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
+- ☑ ComiDex fonts built in: the desktop window draws with Bangers, Archivo and Space Mono (not egui's default
+  font), and the web app, Docker image and website serve the fonts and Lucide icons themselves instead of from
+  Google Fonts and unpkg, so blockers and offline use don't drop them. Licences ship as `FONT-LICENSES.txt`.
 - ☑ One name everywhere: the program, binary, Android app (`app.comicscache.android`), Docker image and user,
   Podman unit, log files, OPDS ids and environment variables are all ComicsCache. Installs from before the rename
   keep working: `COMICCOLLECT_*` variables are still read, an old `comiccollect.db` (and its logs) is renamed on
@@ -223,7 +233,11 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ Files are never changed without "Allow ComicsCache to change my files" (Settings › Safety) or an explicit
   confirmation; removals go to the trash.
 - ☑ Secrets encrypted at rest (ChaCha20-Poly1305), passwords and API keys hashed, logs redacted (URLs in logs and errors lose their query string and any `user:password@`).
+- ☑ Key and password fields accept paste (the desktop window is built with clipboard support) and have a show/hide
+  button inside the field in the desktop window, the web app and the Android app.
 - ☑ Clear error messages and structured JSON-lines logs with rotation.
+- ☑ Licence: Apache 2.0 (`LICENSE`, with `NOTICE` shipped in every release archive and the Windows installer).
+  Releases up to 0.1.1 were MIT. A test keeps `LICENSE`, `Cargo.toml` and the F-Droid recipe in step.
 
 ## Deliverables
 - ☑ Source in a Git repository · ☑ README with install steps and screenshots · ☑ this checklist ·

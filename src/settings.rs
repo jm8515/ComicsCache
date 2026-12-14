@@ -101,6 +101,12 @@ pub struct AppSettings {
     pub ui_theme: String,
     pub update_check: bool,
     pub update_url: String,
+    /// Open ComicsCache when you sign in to the computer (Windows registry Run entry, Linux autostart file).
+    pub start_at_login: bool,
+    /// When started at sign-in, stay in the notification area instead of opening the window (Windows).
+    pub start_in_tray: bool,
+    /// Closing the window hides it to the notification area; the server and downloads keep running (Windows).
+    pub close_to_tray: bool,
     pub maintenance_mode: bool,
     pub thumbnail_size: u32,
     pub page_hash_on_scan: bool,
@@ -169,6 +175,9 @@ impl Default for AppSettings {
             language: "en".into(),
             update_check: true,
             update_url: UPDATE_URL.into(),
+            start_at_login: false,
+            start_in_tray: true,
+            close_to_tray: false,
             maintenance_mode: false,
             thumbnail_size: 300,
             page_hash_on_scan: false,
@@ -249,6 +258,25 @@ mod tests {
         s.update_url = String::new();
         s.save(&db).unwrap();
         assert_eq!(AppSettings::load(&db).update_url, "", "an empty field keeps checks off");
+    }
+
+    #[test]
+    fn startup_settings_default_and_load_from_older_saves() {
+        let d = AppSettings::default();
+        assert!(!d.start_at_login && d.start_in_tray && !d.close_to_tray);
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open_temp(dir.path()).unwrap();
+        // Settings saved before these fields existed still load, with the defaults filled in.
+        db.set_setting("app", r#"{"server_port": 9000}"#).unwrap();
+        let s = AppSettings::load(&db);
+        assert_eq!(s.server_port, 9000);
+        assert!(!s.start_at_login && s.start_in_tray && !s.close_to_tray);
+        let mut s = s;
+        s.start_at_login = true;
+        s.close_to_tray = true;
+        s.save(&db).unwrap();
+        let back = AppSettings::load(&db);
+        assert!(back.start_at_login && back.close_to_tray);
     }
 
     #[test]

@@ -14,11 +14,19 @@ function field(f, v, prefix = 'f_') {
   if (f.kind == 'bool') input = `<label class=chk><input type=checkbox id=${id} ${v ? 'checked' : ''}> <span class=muted>${esc(f.help || '')}</span></label>`;
   else if (f.kind == 'number') input = `<input type=number id=${id} value="${v ?? ''}" ${f.min != null ? 'min=' + f.min : ''} ${f.max != null ? 'max=' + f.max : ''}> <span class=muted>${esc(f.suffix || '')}</span>`;
   else if (f.kind == 'select') input = `<select id=${id}>${f.options.map(o => `<option value="${esc(o[0])}" ${String(o[0]) == String(v ?? '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
-  else if (f.kind == 'secret') input = `<input type=password id=${id} autocomplete=new-password placeholder="${v ? 'Saved; leave empty to keep it (re-enter it if you change the address)' : ''}">`;
+  else if (f.kind == 'secret') input = `<span class=secret><input type=password id=${id} autocomplete=new-password spellcheck=false placeholder="${v ? 'Saved; leave empty to keep it (re-enter it if you change the address)' : ''}"><button type=button class=reveal onclick="reveal(this)" aria-controls=${id} aria-pressed=false aria-label="Show" title="Show"><i class="icon-eye" aria-hidden=true></i></button></span>`;
   else if (f.kind == 'list') input = `<input id=${id} value="${esc((v || []).join(', '))}">`;
   else input = `<input id=${id} value="${esc(v ?? '')}">`;
   const help = f.kind != 'bool' && f.help ? `<div class=muted>${esc(f.help)}</div>` : '';
   return `<div class=frow><label for=${id}>${esc(f.label)}</label><div>${input}${help}</div></div>`;
+}
+// The eye button inside a secret field shows or hides what was typed (or pasted).
+function reveal(b) {
+  const el = b.previousElementSibling, show = el.type == 'password';
+  el.type = show ? 'text' : 'password';
+  b.setAttribute('aria-pressed', show); b.title = show ? 'Hide' : 'Show'; b.setAttribute('aria-label', b.title);
+  b.firstElementChild.className = show ? 'icon-eye-off' : 'icon-eye';
+  el.focus();
 }
 function readFields(fields, prefix = 'f_') {
   const o = {};

@@ -9,10 +9,10 @@ name: Website
 
 on:
   pull_request:
-    paths: ["site/**", "src/design-system/**", ".github/workflows/site.yml"]
+    paths: ["site/**", "src/design-system/**", "assets/**", ".github/workflows/site.yml"]
   push:
     branches: [main]
-    paths: ["site/**", "src/design-system/**", ".github/workflows/site.yml"]
+    paths: ["site/**", "src/design-system/**", "assets/**", ".github/workflows/site.yml"]
   release:
     types: [published]
   workflow_dispatch:

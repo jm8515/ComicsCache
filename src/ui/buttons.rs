@@ -138,7 +138,7 @@ impl Widget for DexButton {
             fg = c;
         }
         let label = label_text(&self.text);
-        let font = egui::FontId::proportional(m.font);
+        let font = crate::ui::widgets::display_font(m.font);
         let mut job = egui::text::LayoutJob::default();
         job.append(&label, 0.0, egui::TextFormat { font_id: font, color: fg, extra_letter_spacing: m.font * 0.04, ..Default::default() });
         let galley = ui.fonts_mut(|f| f.layout_job(job));

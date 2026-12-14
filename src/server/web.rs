@@ -67,6 +67,9 @@ header nav a.on{background:var(--accent-secondary);color:var(--text-on-yellow)}
 .frow label{padding-top:var(--space-3);font:var(--type-label);letter-spacing:var(--tracking-label);text-transform:uppercase}
 .frow input:not([type=checkbox]),.frow select,.panel input:not([type=checkbox]),.panel select{width:100%;max-width:440px;padding:var(--space-3);border-radius:var(--radius-sm);border:var(--border-thin) solid var(--border-ink);background:var(--surface-page);color:var(--text-primary);font:var(--type-body)}
 .frow input:focus,.panel input:focus,.panel select:focus{outline:var(--border-thin) solid var(--focus-ring);background:var(--md-sys-color-secondary-container)}
+.secret{position:relative;display:block;max-width:440px}.frow .secret input:not([type=checkbox]),.panel .secret input:not([type=checkbox]){max-width:none;padding-right:calc(var(--space-3) * 2 + 1.25em)}
+.secret .reveal{position:absolute;top:50%;right:var(--space-2);transform:translateY(-50%);display:flex;align-items:center;padding:var(--space-1);border:0;background:none;box-shadow:none;color:var(--text-muted);font-size:1.1em;cursor:pointer;border-radius:var(--radius-sm)}
+.secret .reveal:hover,.secret .reveal[aria-pressed=true]{color:var(--text-primary);transform:translateY(-50%);box-shadow:none}.secret .reveal:focus-visible{outline:var(--border-thin) solid var(--focus-ring)}
 .frow input[type=number]{max-width:140px}.chk{display:flex;gap:var(--space-3);align-items:center;padding-top:var(--space-3)}
 input[type=checkbox]{accent-color:var(--md-sys-color-primary)}
 .item{display:flex;gap:var(--space-4);align-items:center;flex-wrap:wrap;padding:var(--space-4) 0;border-bottom:1px solid var(--border-soft)}.item .grow{flex:1;min-width:200px}
@@ -76,6 +79,8 @@ input[type=checkbox]{accent-color:var(--md-sys-color-primary)}
 .msg{margin:var(--space-3) 0;padding:var(--space-3) var(--space-4);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-sm);background:var(--md-sys-color-tertiary-container);color:var(--md-sys-color-on-tertiary-container)}
 .msg.err{background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}
 .cdx-theme{font:var(--type-label);color:var(--paper-50);display:flex;gap:var(--space-2);align-items:center;text-transform:uppercase;letter-spacing:var(--tracking-label)}
+.cdx-theme select{padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);border:var(--border-thin) solid var(--border-ink);background:var(--surface-card);color:var(--text-primary);font:var(--type-body);text-transform:none;letter-spacing:normal}
+option{background:var(--surface-card);color:var(--text-primary)}option:checked{background:var(--accent-secondary);color:var(--text-on-yellow)}
 @media(max-width:760px){.frow{grid-template-columns:1fr}main{padding:var(--space-5)}}
 </style>
 <script type="module">
@@ -197,16 +202,65 @@ pub fn design_system(path: &str) -> Option<Reply> {
     let (ct, body) = match path {
         "css/index.css" => ("text/css; charset=utf-8", DS_INDEX_CSS),
         "css/tokens.css" => ("text/css; charset=utf-8", crate::design::TOKENS_CSS),
-        "css/comidex.css" => ("text/css; charset=utf-8", DS_COMIDEX_CSS),
+        "css/comidex.css" => return Some(Reply::text(200, "text/css; charset=utf-8", local_comidex_css()).with_header("Cache-Control", "max-age=3600")),
         "theme.js" => ("text/javascript; charset=utf-8", DS_THEME_JS),
-        _ => return None,
+        "fonts/fonts.css" => ("text/css; charset=utf-8", FONTS_CSS),
+        "icons/lucide.css" => ("text/css; charset=utf-8", LUCIDE_CSS),
+        _ => {
+            // The font and icon files never change for a given name, so browsers may keep them for a year.
+            let (_, bytes) = WEB_FONTS.iter().find(|(name, _)| *name == path)?;
+            return Some(Reply::bytes(200, "font/woff2", bytes.to_vec()).with_header("Cache-Control", "max-age=31536000, immutable"));
+        }
     };
     Some(Reply::text(200, ct, body.to_string()).with_header("Cache-Control", "max-age=3600"))
+}
+
+/// The design system's comidex.css loads its fonts from Google Fonts and its icons from unpkg. Ad and tracker
+/// blockers (uBlock Origin, Brave Shields, Helium) and offline servers drop those, so the pages fell back to plain
+/// system fonts. ComicsCache serves both itself: the two remote @imports point at the copies in `assets/`.
+pub fn local_comidex_css() -> String {
+    localise_comidex_css(DS_COMIDEX_CSS)
+}
+
+/// Swaps comidex.css's remote font and icon @imports for the local copies (shared with `site/build.py`).
+pub fn localise_comidex_css(css: &str) -> String {
+    css.lines()
+        .map(|line| {
+            let url = line.trim().strip_prefix(r#"@import url(""#).and_then(|l| l.strip_suffix(r#"");"#)).unwrap_or("");
+            if url.starts_with("https://fonts.googleapis.com/") {
+                r#"@import url("../fonts/fonts.css");"#
+            } else if url.starts_with("https://unpkg.com/lucide-static@") {
+                r#"@import url("../icons/lucide.css");"#
+            } else {
+                line
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 const DS_INDEX_CSS: &str = include_str!("../design-system/css/index.css");
 const DS_COMIDEX_CSS: &str = include_str!("../design-system/css/comidex.css");
 const DS_THEME_JS: &str = include_str!("../design-system/theme.js");
+const FONTS_CSS: &str = include_str!("../../assets/fonts/fonts.css");
+const LUCIDE_CSS: &str = include_str!("../../assets/icons/lucide.css");
+
+macro_rules! web_fonts {
+    ($($dir:literal / $file:literal),* $(,)?) => {
+        &[$((concat!($dir, "/", $file), include_bytes!(concat!("../../assets/", $dir, "/", $file)) as &[u8])),*]
+    };
+}
+
+/// The woff2 files fonts.css and lucide.css name, served at `/design-system/<dir>/<file>`.
+const WEB_FONTS: &[(&str, &[u8])] = web_fonts![
+    "fonts" / "archivo-400-latin.woff2", "fonts" / "archivo-400-latin-ext.woff2", "fonts" / "archivo-400-vietnamese.woff2",
+    "fonts" / "archivo-italic-400-latin.woff2", "fonts" / "archivo-italic-400-latin-ext.woff2", "fonts" / "archivo-italic-400-vietnamese.woff2",
+    "fonts" / "bangers-400-latin.woff2", "fonts" / "bangers-400-latin-ext.woff2", "fonts" / "bangers-400-vietnamese.woff2",
+    "fonts" / "comic-neue-400-latin.woff2", "fonts" / "comic-neue-700-latin.woff2",
+    "fonts" / "space-mono-400-latin.woff2", "fonts" / "space-mono-400-latin-ext.woff2", "fonts" / "space-mono-400-vietnamese.woff2",
+    "fonts" / "space-mono-700-latin.woff2", "fonts" / "space-mono-700-latin-ext.woff2", "fonts" / "space-mono-700-vietnamese.woff2",
+    "icons" / "lucide.woff2",
+];
 
 #[cfg(test)]
 mod tests {
@@ -216,8 +270,57 @@ mod tests {
             assert!(super::design_system(f).is_some(), "{f}");
         }
         assert!(super::design_system("../Cargo.toml").is_none());
+    }
+
+    #[test]
+    fn fonts_and_icons_are_served_locally() {
+        // Blockers and offline servers drop Google Fonts and unpkg, so every font comes from ComicsCache itself.
+        let css = super::local_comidex_css();
+        assert!(!css.contains("fonts.googleapis.com") && !css.contains("unpkg.com"), "remote @import left in comidex.css");
+        assert!(css.contains(r#"@import url("../fonts/fonts.css");"#) && css.contains(r#"@import url("../icons/lucide.css");"#));
+        // Every file the two stylesheets name is served, and is a real woff2 file.
+        for (dir, sheet) in [("fonts", super::FONTS_CSS), ("icons", super::LUCIDE_CSS)] {
+            let names: Vec<&str> = sheet.split("url(").skip(1).map(|u| u.split(')').next().unwrap().trim_matches(['"', '\''])).collect();
+            assert!(!names.is_empty(), "{dir}");
+            for name in names {
+                let r = super::design_system(&format!("{dir}/{name}")).unwrap_or_else(|| panic!("{dir}/{name} not served"));
+                assert_eq!(r.content_type, "font/woff2");
+            }
+        }
+        for (name, bytes) in super::WEB_FONTS {
+            assert_eq!(&bytes[..4], b"wOF2", "{name}");
+        }
+        for f in ["fonts/fonts.css", "icons/lucide.css"] {
+            assert!(super::design_system(f).is_some(), "{f}");
+        }
+        assert!(super::design_system("fonts/../../Cargo.toml").is_none());
         let style = &super::PAGE[super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
         assert!(!style.contains('#') || !style.chars().collect::<Vec<_>>().windows(4).any(|w| w[0] == '#' && w[1..].iter().all(|c| c.is_ascii_hexdigit())), "raw hex colour in page CSS");
+    }
+
+    #[test]
+    fn dropdown_options_name_their_colours() {
+        // The header's theme picker inherited the chrome's light text, and the browser drew its open list and
+        // chosen option in system colours: in Noir the chosen option was unreadable. Options now use the
+        // card surface, and the chosen one the yellow highlight with its ink text.
+        let style = &super::PAGE[super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
+        let rule = |sel: &str| style.split(&format!("{sel}{{")).nth(1).map(|r| r.split('}').next().unwrap().to_string()).unwrap_or_default();
+        assert!(rule(".cdx-theme select").contains("color:var(--text-primary)"), "{style}");
+        assert!(rule(".cdx-theme select").contains("background:var(--surface-card)"));
+        assert!(rule("option").contains("color:var(--text-primary)"));
+        let checked = rule("option:checked");
+        assert!(checked.contains("background:var(--accent-secondary)") && checked.contains("color:var(--text-on-yellow)"), "{checked}");
+    }
+
+    #[test]
+    fn secret_fields_have_an_eye_button_and_never_block_paste() {
+        let js = super::ADMIN_JS;
+        let field_html = js.lines().find(|l| l.contains("f.kind == 'secret') input =")).unwrap();
+        assert!(field_html.contains("class=secret") && field_html.contains("onclick=\"reveal(this)\"") && field_html.contains("icon-eye"), "{field_html}");
+        assert!(js.contains("function reveal(b)") && js.contains("icon-eye-off"));
+        for page in [js, super::PAGE] {
+            assert!(!page.contains("onpaste") && !page.contains("'paste'") && !page.contains("\"paste\""), "something handles paste");
+        }
     }
 
     #[test]
