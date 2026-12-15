@@ -40,6 +40,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import app.comicscache.core.theme.ComiDexTokens
 import app.comicscache.android.AppGraph
 import app.comicscache.android.Connection
 import app.comicscache.android.ui.common.AppIcons
@@ -94,7 +95,7 @@ val LocalNav = staticCompositionLocalOf<Nav> { error("No navigation") }
 fun AppRoot(graph: AppGraph) {
     val themeId by graph.session.theme.collectAsStateWithLifecycle("system")
     val systemDark = isSystemInDarkTheme()
-    val wanted = if (themeId == "system") (if (systemDark) "dark" else "light") else themeId
+    val wanted = if (themeId == "system") (if (systemDark) "dark" else "light") else ComiDexTokens.RENAMED[themeId] ?: themeId
     val theme = graph.themes.firstOrNull { it.id == wanted } ?: graph.themes.first()
     val radii = remember { parseRadii(graph.tokensJson) }
 

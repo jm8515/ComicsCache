@@ -180,11 +180,14 @@ The rules are in the REST API too (`/api/v2/groups`, `/api/v2/users/{id}/rules`,
 ### Look and themes
 
 The desktop window, the web app and the Android app all use the **ComiDex** design system (in `src/design-system/`):
-newsprint paper, thick black ink borders, hard offset shadows and four-colour comic inks. It has 8 themes:
-Light, Noir, Steel, Bolt, Knight, Wildcard, Tycoon and Carnival. Pick the desktop theme under
+newsprint paper, thick black ink borders, hard offset shadows and four-colour comic inks. It has 14 themes:
+Light, Noir, Steel, Bolt, Knight, Wildcard, Tycoon, Sovereign, Quartet, Webslinger, Snikt, Devourer, Sentinel and
+Hardboiled. Light is the plain comic-page look and Noir its dark twin; Hardboiled is stark black and white with one
+spot of red, after Frank Miller's crime comics; the others take their colours from comic characters. Hardboiled
+replaced Carnival, and anyone who had picked Carnival now gets Hardboiled. Pick the desktop theme under
 **Settings › Interface › Theme**. In the web app, use the **Theme** menu in the top bar (each browser
 remembers its own choice). The reader stays dark in every theme. Text on the ink sidebar and top bar uses
-ComiDex `paper-50`, so it stays readable in the dark themes (Noir, Knight, Wildcard and Tycoon) too. In an open
+ComiDex `paper-50`, so it stays readable in the dark themes (Noir, Knight, Wildcard, Tycoon, Sovereign, Snikt, Devourer, Sentinel and Hardboiled) too. In an open
 dropdown, the chosen option sits on the yellow highlight in ink text in every theme, on the desktop and on the web.
 
 The ComiDex fonts (Bangers for headings and buttons, Archivo for text, Space Mono for numbers and paths) and the
