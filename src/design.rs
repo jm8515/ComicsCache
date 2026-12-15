@@ -1,12 +1,12 @@
 //! ComiDex design tokens, read from the bundled `design-system/css/tokens.css`, so the desktop window
-//! and the web pages share one source of colours, radii, borders and shadows for all 8 themes.
+//! and the web pages share one source of colours, radii, borders and shadows for all 14 themes.
 
 use std::collections::HashMap;
 
 pub const TOKENS_CSS: &str = include_str!("design-system/css/tokens.css");
 
 /// (id, display name, is dark) — the same list as `design-system/theme.js`.
-pub const THEMES: [(&str, &str, bool); 8] = [
+pub const THEMES: [(&str, &str, bool); 14] = [
     ("light", "Light", false),
     ("dark", "Noir", true),
     ("steel", "Steel", false),
@@ -15,6 +15,12 @@ pub const THEMES: [(&str, &str, bool); 8] = [
     ("wildcard", "Wildcard", true),
     ("tycoon", "Tycoon", true),
     ("carnival", "Carnival", false),
+    ("sovereign", "Sovereign", true),
+    ("quartet", "Quartet", false),
+    ("webslinger", "Webslinger", false),
+    ("snikt", "Snikt", true),
+    ("devourer", "Devourer", true),
+    ("sentinel", "Sentinel", true),
 ];
 
 /// Text on the ink sidebar and top chrome (`surface-chrome`). ComiDex: "text on the sidebar uses
@@ -184,6 +190,39 @@ mod tests {
             let ratio = contrast(chrome, text);
             assert!(ratio >= 4.5, "{id}: sidebar text {} on {} is only {ratio:.1}:1", t[CHROME_TEXT], t["surface-chrome"]);
         }
+    }
+
+    #[test]
+    fn text_on_every_role_passes_aa_in_every_theme() {
+        let pairs = [
+            ("md-sys-color-on-primary", "md-sys-color-primary"),
+            ("md-sys-color-on-secondary-container", "md-sys-color-secondary-container"),
+            ("md-sys-color-on-tertiary", "md-sys-color-tertiary"),
+            ("text-on-accent", "accent-primary"),
+            ("text-on-yellow", "accent-secondary"),
+            ("text-primary", "surface-page"),
+            ("text-primary", "surface-card"),
+            ("text-secondary", "surface-card"),
+        ];
+        for (id, _, _) in THEMES {
+            let t = tokens(id);
+            for (fg, bg) in pairs {
+                let ratio = contrast(parse_color(&t[fg]).unwrap(), parse_color(&t[bg]).unwrap());
+                assert!(ratio >= 4.5, "{id}: {fg} {} on {bg} {} is only {ratio:.1}:1", t[fg], t[bg]);
+            }
+        }
+    }
+
+    #[test]
+    fn every_theme_has_its_own_banner_and_button_colours() {
+        // No two themes may share both the primary action colour and the selection colour, so each looks different.
+        let mut seen = std::collections::HashSet::new();
+        for (id, _, _) in THEMES {
+            let t = tokens(id);
+            let key = (t["md-sys-color-primary"].to_uppercase(), t["md-sys-color-secondary-container"].to_uppercase());
+            assert!(seen.insert(key), "{id} repeats another theme's colours");
+        }
+        assert_eq!(THEMES.len(), crate::design::THEMES.iter().map(|t| t.0).collect::<std::collections::HashSet<_>>().len());
     }
 
     #[test]

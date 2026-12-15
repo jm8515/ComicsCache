@@ -11,8 +11,9 @@ class ThemeTest {
     private val themes = ComiDexTokens.parse(File(System.getProperty("comidex.tokens")).readText())
 
     @Test
-    fun allEightThemesResolve() {
-        assertEquals(listOf("light", "dark", "steel", "bolt", "knight", "wildcard", "tycoon", "carnival"), themes.map { it.id })
+    fun allThemesResolve() {
+        assertEquals(listOf("light", "dark", "steel", "bolt", "knight", "wildcard", "tycoon", "carnival",
+            "sovereign", "quartet", "webslinger", "snikt", "devourer", "sentinel"), themes.map { it.id })
         val light = themes.first { it.id == "light" }
         assertEquals(0xFFF7EFDCL, light.color("surface-page"), "follows {paper-100}")
         assertEquals(0xFFD92B24L, light.color("md-sys-color-primary"), "follows {pow-red-500}")

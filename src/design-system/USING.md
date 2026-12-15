@@ -29,7 +29,7 @@ Note: `README.md` was written for the hosted design system, so its INDEX mention
 
 ## Themes
 
-`light`, `dark` (Noir), `steel`, `bolt`, `knight`, `wildcard`, `tycoon`, `carnival`. Set on `<html data-theme="…">`, or on any wrapper element to theme one region.
+`light`, `dark` (Noir), `steel`, `bolt`, `knight`, `wildcard`, `tycoon`, `carnival`, `sovereign`, `quartet`, `webslinger`, `snikt`, `devourer`, `sentinel`. Set on `<html data-theme="…">`, or on any wrapper element to theme one region.
 
 ## Rules for styling (in priority order)
 

@@ -11,6 +11,12 @@ export const THEMES = [
   { id: 'wildcard', name: 'Wildcard', mode: 'dark'  },
   { id: 'tycoon',   name: 'Tycoon',   mode: 'dark'  },
   { id: 'carnival', name: 'Carnival', mode: 'light' },
+  { id: 'sovereign', name: 'Sovereign', mode: 'dark'  },
+  { id: 'quartet',   name: 'Quartet',   mode: 'light' },
+  { id: 'webslinger',name: 'Webslinger',mode: 'light' },
+  { id: 'snikt',     name: 'Snikt',     mode: 'dark'  },
+  { id: 'devourer',  name: 'Devourer',  mode: 'dark'  },
+  { id: 'sentinel',  name: 'Sentinel',  mode: 'dark'  },
 ];
 const KEY = 'comidex-theme';
 export function getTheme() {
