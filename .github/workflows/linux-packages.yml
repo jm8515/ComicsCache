@@ -1,0 +1,114 @@
+# Builds the Flatpak (packaging/flatpak/) and the snap (snap/snapcraft.yaml) of the desktop app, to show they
+# still build. Each run keeps the files as downloads (Actions > this run > Artifacts): install the Flatpak with
+#   flatpak install --user ./comicscache.flatpak
+# and the snap with
+#   sudo snap install --dangerous ./comicscache_*.snap
+# Nothing is uploaded to Flathub or the Snap Store; see packaging/README.md for that.
+name: Linux packages
+
+on:
+  pull_request:
+    paths:
+      - "packaging/**"
+      - "snap/**"
+      - ".github/workflows/linux-packages.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packaging/**"
+      - "snap/**"
+      - ".github/workflows/linux-packages.yml"
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  metadata:
+    name: Check the desktop file and AppStream data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -q && sudo apt-get install -y -q appstream desktop-file-utils
+      - run: desktop-file-validate packaging/linux/app.comicscache.ComicsCache.desktop
+      # --no-net: the screenshot links are checked by Flathub when the app is submitted.
+      - run: appstreamcli validate --no-net --explain packaging/linux/app.comicscache.ComicsCache.metainfo.xml
+      - name: The newest release in the AppStream data is the Cargo.toml version
+        run: |
+          cargo_v=$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -1)
+          meta_v=$(grep -o '<release version="[^"]*"' packaging/linux/app.comicscache.ComicsCache.metainfo.xml | head -1 | cut -d'"' -f2)
+          if [ "$cargo_v" != "$meta_v" ]; then
+            echo "::error::Cargo.toml is $cargo_v but the newest <release> in the metainfo is $meta_v. Add the release there (docs/RELEASING.md)."
+            exit 1
+          fi
+
+  cargo-sources:
+    name: List the crates for the offline Flatpak build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      # flatpak-cargo-generator (MIT) turns Cargo.lock into download entries flatpak-builder fetches before the
+      # sandboxed, network-free build.
+      - name: Make cargo-sources.json
+        run: |
+          pip install aiohttp tomlkit pyyaml
+          curl -fsSLo "$RUNNER_TEMP/flatpak-cargo-generator.py" \
+            https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/master/cargo/flatpak-cargo-generator.py
+          python3 "$RUNNER_TEMP/flatpak-cargo-generator.py" Cargo.lock -o packaging/flatpak/cargo-sources.json
+          test -s packaging/flatpak/cargo-sources.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cargo-sources
+          path: packaging/flatpak/cargo-sources.json
+          if-no-files-found: error
+
+  flatpak:
+    name: Flatpak (x86_64)
+    needs: [metadata, cargo-sources]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-25.08
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: cargo-sources
+          path: packaging/flatpak
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: packaging/flatpak/app.comicscache.ComicsCache.yml
+          bundle: comicscache.flatpak
+          cache-key: flatpak-builder-${{ hashFiles('Cargo.lock', 'packaging/flatpak/*.yml') }}
+
+  snap:
+    name: Snap (${{ matrix.arch }})
+    needs: metadata
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            os: ubuntu-latest
+          - arch: arm64
+            os: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - uses: snapcore/action-build@v1
+        id: build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: comicscache-snap-${{ matrix.arch }}
+          path: ${{ steps.build.outputs.snap }}
+          if-no-files-found: error

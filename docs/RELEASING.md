@@ -73,3 +73,8 @@ When you change the version in `Cargo.toml`, also change the `versionCode` and `
 `android/app/build.gradle.kts` to match, and add the release's Android changelog as
 `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (500 characters at most). F-Droid reads both;
 the Android app workflow fails until they agree. See [fdroid/README.md](fdroid/README.md).
+
+For the Linux packages, add the release at the top of `<releases>` in
+`packaging/linux/app.comicscache.ComicsCache.metainfo.xml` (version and date). Flathub and the Snap Store show
+it, and the **Linux packages** workflow fails until the newest entry matches `Cargo.toml`. See
+[packaging/README.md](../packaging/README.md).

@@ -334,7 +334,24 @@ pub fn is_newer(remote: &str, local: &str) -> bool {
     version_tuple(remote) > version_tuple(local)
 }
 
+/// The store a sandboxed copy came from, read from the variables Flatpak and snapd set. Such copies are updated by
+/// the store, so they don't point people at the GitHub release.
+pub fn store_package(flatpak_id: Option<&str>, snap: Option<&str>) -> Option<&'static str> {
+    if flatpak_id.is_some_and(|v| !v.is_empty()) {
+        Some("Flatpak")
+    } else if snap.is_some_and(|v| !v.is_empty()) {
+        Some("Snap")
+    } else {
+        None
+    }
+}
+
 pub fn check_for_update(core: &Core) -> Result<String, String> {
+    let (flatpak, snap) = (std::env::var("FLATPAK_ID").ok(), std::env::var("SNAP_NAME").ok());
+    if let Some(store) = store_package(flatpak.as_deref(), snap.as_deref()) {
+        *core.update_available.lock().unwrap() = None;
+        return Ok(format!("Updates come from {store}"));
+    }
     let url = core.settings().update_url;
     if url.is_empty() {
         return Ok("Update checks are off".into());
@@ -691,6 +708,14 @@ mod tests {
         assert!(is_newer("v0.2.0", "0.1.9"));
         assert!(!is_newer("0.1.0", "0.1.0"));
         assert!(is_newer("1.0", "0.9.9"));
+    }
+
+    #[test]
+    fn store_copies_skip_the_github_update_check() {
+        assert_eq!(store_package(Some("app.comicscache.ComicsCache"), None), Some("Flatpak"));
+        assert_eq!(store_package(None, Some("comicscache")), Some("Snap"));
+        assert_eq!(store_package(Some(""), Some("")), None);
+        assert_eq!(store_package(None, None), None);
     }
 
     #[test]
