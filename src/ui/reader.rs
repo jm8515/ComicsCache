@@ -496,12 +496,15 @@ pub fn show(app: &mut App, root: &mut egui::Ui) {
     if r.show_bar {
         egui::Panel::top("reader-top").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show(root, |ui| {
         reader_chrome(ui);
+            super::window_frame::drag_area(ui, ui.max_rect().expand2(egui::vec2(12.0, 8.0)));
             ui.horizontal(|ui| {
                 if ui.button(format!("⬅ {}", t("action.close"))).clicked() {
                     close = true;
                 }
-                ui.label(RichText::new(format!("{}  {}", r.series_name, r.book.display_title())).strong().color(pal().reader_text));
+                ui.add(egui::Label::new(RichText::new(format!("{}  {}", r.series_name, r.book.display_title())).strong().color(pal().reader_text)).selectable(false));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    super::window_frame::controls(ui, pal().reader_text);
+                    ui.spacing_mut().item_spacing.x = 8.0;
                     fullscreen_button(ui, ctx, &mut r.fs_entered);
                     if ui.button("➕").clicked() {
                         r.zoom = (r.zoom * 1.2).min(5.0);
@@ -936,15 +939,18 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
     let mut show_bar = r.show_bar;
     egui::Panel::top("epub-top").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show_collapsible(root, &mut show_bar, |ui| {
         reader_chrome(ui);
+        super::window_frame::drag_area(ui, ui.max_rect().expand2(egui::vec2(12.0, 8.0)));
         ui.horizontal(|ui| {
             if ui.button(format!("⬅ {}", t("action.close"))).clicked() {
                 close = true;
             }
-            ui.label(RichText::new(if r.book.title.is_empty() { &r.book.file_name } else { &r.book.title }).strong());
+            ui.add(egui::Label::new(RichText::new(if r.book.title.is_empty() { &r.book.file_name } else { &r.book.title }).strong()).selectable(false));
             if ev.book {
                 ui.label(RichText::new(ev.pages.label()).color(pal().reader_muted));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                super::window_frame::controls(ui, pal().reader_text);
+                ui.spacing_mut().item_spacing.x = 8.0;
                 fullscreen_button(ui, ctx, &mut r.fs_entered);
                 let layout = if ev.book { t("reader.book_pages") } else { t("reader.scroll") };
                 egui::ComboBox::from_id_salt("epub-layout").selected_text(layout).show_ui(ui, |ui| {

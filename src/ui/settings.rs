@@ -411,6 +411,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     });
                     check(ui, t("set.close_to_tray"), &mut d.close_to_tray, t("set.close_to_tray_help"));
                 }
+                check(ui, t("set.system_title_bar"), &mut d.system_title_bar, t("set.system_title_bar_help"));
             });
             muted(ui, format!("{} {}", t("set.translations"), app.core.data_dir.join("i18n").display()));
             if save_button(app, ui) {

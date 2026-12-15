@@ -89,7 +89,7 @@ fun DexButton(
         Text(
             text.uppercase(),
             color = fg,
-            style = MaterialTheme.typography.labelLarge.copy(fontSize = if (small) 13.sp else 15.sp),
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = if (small) 12.sp else 14.sp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

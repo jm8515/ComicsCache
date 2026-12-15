@@ -4,7 +4,7 @@
 //! - chunky ink border (`border-base` 3px, `border-thin` 2px on small buttons), `radius-sm` corners;
 //! - hard, unblurred ink shadow (`shadow-pop` 4px, `shadow-pop-sm` 2px on small buttons);
 //! - hover lifts the button up-left and the shadow grows, pressing slams it into the page;
-//! - uppercase, tracked display text.
+//! - uppercase, tracked label text in Archivo SemiBold (ComiDex's label role; Bangers stays for headings).
 //!
 //! Every action in the window uses these instead of text links or frameless buttons. Colours come
 //! from the active theme (`pal()`), so all 8 themes restyle them.
@@ -48,7 +48,7 @@ pub struct Metrics {
 
 pub fn metrics(size: Size) -> Metrics {
     match size {
-        Size::Md => Metrics { height: 34.0, pad_x: 16.0, font: 15.0, shadow: 4.0, lift: 2.0, press: 3.0 },
+        Size::Md => Metrics { height: 34.0, pad_x: 16.0, font: 14.0, shadow: 4.0, lift: 2.0, press: 3.0 },
         Size::Sm => Metrics { height: 26.0, pad_x: 10.0, font: 12.5, shadow: 2.0, lift: 1.0, press: 1.5 },
     }
 }
@@ -68,6 +68,9 @@ pub fn colors_in(p: &Palette, variant: Variant) -> (Color32, Color32) {
         Variant::Ghost => (Color32::TRANSPARENT, p.text),
     }
 }
+
+/// Letter spacing of button labels, as a share of the font size (ComiDex's `--tracking-label`).
+pub const LABEL_TRACKING: f32 = 0.08;
 
 /// The text a button shows: ComiDex buttons are always uppercase.
 pub fn label_text(text: &str) -> String {
@@ -138,9 +141,9 @@ impl Widget for DexButton {
             fg = c;
         }
         let label = label_text(&self.text);
-        let font = crate::ui::widgets::display_font(m.font);
+        let font = crate::ui::widgets::label_font(m.font);
         let mut job = egui::text::LayoutJob::default();
-        job.append(&label, 0.0, egui::TextFormat { font_id: font, color: fg, extra_letter_spacing: m.font * 0.04, ..Default::default() });
+        job.append(&label, 0.0, egui::TextFormat { font_id: font, color: fg, extra_letter_spacing: m.font * LABEL_TRACKING, ..Default::default() });
         let galley = ui.fonts_mut(|f| f.layout_job(job));
         let width = if self.square { m.height } else { (galley.size().x + m.pad_x * 2.0).max(self.min_width) };
         let shadow_room = if flat { 0.0 } else { m.shadow };
@@ -178,10 +181,7 @@ impl Widget for DexButton {
             painter.rect_stroke(rect.expand(3.0), radius, Stroke::new(2.0, p.info), StrokeKind::Outside);
         }
         let pos = rect.center() - galley.size() / 2.0;
-        let color = fade(fg);
-        // Display text is heavy in ComiDex; draw it twice, half a pixel apart, for weight.
-        painter.galley(pos, galley.clone(), color);
-        painter.galley(pos + Vec2::new(0.5, 0.0), galley, color);
+        painter.galley(pos, galley, fade(fg));
         if enabled {
             resp.on_hover_cursor(egui::CursorIcon::PointingHand)
         } else {

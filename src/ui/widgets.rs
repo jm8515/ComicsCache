@@ -175,8 +175,8 @@ pub fn apply_theme(ctx: &egui::Context, theme: &str) {
     });
 }
 
-/// The ComiDex fonts, built into the program: Archivo for text, Bangers for display text (headings, buttons,
-/// the wordmark) and Space Mono for numbers and paths. egui draws only fonts it is given, never the ones installed
+/// The ComiDex fonts, built into the program: Archivo for text, Archivo SemiBold for button labels (ComiDex's
+/// label role), Bangers for display text (headings, big numbers, the wordmark) and Space Mono for numbers and paths. egui draws only fonts it is given, never the ones installed
 /// in Windows or Linux, so without this the window fell back to egui's own Ubuntu Light. egui's fonts stay behind
 /// each one as fallbacks for symbols and emoji. The files and their OFL licences are in `assets/desktop-fonts/`.
 pub fn install_fonts(ctx: &egui::Context) {
@@ -184,6 +184,13 @@ pub fn install_fonts(ctx: &egui::Context) {
 }
 
 const DISPLAY: &str = "display";
+const LABEL: &str = "label";
+
+/// Archivo SemiBold, the button face: ComiDex's label role (uppercase, tracked Archivo), lighter and easier to
+/// read at button sizes than Bangers.
+pub fn label_font(size: f32) -> FontId {
+    FontId::new(size, egui::FontFamily::Name(LABEL.into()))
+}
 
 /// Bangers, the ComiDex display face (the web's `--font-display`).
 pub fn display_font(size: f32) -> FontId {
@@ -195,6 +202,7 @@ pub fn font_definitions() -> egui::FontDefinitions {
     let mut f = egui::FontDefinitions::default();
     for (name, bytes) in [
         ("archivo", &include_bytes!("../../assets/desktop-fonts/Archivo-Regular.ttf")[..]),
+        ("archivo-semibold", &include_bytes!("../../assets/desktop-fonts/Archivo-SemiBold.ttf")[..]),
         ("bangers", &include_bytes!("../../assets/desktop-fonts/Bangers-Regular.ttf")[..]),
         ("space-mono", &include_bytes!("../../assets/desktop-fonts/SpaceMono-Regular.ttf")[..]),
     ] {
@@ -203,7 +211,8 @@ pub fn font_definitions() -> egui::FontDefinitions {
     let fallbacks = f.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
     f.families.entry(FontFamily::Proportional).or_default().insert(0, "archivo".to_owned());
     f.families.entry(FontFamily::Monospace).or_default().insert(0, "space-mono".to_owned());
-    f.families.insert(FontFamily::Name(DISPLAY.into()), std::iter::once("bangers".to_owned()).chain(fallbacks).collect());
+    f.families.insert(FontFamily::Name(DISPLAY.into()), std::iter::once("bangers".to_owned()).chain(fallbacks.iter().cloned()).collect());
+    f.families.insert(FontFamily::Name(LABEL.into()), std::iter::once("archivo-semibold".to_owned()).chain(fallbacks).collect());
     f
 }
 
@@ -600,6 +609,9 @@ mod font_tests {
         let display = &f.families[&egui::FontFamily::Name(super::DISPLAY.into())];
         assert_eq!(display[0], "bangers");
         assert!(display.len() > 1, "display text needs fallbacks for symbols");
+        let label = &f.families[&egui::FontFamily::Name(super::LABEL.into())];
+        assert_eq!(label[0], "archivo-semibold", "buttons use Archivo SemiBold, not Bangers");
+        assert!(label.len() > 1, "button labels need fallbacks for symbols such as ✔ and 👤");
         let ctx = egui::Context::default();
         ctx.set_fonts(f);
         let mut out = ctx.run_ui(Default::default(), |_| {});
@@ -607,9 +619,13 @@ mod font_tests {
         ctx.fonts_mut(|fonts| {
             for c in "COMICSCACHE Welcome é 0123".chars().filter(|c| !c.is_whitespace()) {
                 assert!(fonts.has_glyph(&super::display_font(20.0), c), "{c}");
+                assert!(fonts.has_glyph(&super::label_font(14.0), c), "{c}");
                 assert!(fonts.has_glyph(&egui::FontId::monospace(13.0), c), "{c}");
             }
             assert!(fonts.has_glyph(&super::display_font(20.0), '📖'), "emoji falls back");
+            for c in ['✔', '👤', '❓', '⬅', '⟳'] {
+                assert!(fonts.has_glyph(&super::label_font(14.0), c), "button symbol {c} falls back");
+            }
         });
     }
 }

@@ -32,7 +32,7 @@ header{position:sticky;top:0;z-index:5;display:flex;gap:var(--space-4);align-ite
 header b{font-family:var(--font-display);letter-spacing:var(--tracking-display);font-size:var(--text-2xl);font-weight:400;color:var(--accent-secondary);text-transform:uppercase}
 header input,header select{flex:1;min-width:0;padding:var(--space-3) var(--space-4);border-radius:var(--radius-sm);border:var(--border-thin) solid var(--border-ink);background:var(--surface-card);color:var(--text-primary);font:var(--type-body)}
 header select{flex:0 0 auto}
-button,.btn{background:var(--surface-card);color:var(--text-primary);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-5);cursor:pointer;font-family:var(--font-display);letter-spacing:var(--tracking-display);font-size:var(--text-lg);text-transform:uppercase;box-shadow:var(--shadow-pop-sm);transition:transform var(--duration-fast) var(--ease-out),box-shadow var(--duration-fast) var(--ease-out)}
+button,.btn{background:var(--surface-card);color:var(--text-primary);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-5);cursor:pointer;font-family:var(--font-body);font-weight:600;letter-spacing:var(--tracking-label);font-size:var(--text-sm);text-transform:uppercase;box-shadow:var(--shadow-pop-sm);transition:transform var(--duration-fast) var(--ease-out),box-shadow var(--duration-fast) var(--ease-out)}
 button:hover,.btn:hover{transform:translate(-2px,-2px);box-shadow:var(--shadow-pop)}
 button.primary{background:var(--md-sys-color-primary);color:var(--md-sys-color-on-primary)}
 main{padding:var(--space-7);max-width:var(--content-max);margin:auto}
@@ -66,7 +66,7 @@ header nav{display:flex;gap:var(--space-2);flex-wrap:wrap}header nav a{padding:v
 header nav a:hover{background:var(--md-sys-color-inverse-primary);color:var(--md-sys-color-inverse-on-surface)}
 header nav a.on{background:var(--accent-secondary);color:var(--text-on-yellow)}
 .tabs{display:flex;gap:var(--space-2);flex-wrap:wrap;margin:var(--space-3) 0 var(--space-5);border-bottom:var(--border-base) solid var(--border-ink)}
-.tabs a{padding:var(--space-3) var(--space-5);border:var(--border-base) solid var(--border-ink);border-bottom:0;border-radius:var(--radius-md) var(--radius-md) 0 0;background:var(--surface-sunken);font-family:var(--font-display);letter-spacing:var(--tracking-display);font-size:var(--text-lg);text-transform:uppercase}
+.tabs a{padding:var(--space-3) var(--space-5);border:var(--border-base) solid var(--border-ink);border-bottom:0;border-radius:var(--radius-md) var(--radius-md) 0 0;background:var(--surface-sunken);font-family:var(--font-body);font-weight:600;letter-spacing:var(--tracking-label);font-size:var(--text-sm);text-transform:uppercase}
 .tabs a.on{background:var(--accent-secondary);color:var(--text-on-yellow)}
 .panel{background:var(--surface-card);border:var(--border-base) solid var(--border-ink);border-radius:var(--radius-sm);box-shadow:var(--shadow-pop);padding:var(--space-5);margin:var(--space-5) 0}
 .frow{display:grid;grid-template-columns:minmax(140px,240px) 1fr;gap:var(--space-2) var(--space-5);align-items:start;padding:var(--space-3) 0;border-bottom:1px solid var(--border-soft)}
