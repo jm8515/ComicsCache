@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=ComicsCache
+GenericName=Comic Library
+Comment=Read, organise and download comics, manga and eBooks
+Exec=comicscache
+Icon=app.comicscache.ComicsCache
+Terminal=false
+Categories=Graphics;Viewer;
+Keywords=comics;manga;ebook;epub;cbz;cbr;reader;library;opds;
+# The window's Wayland app_id and X11 class are "ComicsCache" (set by eframe), so docks match it to this file.
+StartupWMClass=ComicsCache
+SingleMainWindow=true

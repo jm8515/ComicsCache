@@ -283,7 +283,7 @@ impl ReaderState {
     }
 
     fn aspect(&self, i: usize) -> Option<f32> {
-        self.tex.get(&i).map(|t| t.size()[0] as f32 / t.size()[1] as f32)
+        self.tex.get(&i).map(|t| t.resolution()[0] as f32 / t.resolution()[1] as f32)
     }
 
     fn is_wide(&self, i: usize) -> bool {
@@ -631,7 +631,7 @@ fn draw_page(ui: &egui::Ui, r: &ReaderState, i: usize, rect: Rect) {
 /// top-left corner, and the spread's size, for a reading area of `avail`.
 fn layout(r: &ReaderState, start: usize, avail: Vec2) -> (Vec<(usize, Rect)>, Vec2) {
     let pages = r.spread(start);
-    let sizes: Vec<Vec2> = pages.iter().map(|&i| r.tex.get(&i).map(|t| Vec2::new(t.size()[0] as f32, t.size()[1] as f32)).unwrap_or(Vec2::new(avail.y * 0.66, avail.y))).collect();
+    let sizes: Vec<Vec2> = pages.iter().map(|&i| r.tex.get(&i).map(|t| Vec2::new(t.resolution()[0] as f32, t.resolution()[1] as f32)).unwrap_or(Vec2::new(avail.y * 0.66, avail.y))).collect();
     // Fit the whole spread as one picture.
     let total = Vec2::new(sizes.iter().map(|s| s.x / s.y).sum::<f32>(), 1.0);
     let size = fitted_size(r.fit, total * 1000.0, avail, r.zoom);
@@ -1055,7 +1055,7 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
                                     ev.images.insert(path.clone(), tex);
                                 }
                                 if let Some(Some(tex)) = ev.images.get(path) {
-                                    let s = tex.size_vec2();
+                                    let s = tex.resolution_vec2();
                                     let w = s.x.min(col);
                                     ui.add(egui::Image::new(egui::load::SizedTexture::new(tex.id(), Vec2::new(w, s.y * w / s.x))));
                                 }

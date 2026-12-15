@@ -197,6 +197,11 @@ pub fn meta_tag(core: &Core, book_ids: Vec<i64>) -> Option<u64> {
     })
 }
 
+pub fn read_characters(core: &Core) -> Option<u64> {
+    let c = arc(core);
+    core.jobs.submit("characters".to_string(), "Metadata", "Read characters from ComicInfo.xml", Priority::Low, move |job| crate::maintenance::read_characters(&c, job))
+}
+
 pub fn isbn_scan(core: &Core, library_id: i64) -> Option<u64> {
     let c = arc(core);
     core.jobs.submit(format!("isbn:{library_id}"), "Metadata", "Read ISBN barcodes", Priority::Low, move |job| crate::maintenance::scan_isbn_barcodes(&c, job, library_id))
@@ -293,6 +298,10 @@ pub fn start_scheduler(core: CoreRef) {
                     }
                     if st.update_check {
                         update_check(&core);
+                    }
+                    // Books scanned before characters were read get them once, from ComicInfo.xml.
+                    if core.db.setting("characters_backfilled").is_none() {
+                        read_characters(&core);
                     }
                     // Torrents left unfinished (or seeding) last time carry on.
                     crate::downloader::torrent::resume_if_needed(&core);

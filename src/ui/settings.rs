@@ -175,7 +175,7 @@ pub(crate) fn secret_field(ui: &mut egui::Ui, id_source: &str, v: &mut String, w
             .id_salt(("secret_text", id_source))
             .password(!shown)
             .desired_width(width - EYE)
-            .vertical_align(egui::Align::Center)
+            .align(egui::Align2::LEFT_CENTER)
             .margin(egui::Margin { left: 4, right: EYE as i8 + 2, top: 2, bottom: 2 }),
     );
     let eye_rect = egui::Rect::from_min_max(egui::pos2(edit.rect.right() - EYE, edit.rect.top()), edit.rect.right_bottom()).shrink(2.0);

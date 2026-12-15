@@ -14,8 +14,8 @@ use rusqlite::params;
 pub fn save_book_metadata(db: &Db, b: &Book) -> DbResult<()> {
     db.with(|c| {
         c.execute(
-            "UPDATE books SET number=?2,number_sort=?3,title=?4,summary=?5,release_date=?6,writers=?7,artists=?8,publisher=?9,genres=?10,tags=?11,age_rating=?12,isbn=?13,comicvine_id=?14,story_arc=?15,is_annual=?16,locked=?17,updated_at=?18 WHERE id=?1",
-            params![b.id, b.number, crate::naming::number_sort(&b.number), b.title, b.summary, b.release_date, b.writers, b.artists, b.publisher, b.genres, b.tags, b.age_rating, b.isbn, b.comicvine_id, b.story_arc, b.is_annual, b.locked, now()],
+            "UPDATE books SET number=?2,number_sort=?3,title=?4,summary=?5,release_date=?6,writers=?7,artists=?8,publisher=?9,genres=?10,tags=?11,age_rating=?12,isbn=?13,comicvine_id=?14,story_arc=?15,is_annual=?16,locked=?17,updated_at=?18,characters=?19 WHERE id=?1",
+            params![b.id, b.number, crate::naming::number_sort(&b.number), b.title, b.summary, b.release_date, b.writers, b.artists, b.publisher, b.genres, b.tags, b.age_rating, b.isbn, b.comicvine_id, b.story_arc, b.is_annual, b.locked, now(), b.characters],
         )?;
         Ok(())
     })?;

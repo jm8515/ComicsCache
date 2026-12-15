@@ -18,8 +18,8 @@ desktop = ["dep:eframe", "dep:egui", "dep:rfd", "dep:tray-icon", "dep:raw-window
 [dependencies]
 # Window and UI (the "desktop" feature; Docker/headless builds leave it out).
 # "clipboard" must stay: without it Ctrl+V/Ctrl+C do nothing in any text field.
-eframe = { version = "0.37", default-features = false, features = ["clipboard", "default_fonts", "glow", "persistence", "wayland", "x11"], optional = true }
-egui = { version = "0.37", features = ["monochrome_emoji_fonts"], optional = true }
+eframe = { version = "0.38", default-features = false, features = ["clipboard", "default_fonts", "glow", "persistence", "wayland", "x11"], optional = true }
+egui = { version = "0.38", features = ["monochrome_emoji_fonts"], optional = true }
 rfd = { version = "0.18", optional = true }
 
 # Storage
@@ -31,11 +31,11 @@ unrar = "0.5"
 lopdf = { version = "0.47", default-features = false }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
 walkdir = "2"
-roxmltree = "0.20"
+roxmltree = "0.21"
 
 # Security
 argon2 = "0.6"
-chacha20poly1305 = "0.10"
+chacha20poly1305 = "0.11"
 sha2 = "0.11"
 rand = "0.10"
 base64 = "0.23"

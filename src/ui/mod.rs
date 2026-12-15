@@ -726,9 +726,9 @@ impl App {
         if state == 1 {
             let shot = self.screenshot_image.lock().unwrap_or_else(|e| e.into_inner()).take();
             if let Some(img) = shot {
-                let [w, h] = img.size;
+                let [w, h] = img.resolution();
                 let mut buf = image::RgbaImage::new(w as u32, h as u32);
-                for (i, px) in img.pixels.iter().enumerate() {
+                for (i, px) in img.pixels().iter().enumerate() {
                     buf.put_pixel((i % w) as u32, (i / w) as u32, image::Rgba(px.to_array()));
                 }
                 if let Some(parent) = path.parent() {

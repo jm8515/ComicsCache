@@ -16,3 +16,13 @@
 /site/preview/
 /release.json
 __pycache__/
+
+# Linux packages (see packaging/README.md)
+/packaging/flatpak/cargo-sources.json
+/build-flatpak/
+/.flatpak-builder/
+/parts/
+/stage/
+/prime/
+*.snap
+*.flatpak

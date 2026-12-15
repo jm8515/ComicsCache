@@ -41,6 +41,12 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ On-the-fly conversion of WebP/BMP/other images to JPEG/PNG for clients that can't show them (`Accept`
   header aware; `?convert=png|jpeg`).
 - ☑ Per-user read progress; Keep Reading and On Deck shelves on the home page (desktop, web, OPDS, API).
+- ☑ Customizable Home page (desktop and web, per user): 2 to 12 widgets in a 4-column grid, each Small, Medium,
+  Large or Wide (bigger shows more). Widgets: Keep Reading, On Deck, Recently Added series and books,
+  Collections and Read Lists (all, or one you pick), Library stats, Publishers chart (series, issues and
+  characters per publisher; click to browse), This Week's Releases and Coming Next Week (pull list) and Wanted
+  Issues (those three for admins). Customize adds, moves, resizes and removes; Reset brings back the old four
+  shelves. API: `/api/v2/home`, `/api/v2/home/widgets/{kind}`.
 - ☑ Full-text search (SQLite FTS5) plus filters: genre, author, publisher, tag, language, age rating, read
   status, kind (issues/TPB/GN/one-shot), watched, collection; several sort orders.
 - ☑ Download single books, whole series and read lists (desktop: copy to a folder; API/web: file or ZIP).
@@ -58,6 +64,9 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## 3. Metadata
 - ☑ Embedded metadata: ComicInfo.xml (archives), EPUB OPF (title, authors, series, ISBN…), PDF document info.
+- ☑ Characters per book (ComicInfo.xml `Characters`, filled by ComicVine tagging): shown and editable on the book
+  page, searchable, written back when tagging, and counted per publisher on the Home page. Books scanned before
+  this get their characters once, in a background job, from their ComicInfo.xml.
 - ☑ Manual editing of series and book details, with a lock so scans don't overwrite edits.
 - ☑ Roll book metadata up into the series (automatic for empty fields; on demand to overwrite).
 - ☑ Choose which book's cover represents the series; thumbnails generated automatically (background loading).
@@ -204,6 +213,10 @@ outside service or device (no account, hardware or network was available) · ☐
   Docker image on `ghcr.io/jm8515/comicscache`, then makes a draft GitHub release with the notes from
   `docs/releases/` and SHA-256 checksums. Pull requests that change it run the same builds as a dry run (all
   green on PR 63); a real tagged release hasn't run yet. Steps in `docs/RELEASING.md`.
+- ◐ Flatpak and snap of the desktop app (`packaging/`, `snap/snapcraft.yaml`, `.github/workflows/linux-packages.yml`):
+  desktop file, AppStream metadata and icons; Flatpak on the freedesktop 26.08 runtime, snap on core24 with the
+  GNOME extension, strict confinement (home, removable media, network). Copies run from a store skip the GitHub
+  update check. Built only in CI (not tried on a desktop yet); not submitted to Flathub or the Snap Store.
 - ☑ `docker/` folder (renamed from `deploy/`): step-by-step Docker, Docker Compose, Podman and
   Podman Quadlet (systemd) instructions, a compose file driven by `.env`, the full list of environment variables
   (`docker/ENVIRONMENT.md`), and how to move an older `deploy/` setup across.

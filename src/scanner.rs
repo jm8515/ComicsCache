@@ -34,6 +34,7 @@ pub struct Extracted {
     pub language: String,
     pub manga_rtl: bool,
     pub comicvine_id: Option<String>,
+    pub characters: String,
 }
 
 /// Reads page count and embedded metadata from an open book.
@@ -103,6 +104,7 @@ pub fn apply_comicinfo(x: &mut Extracted, ci: &ComicInfo) {
     set(&mut x.genres, ci.get("Genre"));
     set(&mut x.tags, ci.get("Tags"));
     set(&mut x.story_arc, ci.get("StoryArc"));
+    set(&mut x.characters, ci.get("Characters"));
     set(&mut x.series_name, ci.get("Series"));
     set(&mut x.language, ci.get("LanguageISO"));
     let rd = ci.release_date();
@@ -479,8 +481,8 @@ fn import_book(core: &Core, lib: &Library, series_id: i64, f: &FoundFile, existi
 
 fn write_extracted(c: &Connection, id: i64, x: &Extracted, ns: f64) -> DbResult<()> {
     c.execute(
-        "UPDATE books SET number=?2, number_sort=?3, title=?4, summary=?5, release_date=?6, writers=?7, artists=?8, publisher=?9, genres=?10, tags=?11, age_rating=?12, isbn=?13, story_arc=?14, is_annual=?15, comicvine_id=COALESCE(?16, comicvine_id) WHERE id=?1",
-        params![id, x.number, ns, x.title, x.summary, x.release_date, x.writers, x.artists, x.publisher, x.genres, x.tags, x.age_rating, x.isbn, x.story_arc, x.is_annual, x.comicvine_id],
+        "UPDATE books SET number=?2, number_sort=?3, title=?4, summary=?5, release_date=?6, writers=?7, artists=?8, publisher=?9, genres=?10, tags=?11, age_rating=?12, isbn=?13, story_arc=?14, is_annual=?15, comicvine_id=COALESCE(?16, comicvine_id), characters=?17 WHERE id=?1",
+        params![id, x.number, ns, x.title, x.summary, x.release_date, x.writers, x.artists, x.publisher, x.genres, x.tags, x.age_rating, x.isbn, x.story_arc, x.is_annual, x.comicvine_id, x.characters],
     )?;
     Ok(())
 }
@@ -614,7 +616,7 @@ mod tests {
         let s1 = root.join("Saga (2012)");
         std::fs::create_dir_all(&s1).unwrap();
         let png = crate::imaging::encode_png(&crate::imaging::generated_page(60, 90, 0.1, 1, true)).unwrap();
-        let ci = ComicInfo::parse("<ComicInfo><Series>Saga</Series><Number>2</Number><Title>Two</Title><Writer>BKV</Writer><Genre>Sci-Fi</Genre><Publisher>Image</Publisher><Year>2012</Year></ComicInfo>").unwrap();
+        let ci = ComicInfo::parse("<ComicInfo><Series>Saga</Series><Number>2</Number><Title>Two</Title><Writer>BKV</Writer><Characters>Alana, Marko, Hazel</Characters><Genre>Sci-Fi</Genre><Publisher>Image</Publisher><Year>2012</Year></ComicInfo>").unwrap();
         formats::write_cbz(&s1.join("Saga 001 (2012).cbz"), &[("1.png".into(), png.clone())], None).unwrap();
         formats::write_cbz(&s1.join("Saga 002 (2012).cbz"), &[("1.png".into(), png.clone()), ("2.png".into(), png.clone())], Some(&ci.to_xml())).unwrap();
         formats::write_cbz(&root.join("Standalone Special (2020).cbz"), &[("1.png".into(), png.clone())], None).unwrap();
@@ -629,6 +631,8 @@ mod tests {
         assert_eq!(saga.series.publisher, "Image", "rolled up from book metadata");
         let books = crate::repo::books_in_series(&core.db, saga.series.id).unwrap();
         assert_eq!(books[1].title, "Two");
+        assert_eq!(books[1].characters, "Alana, Marko, Hazel", "characters come from ComicInfo.xml");
+        assert_eq!(books[0].characters, "");
         assert_eq!(books[1].page_count, 2);
         assert!(crate::imaging::book_thumb_path(&core.data_dir, books[0].id).exists());
         let oneshot = series.iter().find(|s| s.series.series_type == "oneshot").unwrap();
@@ -636,6 +640,14 @@ mod tests {
         // Search finds the writer.
         let f = crate::repo::SeriesFilter { query: "bkv".into(), ..Default::default() };
         assert_eq!(crate::repo::list_series(&core.db, &access, &f, 0, 10).unwrap().1, 1);
+        // ...and a character.
+        let f = crate::repo::BookFilter { query: "marko".into(), ..Default::default() };
+        assert_eq!(crate::repo::list_books(&core.db, &access, &f, 0, 10).unwrap().1, 1);
+        // Books scanned before characters were read get them from the one-time backfill.
+        core.db.with(|c| c.execute("UPDATE books SET characters=''", [])).unwrap();
+        crate::maintenance::read_characters(&core, &JobCtx::detached()).unwrap();
+        assert_eq!(crate::repo::books_in_series(&core.db, saga.series.id).unwrap()[1].characters, "Alana, Marko, Hazel");
+        assert_eq!(core.db.setting("characters_backfilled").as_deref(), Some("1"));
         // Removing a file marks it missing; rescanning unchanged files does nothing.
         std::fs::remove_file(s1.join("Saga 001 (2012).cbz")).unwrap();
         let r = scan_library(&core, &JobCtx::detached(), lib, None).unwrap();
