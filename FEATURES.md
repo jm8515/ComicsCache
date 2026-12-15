@@ -220,8 +220,8 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ Ready for translation: interface text comes from `i18n/en.json`; drop `<code>.json` files into the data
   folder's `i18n` folder. A test checks every key has English text.
 - ☑ ComiDex design system: one set of tokens styles the desktop window, the web app and the Android app, with 14
-  switchable themes (six character themes added December 2026: Sovereign, Quartet, Webslinger, Snikt, Devourer,
-  Sentinel). A test checks that text on buttons, highlights, pages and cards passes WCAG AA in every theme. Sidebar and top-bar text uses `paper-50`, so it reads in Noir and the other dark themes
+  switchable themes (added December 2026: Sovereign, Quartet, Webslinger, Snikt, Devourer, Sentinel, and Hardboiled,
+  which replaced Carnival; a saved Carnival choice opens Hardboiled on the desktop, web and Android). A test checks that text on buttons, highlights, pages and cards passes WCAG AA in every theme. Sidebar and top-bar text uses `paper-50`, so it reads in Noir and the other dark themes
   (a test checks the contrast in all 14). Dropdown options, including the chosen one on the yellow highlight, pass
   WCAG AA contrast in all 14 themes on the desktop (tested) and use themed colours on the web. The window, web app and Android sign-in show the ComicsCache name.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button

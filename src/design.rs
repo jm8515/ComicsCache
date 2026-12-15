@@ -14,13 +14,13 @@ pub const THEMES: [(&str, &str, bool); 14] = [
     ("knight", "Knight", true),
     ("wildcard", "Wildcard", true),
     ("tycoon", "Tycoon", true),
-    ("carnival", "Carnival", false),
     ("sovereign", "Sovereign", true),
     ("quartet", "Quartet", false),
     ("webslinger", "Webslinger", false),
     ("snikt", "Snikt", true),
     ("devourer", "Devourer", true),
     ("sentinel", "Sentinel", true),
+    ("hardboiled", "Hardboiled", true),
 ];
 
 /// Text on the ink sidebar and top chrome (`surface-chrome`). ComiDex: "text on the sidebar uses
@@ -29,11 +29,16 @@ pub const THEMES: [(&str, &str, bool); 14] = [
 #[cfg_attr(not(feature = "desktop"), allow(dead_code))]
 pub const CHROME_TEXT: &str = "paper-50";
 
+/// Themes that were renamed or replaced: a saved old id opens its successor.
+pub const RENAMED: [(&str, &str); 1] = [("carnival", "hardboiled")];
+
 pub fn theme_id(id: &str) -> &'static str {
+    let id = RENAMED.iter().find(|r| r.0 == id).map(|r| r.1).unwrap_or(id);
     THEMES.iter().find(|t| t.0 == id).map(|t| t.0).unwrap_or("light")
 }
 
 pub fn is_dark(id: &str) -> bool {
+    let id = theme_id(id);
     THEMES.iter().find(|t| t.0 == id).map(|t| t.2).unwrap_or(false)
 }
 
@@ -232,5 +237,8 @@ mod tests {
         assert_eq!(parse_color("rgba(18,18,18,.72)"), Some([18, 18, 18, 184]));
         assert_eq!(parse_shadow("4px 4px 0 #121212"), Some((4.0, 4.0, [0x12, 0x12, 0x12, 255])));
         assert_eq!(theme_id("nope"), "light");
+        // Carnival was replaced by Hardboiled; people who picked it move over.
+        assert_eq!(theme_id("carnival"), "hardboiled");
+        assert!(is_dark("carnival"));
     }
 }

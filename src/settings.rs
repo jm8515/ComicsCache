@@ -211,6 +211,8 @@ impl AppSettings {
         if OLD_UPDATE_URLS.contains(&s.update_url.as_str()) {
             s.update_url = UPDATE_URL.into();
         }
+        // A theme that was renamed or replaced (Carnival became Hardboiled) opens its successor.
+        s.ui_theme = crate::design::theme_id(&s.ui_theme).to_string();
         s
     }
 
@@ -277,6 +279,16 @@ mod tests {
         s.save(&db).unwrap();
         let back = AppSettings::load(&db);
         assert!(back.start_at_login && back.close_to_tray);
+    }
+
+    #[test]
+    fn a_saved_carnival_theme_moves_to_hardboiled() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open_temp(dir.path()).unwrap();
+        db.set_setting("app", r#"{"ui_theme": "carnival"}"#).unwrap();
+        assert_eq!(AppSettings::load(&db).ui_theme, "hardboiled");
+        db.set_setting("app", r#"{"ui_theme": "snikt"}"#).unwrap();
+        assert_eq!(AppSettings::load(&db).ui_theme, "snikt", "a current theme stays");
     }
 
     #[test]

@@ -43,9 +43,9 @@ DISTROS = [
     ("arch", "Arch-based", "Arch Linux, Manjaro, EndeavourOS, CachyOS"),
 ]
 THEMES = [("light", "Light"), ("dark", "Noir"), ("steel", "Steel"), ("bolt", "Bolt"), ("knight", "Knight"),
-          ("wildcard", "Wildcard"), ("tycoon", "Tycoon"), ("carnival", "Carnival"),
+          ("wildcard", "Wildcard"), ("tycoon", "Tycoon"),
           ("sovereign", "Sovereign"), ("quartet", "Quartet"), ("webslinger", "Webslinger"), ("snikt", "Snikt"),
-          ("devourer", "Devourer"), ("sentinel", "Sentinel")]
+          ("devourer", "Devourer"), ("sentinel", "Sentinel"), ("hardboiled", "Hardboiled")]
 
 
 # ── Markdown ─────────────────────────────────────────────────────────────────────────────────────
