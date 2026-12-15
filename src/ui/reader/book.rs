@@ -174,7 +174,7 @@ fn layout_items(ui: &egui::Ui, blocks: &[Block], font: f32, width: f32, page_h: 
             }
             Block::Image(path) => {
                 if let Some(Some(tex)) = images.get(path) {
-                    let s = tex.size_vec2();
+                    let s = tex.resolution_vec2();
                     let mut size = s * (width / s.x).min(1.0);
                     if size.y > page_h {
                         size *= page_h / size.y;
