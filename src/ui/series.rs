@@ -643,6 +643,7 @@ pub fn show_book(app: &mut App, ui: &mut egui::Ui, id: i64) {
                     text_row(ui, t("field.genres"), &b.genres);
                     text_row(ui, t("field.tags"), &b.tags);
                     text_row(ui, t("field.arc"), &b.story_arc);
+                    text_row(ui, t("field.characters"), &b.characters);
                     text_row(ui, "ISBN", &b.isbn);
                     text_row(ui, t("field.age_rating"), &b.age_rating.map(|a| format!("{a}+")).unwrap_or_default());
                     text_row(ui, t("field.format"), &format!("{}{}", b.format.to_uppercase(), if b.is_text { " (text)" } else { "" }));
@@ -675,6 +676,7 @@ fn edit_book(app: &mut App, ui: &mut egui::Ui) {
         edit_field(ui, t("field.genres"), &mut e.genres, false);
         edit_field(ui, t("field.tags"), &mut e.tags, false);
         edit_field(ui, t("field.arc"), &mut e.story_arc, false);
+        edit_field(ui, t("field.characters"), &mut e.characters, false);
         edit_field(ui, "ISBN", &mut e.isbn, false);
         opt_num(ui, t("field.age_rating"), &mut e.age_rating);
         ui.label(t("field.annual"));

@@ -91,6 +91,25 @@ table.rl td{padding:var(--space-3);border-bottom:1px solid var(--border-soft);ve
 .cdx-theme{font:var(--type-label);color:var(--paper-50);display:flex;gap:var(--space-2);align-items:center;text-transform:uppercase;letter-spacing:var(--tracking-label)}
 .cdx-theme select{padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);border:var(--border-thin) solid var(--border-ink);background:var(--surface-card);color:var(--text-primary);font:var(--type-body);text-transform:none;letter-spacing:normal}
 option{background:var(--surface-card);color:var(--text-primary)}option:checked{background:var(--accent-secondary);color:var(--text-on-yellow)}
+.hhead{display:flex;gap:var(--space-4);align-items:center;flex-wrap:wrap;justify-content:space-between}.hhead h1{font:var(--type-h2);letter-spacing:var(--tracking-display);text-transform:uppercase;margin:var(--space-5) 0 0}
+.hacts{display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap}.hacts select,.wtools select{padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);border:var(--border-thin) solid var(--border-ink);background:var(--surface-card);color:var(--text-primary);font:var(--type-meta)}
+.hgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:calc(var(--cover-w-sm) * 1.5 + var(--space-12) + var(--space-9));grid-auto-flow:dense;gap:var(--space-7);margin-top:var(--space-5)}
+.w{background:var(--surface-card);border:var(--border-base) solid var(--border-ink);border-radius:var(--radius-sm);box-shadow:var(--shadow-pop);padding:var(--space-5);display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.w.small{grid-column:span 1}.w.medium{grid-column:span 2}.w.large{grid-column:span 2;grid-row:span 2}.w.wide{grid-column:1/-1}
+.hgrid.editing .w{border-color:var(--md-sys-color-primary)}
+.wh{display:flex;flex-direction:column;gap:var(--space-2);margin-bottom:var(--space-3)}.wh h3{font:var(--type-title);margin:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.wtools{display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap}.wtools select{max-width:12em}.wtools button{padding:var(--space-1) var(--space-3);font-size:var(--text-base);box-shadow:none}
+.wb{flex:1;min-height:0;overflow:auto}.wb .row{padding-bottom:var(--space-3)}.wb .card{min-width:var(--cover-w-sm);width:var(--cover-w-sm)}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cover-w-sm),1fr));gap:var(--space-5)}.cgrid .card{width:auto}
+.big{font-family:var(--font-display);font-size:var(--text-4xl);color:var(--md-sys-color-primary);line-height:1.1}.bign{font-family:var(--font-display);font-size:var(--text-2xl);color:var(--md-sys-color-primary)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-4)}.tiles.wide{grid-template-columns:repeat(9,1fr)}
+.lrow{display:flex;justify-content:space-between;gap:var(--space-3);padding:var(--space-2) var(--space-2);border-bottom:1px solid var(--border-soft);font:var(--type-body);font-size:var(--text-sm)}.lrow span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lrow[href]:hover{background:var(--surface-sunken)}
+.lcols.wide{columns:3;column-gap:var(--space-7)}.lcols.wide .lrow{break-inside:avoid}
+.prow{display:grid;grid-template-columns:minmax(0,8em) 1fr;gap:var(--space-2) var(--space-3);align-items:center;padding:var(--space-2) 0;font:var(--type-body);font-size:var(--text-sm)}.prow small{grid-column:2}.prow:hover{background:var(--surface-sunken)}
+.pbar{display:flex;gap:var(--space-2);align-items:center}.pbar i,.pcol i{display:block;background:var(--md-sys-color-primary);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-sm)}.pbar i{height:var(--space-5)}
+.pcols{display:flex;gap:var(--space-3);align-items:stretch;height:100%}.pcol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center;font:var(--type-meta)}.pbw{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.pcol i{width:min(60%,var(--space-11));min-height:var(--space-1)}.pcol span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.pcol:hover i{background:var(--accent-secondary)}
+@media(max-width:1100px){.hgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles.wide{grid-template-columns:repeat(3,1fr)}.lcols.wide{columns:2}}
+@media(max-width:600px){.hgrid{grid-template-columns:1fr}.w.medium,.w.large{grid-column:span 1}.lcols.wide{columns:1}}
 @media(max-width:760px){.frow{grid-template-columns:1fr}main{padding:var(--space-5)}}
 </style>
 <script type="module">
@@ -112,15 +131,71 @@ function seriesCard(c){const s=c.series;return `<a class=card href="#/series/${s
 async function logout(){await fetch('/api/v2/logout',{method:'POST'});location.hash='#/login'}
 function loginView(){app.innerHTML=`<form class=login onsubmit="doLogin(event)"><h2>Sign in to ComicsCache</h2><input id=u placeholder="Username" autocomplete=username><input id=p type=password placeholder="Password" autocomplete=current-password><label><input type=checkbox id=rm> Remember me</label><button class=primary>Sign in</button><a class=btn href="/auth/oidc/login" style="text-align:center">Single sign-on</a><div id=err class=muted></div></form>`}
 async function doLogin(e){e.preventDefault();try{await api('/api/v2/login',{method:'POST',body:JSON.stringify({username:$('#u').value,password:$('#p').value,remember:$('#rm').checked})});location.hash='#/'}catch(x){$('#err').textContent=x}}
-async function home(){const s=await api('/api/v2/shelves');const libs=await api('/api/v2/libraries');
- let h=header()+'<main>';const shelf=(t,items,f)=>items.length?`<h2>${t}</h2><div class=row>${items.map(f).join('')}</div>`:'';
- h+=`<div class=chips>${libs.map(l=>`<a href="#/browse?lib=${l.id}">${esc(l.name)}</a>`).join('')}</div>`;
- h+=shelf('Keep Reading',s.keep_reading,bookCard)+shelf('On Deck',s.on_deck,bookCard)+shelf('Recently Added Series',s.recently_added_series,seriesCard)+shelf('Recently Added Books',s.recently_added_books,bookCard);
- app.innerHTML=h+'</main>'}
-async function browse(qs){const q=qs.get('q')||'',lib=qs.get('lib')||'',page=+(qs.get('page')||0),rs=qs.get('rs')||'';
- const r=await api(`/api/v2/series?q=${encodeURIComponent(q)}&library_id=${lib}&read_status=${rs}&page=${page}&size=60`);
+// Home: 2 to 12 widgets the user picks, sizes and orders (Customize). Layout and data come from /api/v2/home.
+let HOME=null,HEDIT=false,HDATA={};
+const T=(k)=>{const c=HOME&&HOME.catalog;if(!c)return k;const f=c.kinds.find(x=>x.id==k);return f?f.title:k};
+async function home(){const [h,libs]=await Promise.all([api('/api/v2/home'),api('/api/v2/libraries')]);HOME=h;HDATA={};
+ app.innerHTML=header()+`<main><div class=hhead><h1>Welcome back${me?', '+esc(me.username):''}</h1><div class=hacts id=hacts></div></div>
+ <div class=chips>${libs.map(l=>`<a href="#/browse?lib=${l.id}">${esc(l.name)}</a>`).join('')}</div><div id=hgrid class=hgrid></div></main>`;drawHome()}
+function drawHome(){const L=HOME.layout.widgets,c=HOME.catalog;
+ $('#hacts').innerHTML=HEDIT?`<span class=muted>${L.length} / ${c.max} widgets (${c.min} to ${c.max})</span>
+  <select id=hadd onchange="addWidget(this.value)" ${L.length>=c.max?'disabled':''}><option value="">+ Add widget</option>${c.kinds.map(k=>`<option value="${k.id}">${esc(k.title)}</option>`).join('')}</select>
+  <a class=btn href="${helpUrl('home-page')}" target=_blank rel=noopener>Help ↗</a><button onclick="resetHome()">Reset to default</button><button class=primary onclick="HEDIT=false;drawHome()">Done</button>`:`<button onclick="HEDIT=true;drawHome()">✎ Customize</button>`;
+ $('#hgrid').classList.toggle('editing',HEDIT);
+ $('#hgrid').innerHTML=L.map((w,i)=>`<section class="w ${w.size}"><div class=wh><h3 id=wt${i}>${esc(T(w.kind))}</h3>${HEDIT?wtools(w,i,L.length):''}</div><div class=wb id=wb${i}><span class=muted>…</span></div></section>`).join('');
+ L.forEach((w,i)=>fillWidget(w,i))}
+function wtools(w,i,n){const c=HOME.catalog;
+ return `<div class=wtools><button title="Move earlier" ${i?'':'disabled'} onclick="moveWidget(${i},-1)">◀</button><button title="Move later" ${i<n-1?'':'disabled'} onclick="moveWidget(${i},1)">▶</button>
+ ${c.kinds.find(k=>k.id==w.kind).has_target?`<select id=wtg${i} onchange="setWidget(${i},'target',this.value?+this.value:null)"><option value="">All</option></select>`:''}
+ <select onchange="setWidget(${i},'size',this.value)">${Object.entries(c.sizes).map(([k,v])=>`<option value="${k}" ${k==w.size?'selected':''}>${esc(v)}</option>`).join('')}</select>
+ <button title="Remove" ${n>c.min?'':'disabled'} onclick="removeWidget(${i})">✕</button></div>`}
+async function saveHome(){try{const r=await api('/api/v2/home',{method:'PUT',body:JSON.stringify(HOME.layout)});HOME.layout=r.layout}catch(e){HOME=await api("/api/v2/home");drawHome();$("#hacts").insertAdjacentHTML("afterbegin",`<span class="msg err">${esc(e)}</span>`);return}drawHome()}
+function addWidget(k){if(!k)return;const d=HOME.catalog.kinds.find(x=>x.id==k);HOME.layout.widgets.push({kind:k,size:d.default_size});saveHome()}
+function moveWidget(i,by){const L=HOME.layout.widgets,j=i+by;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];saveHome()}
+function setWidget(i,k,v){const w=HOME.layout.widgets[i];if(v===null)delete w[k];else w[k]=v;saveHome()}
+function removeWidget(i){HOME.layout.widgets.splice(i,1);saveHome()}
+async function resetHome(){const r=await api('/api/v2/home',{method:'DELETE'});HOME.layout=r.layout;drawHome()}
+async function fillWidget(w,i){const key=w.kind+':'+(w.target??'');
+ if(!HDATA[key])HDATA[key]=api(`/api/v2/home/widgets/${w.kind}${w.target!=null?'?target='+w.target:''}`);
+ let d;try{d=await HDATA[key]}catch(e){$('#wb'+i).innerHTML=`<span class=danger>${esc(e)}</span>`;return}
+ const el=$('#wb'+i);if(!el)return;
+ if(HEDIT&&$('#wtg'+i)){api(`/api/v2/home/widgets/${w.kind}/targets`).then(ts=>{const s=$('#wtg'+i);if(s)s.innerHTML=`<option value="">All</option>`+ts.map(t=>`<option value="${t.id}" ${t.id==w.target?'selected':''}>${esc(t.name)} (${t.count})</option>`).join('')})}
+ if(d.name)$('#wt'+i).textContent=d.name;
+ if(w.size=='small'&&(d.books||d.series))$('#wt'+i).textContent+=' · '+(d.total??(d.books||d.series).length)
+ el.innerHTML=renderWidget(w,d)}
+const big=(n,cap)=>`<div class=big>${esc(n)}</div><div class=muted>${esc(cap)}</div>`;
+const lrow=(l,r,href,cls='')=>`<a class=lrow ${href?`href="${href}"`:''}><span>${esc(l)}</span><span class="muted ${cls}">${esc(r)}</span></a>`;
+const nothing='<p class=muted>Nothing here yet</p>';
+function covers(items,f,size){if(!items.length)return nothing;return `<div class="${size=='large'?'cgrid':'row'}">${items.map(f).join('')}</div>`}
+function renderWidget(w,d){const s=w.size;if(d.admin_only)return '<p class=muted>Only admins can see this widget.</p>';
+ switch(w.kind){
+ case 'keep_reading':case 'on_deck':case 'recent_books':return covers(d.books,bookCard,s);
+ case 'recent_series':return covers(d.series,seriesCard,s);
+ case 'collections':case 'read_lists':{if(d.series)return covers(d.series,seriesCard,s);if(d.books)return covers(d.books,bookCard,s);
+  const unit=w.kind=='collections'?'series':'books',href=x=>w.kind=='collections'?`#/browse?col=${x.id}`:`#/lists/${x.id}`;
+  if(!d.lists.length)return nothing;const rows=d.lists.map(x=>lrow(x.name,`${x.series_count??x.book_count} ${unit}`,href(x)));
+  return s=='small'?big(d.lists.length,T(w.kind).toLowerCase())+rows.slice(0,3).join(''):`<div class="lcols ${s}">${rows.join('')}</div>`}
+ case 'library_stats':{const L=d.library,R=d.reading;const tiles=[[L.books,'books'],[L.series,'series'],[R.read,'read'],[R.in_progress,'in progress'],[L.wanted,'wanted'],[hsize(L.bytes),'on disk'],[L.pages,'pages'],[L.watched,'watched'],[L.libraries,'libraries']];
+  if(s=='small')return big(L.books,`books · ${L.series} series`)+`<p class=muted>${R.read} read · ${R.in_progress} in progress</p>`;
+  return `<div class="tiles ${s}">${tiles.slice(0,d.full?(s=='medium'?6:9):4).map(([v,c])=>`<div><div class=bign>${esc(v)}</div><div class=muted>${c}</div></div>`).join('')}</div>`}
+ case 'publishers':{const P=d.publishers;if(!P.length)return nothing;const max=Math.max(1,...P.map(p=>p.series)),nm=p=>p.name||'Unknown',href=p=>`#/browse?pub=${encodeURIComponent(p.name)}`;
+  const tip=p=>`${nm(p)}: ${p.series} series · ${p.books} issues · ${p.characters} characters`;
+  if(s=='small')return big(P.length,'publishers')+`<p class=muted>Top: ${esc(nm(P[0]))} (${P[0].series} series)<br>${P[0].books} issues · ${P[0].characters} characters</p>`;
+  if(s=='wide')return `<div class=pcols>${P.slice(0,12).map(p=>`<a class=pcol href="${href(p)}" title="${esc(tip(p))}"><div class=pbw><b>${p.series}</b><i style="height:calc((100% - 1.5em) * ${(p.series/max).toFixed(3)})"></i></div><span>${esc(nm(p))}</span><small class=muted>${p.books} issues<br>${p.characters} characters</small></a>`).join('')}</div>`;
+  return P.slice(0,s=='large'?8:4).map(p=>`<a class=prow href="${href(p)}" title="${esc(tip(p))}"><span>${esc(nm(p))}</span><span class=pbar><i style="width:${Math.max(2,Math.round(100*p.series/max))}%"></i><b>${p.series}</b></span>${s=='large'?`<small class=muted>${p.series} series · ${p.books} issues · ${p.characters} characters</small>`:''}</a>`).join('')}
+ case 'this_week':case 'next_week':{const R=d.releases;
+  if(!R.length)return `<p class=muted>No releases fetched for the week of ${esc(d.week)} yet.</p>${me&&me.is_admin?`<button onclick="api('/api/v2/pull-list/refresh?week=${d.week}',{method:'POST'}).then(()=>this.textContent='Fetching…')">Fetch releases</button>`:''}`;
+  const row=r=>lrow(`${r.series_name}${r.number?' #'+r.number:''}`,r.issue_status||r.store_date,r.series_id?`#/series/${r.series_id}`:'',r.issue_status=='Wanted'?'danger':'');
+  if(s=='small')return big(R.length,'releases')+`<p class=muted>${d.on_watchlist} on your watchlist</p>`+R.filter(r=>r.series_id).slice(0,2).map(row).join('');
+  return `<p class=muted>${R.length} releases · ${d.on_watchlist} on your watchlist · week of ${esc(d.week)}</p><div class="lcols ${s}">${R.map(row).join('')}</div>`}
+ case 'wanted':{const I=d.issues;if(!I.length)return nothing;const row=x=>lrow(`${x.series_name} #${x.issue.number}`,x.issue.store_date||x.issue.cover_date,`#/series/${x.issue.series_id}`);
+  if(s=='small')return big(d.total,'wanted')+I.slice(0,2).map(row).join('');return `<div class="lcols ${s}">${I.map(row).join('')}</div>`}
+ }return ''}
+function hsize(b){const u=['B','KB','MB','GB','TB'];let i=0;while(b>=1000&&i<4){b/=1000;i++}return (i?b.toFixed(1):b)+' '+u[i]}
+async function browse(qs){const q=qs.get('q')||'',lib=qs.get('lib')||'',page=+(qs.get('page')||0),rs=qs.get('rs')||'',pub=qs.get('pub')||'',col=qs.get('col')||'';
+ const r=await api(`/api/v2/series?q=${encodeURIComponent(q)}&library_id=${lib}&read_status=${rs}&publisher=${encodeURIComponent(pub)}&collection_id=${col}&page=${page}&size=60`);
  const link=(o)=>{const n=new URLSearchParams(qs);for(const k in o)n.set(k,o[k]);return '#/browse?'+n};
- app.innerHTML=header(q)+`<main><div class=chips>${['','unread','in_progress','read'].map(v=>`<a href="${link({rs:v,page:0})}" ${v==rs?'class=on':''}>${v?v.replace('_',' '):'all'}</a>`).join('')}<span class=muted>${r.total} series</span></div>
+ app.innerHTML=header(q)+`<main><div class=chips>${['','unread','in_progress','read'].map(v=>`<a href="${link({rs:v,page:0})}" ${v==rs?'class=on':''}>${v?v.replace('_',' '):'all'}</a>`).join('')}<span class=muted>${r.total} series${pub?' · '+esc(pub):''}</span></div>
  <div class=grid>${r.items.map(seriesCard).join('')}</div><div class=pager>${page>0?`<a class=btn href="${link({page:page-1})}">Previous</a>`:''}${page+1<r.pages?`<a class=btn href="${link({page:page+1})}">Next</a>`:''}</div></main>`}
 async function series(id){const s=await api('/api/v2/series/'+id);const b=await api(`/api/v2/series/${id}/books`);
  app.innerHTML=header()+`<main><div class=hero><img src="/api/v2/series/${id}/thumbnail"><div style="flex:1;min-width:240px"><h2>${esc(s.name)} ${s.year?'('+s.year+')':''}</h2><div class=muted>${esc(s.publisher)} · ${s.book_count} books</div><p>${esc(s.summary)}</p>

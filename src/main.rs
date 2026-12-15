@@ -14,6 +14,7 @@ mod downloader;
 mod formats;
 mod groups;
 mod help;
+mod home;
 mod http;
 mod i18n;
 mod imaging;
