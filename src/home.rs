@@ -146,7 +146,11 @@ pub struct Widget {
 
 impl Widget {
     pub fn new(kind: Kind) -> Widget {
-        Widget { kind, size: kind.default_size(), target: None }
+        Widget {
+            kind,
+            size: kind.default_size(),
+            target: None,
+        }
     }
 }
 
@@ -158,7 +162,17 @@ pub struct Layout {
 impl Default for Layout {
     /// The Home page as it always was: four shelves, one per row.
     fn default() -> Self {
-        Layout { widgets: [Kind::KeepReading, Kind::OnDeck, Kind::RecentSeries, Kind::RecentBooks].into_iter().map(Widget::new).collect() }
+        Layout {
+            widgets: [
+                Kind::KeepReading,
+                Kind::OnDeck,
+                Kind::RecentSeries,
+                Kind::RecentBooks,
+            ]
+            .into_iter()
+            .map(Widget::new)
+            .collect(),
+        }
     }
 }
 
@@ -174,7 +188,9 @@ impl Layout {
     pub fn validate(&self) -> Result<(), String> {
         let n = self.widgets.len();
         if n < MIN_WIDGETS {
-            return Err(format!("The Home page needs at least {MIN_WIDGETS} widgets"));
+            return Err(format!(
+                "The Home page needs at least {MIN_WIDGETS} widgets"
+            ));
         }
         if n > MAX_WIDGETS {
             return Err(format!("The Home page holds at most {MAX_WIDGETS} widgets"));
@@ -203,8 +219,20 @@ impl Layout {
 
 /// The user's layout, or the default one when they never changed it (or it no longer reads).
 pub fn load(db: &Db, user_id: i64) -> Layout {
-    let raw: Option<String> = db.with(|c| c.query_row("SELECT layout FROM home_layouts WHERE user_id=?1", [user_id], |r| r.get(0)).optional()).ok().flatten();
-    raw.and_then(|r| serde_json::from_str::<Layout>(&r).ok()).filter(|l| l.validate().is_ok()).unwrap_or_default()
+    let raw: Option<String> = db
+        .with(|c| {
+            c.query_row(
+                "SELECT layout FROM home_layouts WHERE user_id=?1",
+                [user_id],
+                |r| r.get(0),
+            )
+            .optional()
+        })
+        .ok()
+        .flatten();
+    raw.and_then(|r| serde_json::from_str::<Layout>(&r).ok())
+        .filter(|l| l.validate().is_ok())
+        .unwrap_or_default()
 }
 
 pub fn save(db: &Db, user_id: i64, layout: &Layout) -> Result<(), String> {
@@ -222,7 +250,8 @@ pub fn save(db: &Db, user_id: i64, layout: &Layout) -> Result<(), String> {
 
 /// Back to the default layout.
 pub fn reset(db: &Db, user_id: i64) -> Result<(), String> {
-    db.with(|c| c.execute("DELETE FROM home_layouts WHERE user_id=?1", [user_id])).map_err(|e| e.to_string())?;
+    db.with(|c| c.execute("DELETE FROM home_layouts WHERE user_id=?1", [user_id]))
+        .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -313,8 +342,21 @@ pub fn publisher_stats(db: &Db, access: &Access) -> Vec<PublisherStat> {
             set.insert(ch.to_lowercase());
         }
     }
-    let mut v: Vec<PublisherStat> = counts.into_iter().map(|(name, series, books)| PublisherStat { characters: seen.get(&name).map(|s| s.len() as i64).unwrap_or(0), name, series, books }).collect();
-    v.sort_by(|a, b| b.series.cmp(&a.series).then(b.books.cmp(&a.books)).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    let mut v: Vec<PublisherStat> = counts
+        .into_iter()
+        .map(|(name, series, books)| PublisherStat {
+            characters: seen.get(&name).map(|s| s.len() as i64).unwrap_or(0),
+            name,
+            series,
+            books,
+        })
+        .collect();
+    v.sort_by(|a, b| {
+        b.series
+            .cmp(&a.series)
+            .then(b.books.cmp(&a.books))
+            .then(a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
     v
 }
 
@@ -325,9 +367,17 @@ pub fn library_stats(db: &Db, access: &Access) -> crate::repo::Stats {
         return crate::repo::stats(db);
     }
     use crate::repo::{BookFilter, SeriesFilter};
-    let series = crate::repo::list_series(db, access, &SeriesFilter::default(), 0, 1).map(|x| x.1).unwrap_or(0);
-    let books = crate::repo::list_books(db, access, &BookFilter::default(), 0, 1).map(|x| x.1).unwrap_or(0);
-    crate::repo::Stats { series, books, ..Default::default() }
+    let series = crate::repo::list_series(db, access, &SeriesFilter::default(), 0, 1)
+        .map(|x| x.1)
+        .unwrap_or(0);
+    let books = crate::repo::list_books(db, access, &BookFilter::default(), 0, 1)
+        .map(|x| x.1)
+        .unwrap_or(0);
+    crate::repo::Stats {
+        series,
+        books,
+        ..Default::default()
+    }
 }
 
 /// The user's own reading: books finished and books part-read.
@@ -357,16 +407,22 @@ pub fn week(offset: i64) -> chrono::NaiveDate {
 /// Collections or read lists the user can see, as (id, name, count), for the target picker.
 pub fn targets(db: &Db, access: &Access, kind: Kind) -> Vec<(i64, String, i64)> {
     match kind {
-        Kind::Collections => crate::repo::collections_for(db, access).into_iter().map(|c| (c.id, c.name, c.series_count)).collect(),
-        Kind::ReadLists => crate::repo::readlists_for(db, access).into_iter().map(|r| (r.id, r.name, r.book_count)).collect(),
+        Kind::Collections => crate::repo::collections_for(db, access)
+            .into_iter()
+            .map(|c| (c.id, c.name, c.series_count))
+            .collect(),
+        Kind::ReadLists => crate::repo::readlists_for(db, access)
+            .into_iter()
+            .map(|r| (r.id, r.name, r.book_count))
+            .collect(),
         _ => vec![],
     }
 }
 
 /// Everything one widget shows, as JSON for the web page and the API.
 pub fn widget_json(core: &Core, access: &Access, kind: Kind, target: Option<i64>) -> Value {
-    use crate::repo::{BookFilter, SeriesFilter};
     use crate::repo;
+    use crate::repo::{BookFilter, SeriesFilter};
     let db = &core.db;
     if kind.admin_only() && !access.is_admin {
         return json!({"admin_only": true});
@@ -374,23 +430,55 @@ pub fn widget_json(core: &Core, access: &Access, kind: Kind, target: Option<i64>
     match kind {
         Kind::KeepReading => json!({"books": repo::keep_reading(db, access, ITEM_LIMIT)}),
         Kind::OnDeck => json!({"books": repo::on_deck(db, access, ITEM_LIMIT)}),
-        Kind::RecentSeries => json!({"series": repo::recently_added_series(db, access, ITEM_LIMIT)}),
+        Kind::RecentSeries => {
+            json!({"series": repo::recently_added_series(db, access, ITEM_LIMIT)})
+        }
         Kind::RecentBooks => json!({"books": repo::recently_added_books(db, access, ITEM_LIMIT)}),
-        Kind::Collections => match target.and_then(|t| repo::collections_for(db, access).into_iter().find(|c| c.id == t)) {
+        Kind::Collections => match target.and_then(|t| {
+            repo::collections_for(db, access)
+                .into_iter()
+                .find(|c| c.id == t)
+        }) {
             Some(c) => {
-                let (items, total) = repo::list_series(db, access, &SeriesFilter { collection_id: Some(c.id), ..Default::default() }, 0, ITEM_LIMIT).unwrap_or_default();
+                let (items, total) = repo::list_series(
+                    db,
+                    access,
+                    &SeriesFilter {
+                        collection_id: Some(c.id),
+                        ..Default::default()
+                    },
+                    0,
+                    ITEM_LIMIT,
+                )
+                .unwrap_or_default();
                 json!({"name": c.name, "series": items, "total": total})
             }
             None => json!({"lists": repo::collections_for(db, access)}),
         },
-        Kind::ReadLists => match target.and_then(|t| repo::readlists_for(db, access).into_iter().find(|r| r.id == t)) {
+        Kind::ReadLists => match target.and_then(|t| {
+            repo::readlists_for(db, access)
+                .into_iter()
+                .find(|r| r.id == t)
+        }) {
             Some(r) => {
-                let (items, total) = repo::list_books(db, access, &BookFilter { readlist_id: Some(r.id), ..Default::default() }, 0, ITEM_LIMIT).unwrap_or_default();
+                let (items, total) = repo::list_books(
+                    db,
+                    access,
+                    &BookFilter {
+                        readlist_id: Some(r.id),
+                        ..Default::default()
+                    },
+                    0,
+                    ITEM_LIMIT,
+                )
+                .unwrap_or_default();
                 json!({"name": r.name, "books": items, "total": total})
             }
             None => json!({"lists": repo::readlists_for(db, access)}),
         },
-        Kind::LibraryStats => json!({"library": library_stats(db, access), "reading": reading_stats(db, access.user_id), "full": access.is_admin}),
+        Kind::LibraryStats => {
+            json!({"library": library_stats(db, access), "reading": reading_stats(db, access.user_id), "full": access.is_admin})
+        }
         Kind::Publishers => json!({"publishers": publisher_stats(db, access)}),
         Kind::ThisWeek | Kind::NextWeek => {
             let wk = week(if kind == Kind::ThisWeek { 0 } else { 1 });
@@ -398,7 +486,10 @@ pub fn widget_json(core: &Core, access: &Access, kind: Kind, target: Option<i64>
             json!({"week": wk.to_string(), "releases": rows, "on_watchlist": rows.iter().filter(|r| r.series_id.is_some()).count()})
         }
         Kind::Wanted => {
-            let rows: Vec<Value> = repo::issues_with_status(db, "Wanted", ITEM_LIMIT).into_iter().map(|(i, series)| json!({"issue": i, "series_name": series})).collect();
+            let rows: Vec<Value> = repo::issues_with_status(db, "Wanted", ITEM_LIMIT)
+                .into_iter()
+                .map(|(i, series)| json!({"issue": i, "series_name": series}))
+                .collect();
             json!({"total": repo::stats(db).wanted, "issues": rows})
         }
     }
@@ -407,7 +498,10 @@ pub fn widget_json(core: &Core, access: &Access, kind: Kind, target: Option<i64>
 /// Names and sizes for the web page's "Add widget" menu (admin-only widgets only for admins).
 pub fn catalog(is_admin: bool) -> Value {
     let kinds: Vec<Value> = Kind::ALL.iter().filter(|k| is_admin || !k.admin_only()).map(|k| json!({"id": k.id(), "title": crate::i18n::t(&k.title_key()), "default_size": k.default_size().id(), "has_target": k.has_target()})).collect();
-    let sizes: BTreeMap<&str, &str> = Size::ALL.iter().map(|s| (s.id(), crate::i18n::t(&format!("widget.size.{}", s.id())))).collect();
+    let sizes: BTreeMap<&str, &str> = Size::ALL
+        .iter()
+        .map(|s| (s.id(), crate::i18n::t(&format!("widget.size.{}", s.id()))))
+        .collect();
     json!({"kinds": kinds, "sizes": sizes, "min": MIN_WIDGETS, "max": MAX_WIDGETS})
 }
 
@@ -423,14 +517,24 @@ mod tests {
     #[test]
     fn default_layout_is_the_old_home_page() {
         let l = Layout::default();
-        assert_eq!(l.widgets.iter().map(|w| w.kind).collect::<Vec<_>>(), vec![Kind::KeepReading, Kind::OnDeck, Kind::RecentSeries, Kind::RecentBooks]);
+        assert_eq!(
+            l.widgets.iter().map(|w| w.kind).collect::<Vec<_>>(),
+            vec![
+                Kind::KeepReading,
+                Kind::OnDeck,
+                Kind::RecentSeries,
+                Kind::RecentBooks
+            ]
+        );
         assert!(l.widgets.iter().all(|w| w.size == Size::Wide));
         assert!(l.validate().is_ok());
     }
 
     #[test]
     fn layout_keeps_between_2_and_12_widgets() {
-        let mut l = Layout { widgets: vec![Widget::new(Kind::Wanted)] };
+        let mut l = Layout {
+            widgets: vec![Widget::new(Kind::Wanted)],
+        };
         assert!(l.validate().is_err());
         l.widgets = vec![Widget::new(Kind::Wanted); 13];
         assert!(l.validate().is_err());
@@ -446,7 +550,17 @@ mod tests {
         let db = Db::open_temp(dir.path()).unwrap();
         let a = user(&db, "a", true);
         let b = user(&db, "b", false);
-        let mine = Layout { widgets: vec![Widget { kind: Kind::Collections, size: Size::Large, target: Some(7) }, Widget::new(Kind::Publishers), Widget::new(Kind::ThisWeek)] };
+        let mine = Layout {
+            widgets: vec![
+                Widget {
+                    kind: Kind::Collections,
+                    size: Size::Large,
+                    target: Some(7),
+                },
+                Widget::new(Kind::Publishers),
+                Widget::new(Kind::ThisWeek),
+            ],
+        };
         save(&db, a, &mine).unwrap();
         assert_eq!(load(&db, a), mine);
         assert_eq!(load(&db, b), Layout::default());
@@ -467,12 +581,28 @@ mod tests {
 
     #[test]
     fn layout_json_uses_readable_names() {
-        let l = Layout { widgets: vec![Widget::new(Kind::ThisWeek), Widget { kind: Kind::ReadLists, size: Size::Small, target: Some(3) }] };
+        let l = Layout {
+            widgets: vec![
+                Widget::new(Kind::ThisWeek),
+                Widget {
+                    kind: Kind::ReadLists,
+                    size: Size::Small,
+                    target: Some(3),
+                },
+            ],
+        };
         let s = serde_json::to_string(&l).unwrap();
-        assert_eq!(s, r#"{"widgets":[{"kind":"this_week","size":"medium"},{"kind":"read_lists","size":"small","target":3}]}"#);
+        assert_eq!(
+            s,
+            r#"{"widgets":[{"kind":"this_week","size":"medium"},{"kind":"read_lists","size":"small","target":3}]}"#
+        );
         for k in Kind::ALL {
             assert_eq!(Kind::from_id(k.id()), Some(k));
-            assert!(!crate::i18n::t(&k.title_key()).starts_with("widget."), "missing text for {}", k.id());
+            assert!(
+                !crate::i18n::t(&k.title_key()).starts_with("widget."),
+                "missing text for {}",
+                k.id()
+            );
         }
         for s in Size::ALL {
             assert_eq!(Size::from_id(s.id()), Some(s));
@@ -481,7 +611,9 @@ mod tests {
 
     #[test]
     fn downloader_widgets_are_for_admins() {
-        let l = Layout { widgets: vec![Widget::new(Kind::KeepReading), Widget::new(Kind::Wanted)] };
+        let l = Layout {
+            widgets: vec![Widget::new(Kind::KeepReading), Widget::new(Kind::Wanted)],
+        };
         assert!(l.validate_for(true).is_ok());
         assert!(l.validate_for(false).is_err());
         assert!(Layout::default().validate_for(false).is_ok());
@@ -505,16 +637,72 @@ mod tests {
         // Large (2×2) then two Smalls fill the right half of the first two rows... and a third
         // Small wraps under them, then Wide takes a fresh row.
         let (cells, rows) = pack(&[Large, Small, Small, Small, Small, Wide], 4);
-        assert_eq!(cells[0], Cell { col: 0, row: 0, w: 2, h: 2 });
-        assert_eq!(cells[1], Cell { col: 2, row: 0, w: 1, h: 1 });
-        assert_eq!(cells[2], Cell { col: 3, row: 0, w: 1, h: 1 });
-        assert_eq!(cells[3], Cell { col: 2, row: 1, w: 1, h: 1 });
-        assert_eq!(cells[4], Cell { col: 3, row: 1, w: 1, h: 1 });
-        assert_eq!(cells[5], Cell { col: 0, row: 2, w: 4, h: 1 });
+        assert_eq!(
+            cells[0],
+            Cell {
+                col: 0,
+                row: 0,
+                w: 2,
+                h: 2
+            }
+        );
+        assert_eq!(
+            cells[1],
+            Cell {
+                col: 2,
+                row: 0,
+                w: 1,
+                h: 1
+            }
+        );
+        assert_eq!(
+            cells[2],
+            Cell {
+                col: 3,
+                row: 0,
+                w: 1,
+                h: 1
+            }
+        );
+        assert_eq!(
+            cells[3],
+            Cell {
+                col: 2,
+                row: 1,
+                w: 1,
+                h: 1
+            }
+        );
+        assert_eq!(
+            cells[4],
+            Cell {
+                col: 3,
+                row: 1,
+                w: 1,
+                h: 1
+            }
+        );
+        assert_eq!(
+            cells[5],
+            Cell {
+                col: 0,
+                row: 2,
+                w: 4,
+                h: 1
+            }
+        );
         assert_eq!(rows, 3);
         // A gap left by a Wide row is filled by a later Small (dense).
         let (cells, _) = pack(&[Medium, Wide, Small], 4);
-        assert_eq!(cells[2], Cell { col: 2, row: 0, w: 1, h: 1 });
+        assert_eq!(
+            cells[2],
+            Cell {
+                col: 2,
+                row: 0,
+                w: 1,
+                h: 1
+            }
+        );
         // On a narrow screen everything still fits.
         let (cells, rows) = pack(&[Large, Wide, Medium], 1);
         assert!(cells.iter().all(|c| c.w == 1));
@@ -545,13 +733,24 @@ mod tests {
             )
         })
         .unwrap();
-        let access = Access { user_id: uid, is_admin: true, ..Default::default() };
+        let access = Access {
+            user_id: uid,
+            is_admin: true,
+            ..Default::default()
+        };
         let v = publisher_stats(&db, &access);
         assert_eq!(v[0].name, "DC");
-        assert_eq!((v[0].series, v[0].books, v[0].characters), (2, 3, 4), "Batman, Robin, Alfred, Superman");
+        assert_eq!(
+            (v[0].series, v[0].books, v[0].characters),
+            (2, 3, 4),
+            "Batman, Robin, Alfred, Superman"
+        );
         let image = v.iter().find(|p| p.name == "Image").unwrap();
         assert_eq!((image.series, image.books, image.characters), (1, 1, 0));
-        assert!(v.iter().any(|p| p.name == "Marvel"), "a book's own publisher is used when the series has none");
+        assert!(
+            v.iter().any(|p| p.name == "Marvel"),
+            "a book's own publisher is used when the series has none"
+        );
     }
 
     #[test]

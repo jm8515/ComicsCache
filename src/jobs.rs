@@ -95,7 +95,11 @@ impl JobCtx {
     }
 
     pub fn progress(&self, done: usize, total: usize) {
-        let p = if total == 0 { 0.0 } else { done as f32 / total as f32 };
+        let p = if total == 0 {
+            0.0
+        } else {
+            done as f32 / total as f32
+        };
         self.update(|j| j.progress = p.clamp(0.0, 1.0));
     }
 
@@ -113,7 +117,11 @@ impl JobCtx {
 
     /// A context for running job code directly (tests, command line).
     pub fn detached() -> JobCtx {
-        JobCtx { id: 0, cancel: Arc::new(AtomicBool::new(false)), state: Arc::new((Mutex::new(State::default()), Condvar::new())) }
+        JobCtx {
+            id: 0,
+            cancel: Arc::new(AtomicBool::new(false)),
+            state: Arc::new((Mutex::new(State::default()), Condvar::new())),
+        }
     }
 }
 
@@ -132,7 +140,10 @@ impl JobManager {
         };
         for n in 0..workers.max(1) {
             let mm = m.clone();
-            std::thread::Builder::new().name(format!("job-worker-{n}")).spawn(move || mm.worker()).expect("spawn worker");
+            std::thread::Builder::new()
+                .name(format!("job-worker-{n}"))
+                .spawn(move || mm.worker())
+                .expect("spawn worker");
         }
         m
     }
@@ -153,7 +164,10 @@ impl JobManager {
         let key = key.into();
         let (lock, cv) = &*self.state;
         let mut st = lock.lock().unwrap();
-        if st.shutdown || st.queue.iter().any(|q| q.info.key == key) || st.running.iter().any(|r| r.key == key) {
+        if st.shutdown
+            || st.queue.iter().any(|q| q.info.key == key)
+            || st.running.iter().any(|r| r.key == key)
+        {
             return None;
         }
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
@@ -171,8 +185,19 @@ impl JobManager {
             cancel: Arc::new(AtomicBool::new(false)),
         };
         // Higher priority jobs go before lower ones; equal priorities keep FIFO order.
-        let pos = st.queue.iter().position(|q| q.priority < priority).unwrap_or(st.queue.len());
-        st.queue.insert(pos, Queued { info, priority, run: Box::new(run) });
+        let pos = st
+            .queue
+            .iter()
+            .position(|q| q.priority < priority)
+            .unwrap_or(st.queue.len());
+        st.queue.insert(
+            pos,
+            Queued {
+                info,
+                priority,
+                run: Box::new(run),
+            },
+        );
         cv.notify_one();
         Some(id)
     }
@@ -194,7 +219,11 @@ impl JobManager {
     pub fn cancel_all(&self) {
         let ids: Vec<u64> = {
             let st = self.state.0.lock().unwrap();
-            st.queue.iter().map(|q| q.info.id).chain(st.running.iter().map(|r| r.id)).collect()
+            st.queue
+                .iter()
+                .map(|q| q.info.id)
+                .chain(st.running.iter().map(|r| r.id))
+                .collect()
         };
         for id in ids {
             self.cancel(id);
@@ -213,7 +242,11 @@ impl JobManager {
                 r.elapsed = s.elapsed();
             }
         }
-        Snapshot { running, queued: st.queue.iter().map(|q| q.info.clone()).collect(), finished: st.finished.iter().cloned().collect() }
+        Snapshot {
+            running,
+            queued: st.queue.iter().map(|q| q.info.clone()).collect(),
+            finished: st.finished.iter().cloned().collect(),
+        }
     }
 
     pub fn busy(&self) -> bool {
@@ -262,14 +295,21 @@ impl JobManager {
                     st = cv.wait(st).unwrap();
                 }
             };
-            let ctx = JobCtx { id: job.info.id, cancel: job.info.cancel.clone(), state: self.state.clone() };
+            let ctx = JobCtx {
+                id: job.info.id,
+                cancel: job.info.cancel.clone(),
+                state: self.state.clone(),
+            };
             log::info!(target: "comicscache::jobs", "Started job {} ({})", job.info.title, job.info.kind);
             let result = std::panic::catch_unwind(AssertUnwindSafe(|| (job.run)(&ctx)));
             let (status, message) = match result {
                 Ok(Ok(msg)) => (JobStatus::Done, msg),
                 Ok(Err(e)) if ctx.is_cancelled() => (JobStatus::Cancelled, e),
                 Ok(Err(e)) => (JobStatus::Failed, e),
-                Err(_) => (JobStatus::Failed, "The job crashed; see the log for details".to_string()),
+                Err(_) => (
+                    JobStatus::Failed,
+                    "The job crashed; see the log for details".to_string(),
+                ),
             };
             let finished = {
                 let mut st = self.state.0.lock().unwrap();
@@ -290,8 +330,12 @@ impl JobManager {
                 info
             };
             match status {
-                JobStatus::Failed => log::warn!(target: "comicscache::jobs", "Job {} failed: {}", finished.title, finished.message),
-                _ => log::info!(target: "comicscache::jobs", "Job {} {}: {}", finished.title, status.label(), finished.message),
+                JobStatus::Failed => {
+                    log::warn!(target: "comicscache::jobs", "Job {} failed: {}", finished.title, finished.message)
+                }
+                _ => {
+                    log::info!(target: "comicscache::jobs", "Job {} {}: {}", finished.title, status.label(), finished.message)
+                }
             }
             if let Some(cb) = self.on_finish.lock().unwrap().as_ref() {
                 cb(&finished);
@@ -317,8 +361,16 @@ mod tests {
             Ok("ok".into())
         });
         assert!(a.is_some());
-        assert!(jm.submit("slow", "test", "dup", Priority::Normal, |_| Ok(String::new())).is_none());
-        let b = jm.submit("other", "test", "other", Priority::High, |_| Ok("done".into())).unwrap();
+        assert!(jm
+            .submit("slow", "test", "dup", Priority::Normal, |_| Ok(
+                String::new()
+            ))
+            .is_none());
+        let b = jm
+            .submit("other", "test", "other", Priority::High, |_| {
+                Ok("done".into())
+            })
+            .unwrap();
         std::thread::sleep(Duration::from_millis(50));
         jm.cancel(a.unwrap());
         assert!(jm.wait_idle(Duration::from_secs(5)));
@@ -333,9 +385,14 @@ mod tests {
     #[test]
     fn panics_become_failures() {
         let jm = JobManager::new(1);
-        let id = jm.submit("p", "test", "panics", Priority::Normal, |_| panic!("boom")).unwrap();
+        let id = jm
+            .submit("p", "test", "panics", Priority::Normal, |_| panic!("boom"))
+            .unwrap();
         assert!(jm.wait_idle(Duration::from_secs(5)));
         let snap = jm.snapshot();
-        assert_eq!(snap.finished.iter().find(|j| j.id == id).unwrap().status, JobStatus::Failed);
+        assert_eq!(
+            snap.finished.iter().find(|j| j.id == id).unwrap().status,
+            JobStatus::Failed
+        );
     }
 }

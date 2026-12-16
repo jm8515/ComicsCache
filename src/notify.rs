@@ -35,23 +35,74 @@ pub struct Notifier {
 
 /// Each kind with the settings fields it needs (key, label, is_secret).
 pub const KINDS: [(&str, &str, &[(&str, &str, bool)]); 8] = [
-    ("discord", "Discord", &[("webhook_url", "Webhook URL", true)]),
+    (
+        "discord",
+        "Discord",
+        &[("webhook_url", "Webhook URL", true)],
+    ),
     ("slack", "Slack", &[("webhook_url", "Webhook URL", true)]),
-    ("telegram", "Telegram", &[("bot_token", "Bot token", true), ("chat_id", "Chat ID", false)]),
-    ("pushover", "Pushover", &[("app_token", "Application token", true), ("user_key", "User key", true)]),
-    ("gotify", "Gotify", &[("server_url", "Server URL", false), ("app_token", "Application token", true)]),
-    ("email", "E-mail (SMTP)", &[("host", "SMTP server", false), ("port", "Port (465 or 587)", false), ("username", "Username", false), ("password", "Password", true), ("from", "From address", false), ("to", "To address", false)]),
-    ("apprise", "Apprise API", &[("server_url", "Apprise API URL (…/notify)", false), ("urls", "Apprise URLs", true)]),
+    (
+        "telegram",
+        "Telegram",
+        &[
+            ("bot_token", "Bot token", true),
+            ("chat_id", "Chat ID", false),
+        ],
+    ),
+    (
+        "pushover",
+        "Pushover",
+        &[
+            ("app_token", "Application token", true),
+            ("user_key", "User key", true),
+        ],
+    ),
+    (
+        "gotify",
+        "Gotify",
+        &[
+            ("server_url", "Server URL", false),
+            ("app_token", "Application token", true),
+        ],
+    ),
+    (
+        "email",
+        "E-mail (SMTP)",
+        &[
+            ("host", "SMTP server", false),
+            ("port", "Port (465 or 587)", false),
+            ("username", "Username", false),
+            ("password", "Password", true),
+            ("from", "From address", false),
+            ("to", "To address", false),
+        ],
+    ),
+    (
+        "apprise",
+        "Apprise API",
+        &[
+            ("server_url", "Apprise API URL (…/notify)", false),
+            ("urls", "Apprise URLs", true),
+        ],
+    ),
     ("webhook", "Generic webhook (JSON)", &[("url", "URL", true)]),
 ];
 
 /// A settings field of this notification kind that isn't secret (safe to show in the browser).
 pub fn is_public_field(kind: &str, key: &str) -> bool {
-    KINDS.iter().find(|k| k.0 == kind).map(|k| k.2.iter().any(|f| f.0 == key && !f.2)).unwrap_or(false)
+    KINDS
+        .iter()
+        .find(|k| k.0 == kind)
+        .map(|k| k.2.iter().any(|f| f.0 == key && !f.2))
+        .unwrap_or(false)
 }
 
 pub fn is_known_field(kind: &str, key: &str) -> bool {
-    KINDS.iter().find(|k| k.0 == kind).map(|k| k.2.iter().any(|f| f.0 == key)).unwrap_or(false)
+    KINDS
+        .iter()
+        .find(|k| k.0 == kind)
+        .map(|k| k.2.iter().any(|f| f.0 == key))
+        .unwrap_or(false)
 }
 
 pub fn list(core: &Core) -> Vec<Notifier> {
@@ -101,18 +152,23 @@ pub fn save(core: &Core, n: &Notifier) -> Result<i64, String> {
 }
 
 pub fn delete(core: &Core, id: i64) {
-    let _ = core.db.with(|c| c.execute("DELETE FROM notifications WHERE id=?1", [id]));
+    let _ = core
+        .db
+        .with(|c| c.execute("DELETE FROM notifications WHERE id=?1", [id]));
 }
 
 /// Sends to every enabled notifier subscribed to the event, in the background.
 pub fn send(core: &Core, event: Event, message: &str) {
     let targets: Vec<Notifier> = list(core)
         .into_iter()
-        .filter(|n| n.enabled && match event {
-            Event::Snatch => n.on_snatch,
-            Event::Download => n.on_download,
-            Event::Fail => n.on_fail,
-            Event::Test => true,
+        .filter(|n| {
+            n.enabled
+                && match event {
+                    Event::Snatch => n.on_snatch,
+                    Event::Download => n.on_download,
+                    Event::Fail => n.on_fail,
+                    Event::Test => true,
+                }
         })
         .collect();
     if targets.is_empty() {
@@ -138,7 +194,14 @@ fn title_for(event: Event) -> &'static str {
 }
 
 pub fn deliver(n: &Notifier, event: Event, message: &str) -> Result<(), String> {
-    let cfg = |k: &str| n.config.get(k).and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let cfg = |k: &str| {
+        n.config
+            .get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    };
     let agent = crate::http::agent();
     let title = title_for(event);
     let map_err = |e: ureq::Error| crate::logging::redact(&e.to_string());
@@ -172,12 +235,19 @@ trait Stream: std::io::Read + Write {}
 impl<T: std::io::Read + Write> Stream for T {}
 
 fn tls_config() -> Arc<rustls::ClientConfig> {
-    let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
-    Arc::new(rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth())
+    let roots = rustls::RootCertStore {
+        roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+    };
+    Arc::new(
+        rustls::ClientConfig::builder()
+            .with_root_certificates(roots)
+            .with_no_client_auth(),
+    )
 }
 
 fn wrap_tls(tcp: TcpStream, host: &str) -> Result<Box<dyn Stream>, String> {
-    let name = rustls::pki_types::ServerName::try_from(host.to_string()).map_err(|e| e.to_string())?;
+    let name =
+        rustls::pki_types::ServerName::try_from(host.to_string()).map_err(|e| e.to_string())?;
     let conn = rustls::ClientConnection::new(tls_config(), name).map_err(|e| e.to_string())?;
     Ok(Box::new(rustls::StreamOwned::new(conn, tcp)))
 }
@@ -191,7 +261,9 @@ impl Smtp {
         let mut all = String::new();
         loop {
             let mut line = String::new();
-            self.reader.read_line(&mut line).map_err(|e| format!("Mail server closed the connection: {e}"))?;
+            self.reader
+                .read_line(&mut line)
+                .map_err(|e| format!("Mail server closed the connection: {e}"))?;
             if line.len() < 4 {
                 return Err(format!("Unexpected reply from mail server: {line}"));
             }
@@ -204,11 +276,21 @@ impl Smtp {
     }
 
     fn cmd(&mut self, c: &str, expect: u16) -> Result<String, String> {
-        self.reader.get_mut().write_all(format!("{c}\r\n").as_bytes()).map_err(|e| e.to_string())?;
+        self.reader
+            .get_mut()
+            .write_all(format!("{c}\r\n").as_bytes())
+            .map_err(|e| e.to_string())?;
         let (code, text) = self.read_reply()?;
         if code != expect {
-            let shown = if c.starts_with("AUTH") || c.len() > 40 { "(login)" } else { c };
-            return Err(format!("Mail server refused {shown}: {}", crate::logging::redact(text.trim())));
+            let shown = if c.starts_with("AUTH") || c.len() > 40 {
+                "(login)"
+            } else {
+                c
+            };
+            return Err(format!(
+                "Mail server refused {shown}: {}",
+                crate::logging::redact(text.trim())
+            ));
         }
         Ok(text)
     }
@@ -216,22 +298,40 @@ impl Smtp {
 
 /// Minimal SMTP client: implicit TLS on 465, STARTTLS otherwise; AUTH LOGIN.
 #[allow(clippy::too_many_arguments)]
-pub fn send_email(host: &str, port: u16, user: &str, pass: &str, from: &str, to: &str, subject: &str, body: &str) -> Result<(), String> {
+pub fn send_email(
+    host: &str,
+    port: u16,
+    user: &str,
+    pass: &str,
+    from: &str,
+    to: &str,
+    subject: &str,
+    body: &str,
+) -> Result<(), String> {
     use base64::Engine;
     if host.is_empty() || to.is_empty() || from.is_empty() {
         return Err("Fill in the SMTP server, From and To".into());
     }
-    let tcp = TcpStream::connect((host, port)).map_err(|e| format!("Can't reach {host}:{port}: {e}"))?;
+    let tcp =
+        TcpStream::connect((host, port)).map_err(|e| format!("Can't reach {host}:{port}: {e}"))?;
     tcp.set_read_timeout(Some(Duration::from_secs(30))).ok();
     let b64 = |s: &str| base64::engine::general_purpose::STANDARD.encode(s);
     let mut smtp = if port == 465 {
-        Smtp { reader: BufReader::new(wrap_tls(tcp, host)?) }
+        Smtp {
+            reader: BufReader::new(wrap_tls(tcp, host)?),
+        }
     } else {
-        let mut plain = Smtp { reader: BufReader::new(Box::new(tcp.try_clone().map_err(|e| e.to_string())?) as Box<dyn Stream>) };
+        let mut plain = Smtp {
+            reader: BufReader::new(
+                Box::new(tcp.try_clone().map_err(|e| e.to_string())?) as Box<dyn Stream>
+            ),
+        };
         plain.read_reply()?;
         plain.cmd("EHLO comicscache", 250)?;
         plain.cmd("STARTTLS", 220)?;
-        Smtp { reader: BufReader::new(wrap_tls(tcp, host)?) }
+        Smtp {
+            reader: BufReader::new(wrap_tls(tcp, host)?),
+        }
     };
     if port == 465 {
         smtp.read_reply()?;
@@ -261,10 +361,30 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let core = Core::for_test(dir.path());
         let mut cfg = serde_json::Map::new();
-        cfg.insert("webhook_url".into(), json!("https://discord.example/hook/SECRET"));
-        save(&core, &Notifier { kind: "discord".into(), name: "D".into(), config: cfg, enabled: true, on_fail: true, ..Default::default() }).unwrap();
-        let raw: String = core.db.with(|c| c.query_row("SELECT config FROM notifications", [], |r| r.get(0))).unwrap();
+        cfg.insert(
+            "webhook_url".into(),
+            json!("https://discord.example/hook/SECRET"),
+        );
+        save(
+            &core,
+            &Notifier {
+                kind: "discord".into(),
+                name: "D".into(),
+                config: cfg,
+                enabled: true,
+                on_fail: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let raw: String = core
+            .db
+            .with(|c| c.query_row("SELECT config FROM notifications", [], |r| r.get(0)))
+            .unwrap();
         assert!(!raw.contains("SECRET"));
-        assert_eq!(list(&core)[0].config["webhook_url"], "https://discord.example/hook/SECRET");
+        assert_eq!(
+            list(&core)[0].config["webhook_url"],
+            "https://discord.example/hook/SECRET"
+        );
     }
 }

@@ -20,9 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /**
@@ -89,7 +91,12 @@ fun DexButton(
         Text(
             text.uppercase(),
             color = fg,
-            style = MaterialTheme.typography.labelLarge.copy(fontSize = if (small) 12.sp else 14.sp),
+            style = if (small) {
+                // Small labels use the lighter label face; heavy display text is hard to read this small.
+                MaterialTheme.typography.labelLarge.copy(fontFamily = LabelFace, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 0.08.em)
+            } else {
+                MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp)
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

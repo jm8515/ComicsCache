@@ -16,7 +16,14 @@ fn now() -> String {
     crate::db::now()
 }
 
-fn feed(id: &str, title: &str, self_href: &str, kind: &str, entries: &str, extra_links: &str) -> Reply {
+fn feed(
+    id: &str,
+    title: &str,
+    self_href: &str,
+    kind: &str,
+    entries: &str,
+    extra_links: &str,
+) -> Reply {
     let xml = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xmlns:opds="http://opds-spec.org/2010/catalog" xmlns:pse="http://vaemendis.net/opds-pse/ns" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">
@@ -64,12 +71,28 @@ fn series_entry(c: &SeriesCard) -> String {
 fn book_entry(c: &BookCard) -> String {
     let b = &c.book;
     let title = format!("{} {}", c.series_name, b.display_title());
-    let authors: String = split_list(&b.writers).iter().map(|a| format!("<author><name>{}</name></author>", esc(a))).collect();
-    let last_read = c.progress.as_ref().map(|p| format!(r#" pse:lastRead="{}" pse:lastReadDate="{}""#, p.page, esc(&p.updated_at))).unwrap_or_default();
+    let authors: String = split_list(&b.writers)
+        .iter()
+        .map(|a| format!("<author><name>{}</name></author>", esc(a)))
+        .collect();
+    let last_read = c
+        .progress
+        .as_ref()
+        .map(|p| {
+            format!(
+                r#" pse:lastRead="{}" pse:lastReadDate="{}""#,
+                p.page,
+                esc(&p.updated_at)
+            )
+        })
+        .unwrap_or_default();
     let stream = if b.is_text {
         String::new()
     } else {
-        format!(r#"<link rel="http://vaemendis.net/opds-pse/stream" type="image/jpeg" pse:count="{}"{last_read} href="/opds/v1.2/books/{}/pages/{{pageNumber}}?zero_based=true"/>"#, b.page_count, b.id)
+        format!(
+            r#"<link rel="http://vaemendis.net/opds-pse/stream" type="image/jpeg" pse:count="{}"{last_read} href="/opds/v1.2/books/{}/pages/{{pageNumber}}?zero_based=true"/>"#,
+            b.page_count, b.id
+        )
     };
     format!(
         r#"<entry><id>urn:comicscache:book:{id}</id><title>{t}</title><updated>{u}</updated>{authors}<content type="text">{sum}</content>
@@ -81,7 +104,11 @@ fn book_entry(c: &BookCard) -> String {
         t = esc(&title),
         u = now(),
         sum = esc(&b.summary),
-        issued = if b.release_date.is_empty() { String::new() } else { format!("<dcterms:issued>{}</dcterms:issued>", esc(&b.release_date)) },
+        issued = if b.release_date.is_empty() {
+            String::new()
+        } else {
+            format!("<dcterms:issued>{}</dcterms:issued>", esc(&b.release_date))
+        },
         mime = super::mime_for_format(&b.format),
         fname = esc(&b.file_name),
     )
@@ -90,10 +117,18 @@ fn book_entry(c: &BookCard) -> String {
 fn paging_links(base: &str, page: i64, total: i64, sep: char) -> String {
     let mut l = String::new();
     if page > 0 {
-        l.push_str(&format!(r#"<link rel="previous" href="{}{sep}page={}" type="{ACQ}"/>"#, esc(base), page - 1));
+        l.push_str(&format!(
+            r#"<link rel="previous" href="{}{sep}page={}" type="{ACQ}"/>"#,
+            esc(base),
+            page - 1
+        ));
     }
     if (page + 1) * PAGE < total {
-        l.push_str(&format!(r#"<link rel="next" href="{}{sep}page={}" type="{ACQ}"/>"#, esc(base), page + 1));
+        l.push_str(&format!(
+            r#"<link rel="next" href="{}{sep}page={}" type="{ACQ}"/>"#,
+            esc(base),
+            page + 1
+        ));
     }
     l
 }
@@ -212,7 +247,13 @@ fn publication(c: &BookCard) -> Value {
     })
 }
 
-fn v2_feed(title: &str, self_href: &str, navigation: Vec<Value>, publications: Vec<Value>, groups: Vec<Value>) -> Reply {
+fn v2_feed(
+    title: &str,
+    self_href: &str,
+    navigation: Vec<Value>,
+    publications: Vec<Value>,
+    groups: Vec<Value>,
+) -> Reply {
     let mut v = json!({
         "metadata": {"title": title, "modified": now()},
         "links": [
@@ -230,7 +271,11 @@ fn v2_feed(title: &str, self_href: &str, navigation: Vec<Value>, publications: V
     if !groups.is_empty() {
         v["groups"] = json!(groups);
     }
-    Reply::bytes(200, "application/opds+json", serde_json::to_vec(&v).unwrap())
+    Reply::bytes(
+        200,
+        "application/opds+json",
+        serde_json::to_vec(&v).unwrap(),
+    )
 }
 
 fn nav(title: &str, href: &str) -> Value {
@@ -243,41 +288,124 @@ fn v2(req: &Req, rest: &[&str]) -> Handled {
     let err = |e: rusqlite::Error| Reply::error(500, &e.to_string());
     match rest {
         ["catalog"] | [] => {
-            let navigation = vec![nav("All Series", "/opds/v2/series"), nav("Libraries", "/opds/v2/libraries"), nav("Collections", "/opds/v2/collections"), nav("Read Lists", "/opds/v2/readlists")];
+            let navigation = vec![
+                nav("All Series", "/opds/v2/series"),
+                nav("Libraries", "/opds/v2/libraries"),
+                nav("Collections", "/opds/v2/collections"),
+                nav("Read Lists", "/opds/v2/readlists"),
+            ];
             let groups = vec![
                 json!({"metadata": {"title": "Keep Reading"}, "publications": repo::keep_reading(db, &access, 20).iter().map(publication).collect::<Vec<_>>()}),
                 json!({"metadata": {"title": "On Deck"}, "publications": repo::on_deck(db, &access, 20).iter().map(publication).collect::<Vec<_>>()}),
                 json!({"metadata": {"title": "Recently Added"}, "publications": repo::recently_added_books(db, &access, 20).iter().map(publication).collect::<Vec<_>>()}),
             ];
-            Ok(v2_feed("ComicsCache", "/opds/v2/catalog", navigation, vec![], groups))
+            Ok(v2_feed(
+                "ComicsCache",
+                "/opds/v2/catalog",
+                navigation,
+                vec![],
+                groups,
+            ))
         }
         ["series"] => {
-            let f = SeriesFilter { query: req.q("query").unwrap_or("").into(), library_id: req.q_i64("library_id"), collection_id: req.q_i64("collection_id"), sort: SeriesSort::Name, ..Default::default() };
+            let f = SeriesFilter {
+                query: req.q("query").unwrap_or("").into(),
+                library_id: req.q_i64("library_id"),
+                collection_id: req.q_i64("collection_id"),
+                sort: SeriesSort::Name,
+                ..Default::default()
+            };
             let page = req.q_i64("page").unwrap_or(0).max(0);
             let (items, _) = repo::list_series(db, &access, &f, page * PAGE, PAGE).map_err(err)?;
             let navigation = items.iter().map(|c| json!({"title": c.series.name, "href": format!("/opds/v2/series/{}", c.series.id), "type": "application/opds+json", "properties": {"numberOfItems": c.series.book_count}})).collect();
-            Ok(v2_feed("Series", "/opds/v2/series", navigation, vec![], vec![]))
+            Ok(v2_feed(
+                "Series",
+                "/opds/v2/series",
+                navigation,
+                vec![],
+                vec![],
+            ))
         }
         ["series", id] => {
             let s = visible_series(req, id.parse().map_err(|_| Reply::not_found())?)?;
-            let (items, _) = repo::list_books(db, &access, &BookFilter { series_id: Some(s.id), ..Default::default() }, 0, 10000).map_err(err)?;
-            Ok(v2_feed(&s.name, &format!("/opds/v2/series/{}", s.id), vec![], items.iter().map(publication).collect(), vec![]))
+            let (items, _) = repo::list_books(
+                db,
+                &access,
+                &BookFilter {
+                    series_id: Some(s.id),
+                    ..Default::default()
+                },
+                0,
+                10000,
+            )
+            .map_err(err)?;
+            Ok(v2_feed(
+                &s.name,
+                &format!("/opds/v2/series/{}", s.id),
+                vec![],
+                items.iter().map(publication).collect(),
+                vec![],
+            ))
         }
         ["libraries"] => {
-            let navigation = repo::libraries(db).into_iter().filter(|l| access.can_see_library(l.id)).map(|l| nav(&l.name, &format!("/opds/v2/series?library_id={}", l.id))).collect();
-            Ok(v2_feed("Libraries", "/opds/v2/libraries", navigation, vec![], vec![]))
+            let navigation = repo::libraries(db)
+                .into_iter()
+                .filter(|l| access.can_see_library(l.id))
+                .map(|l| nav(&l.name, &format!("/opds/v2/series?library_id={}", l.id)))
+                .collect();
+            Ok(v2_feed(
+                "Libraries",
+                "/opds/v2/libraries",
+                navigation,
+                vec![],
+                vec![],
+            ))
         }
         ["collections"] => {
-            let navigation = repo::collections_for(db, &access).into_iter().map(|c| nav(&c.name, &format!("/opds/v2/series?collection_id={}", c.id))).collect();
-            Ok(v2_feed("Collections", "/opds/v2/collections", navigation, vec![], vec![]))
+            let navigation = repo::collections_for(db, &access)
+                .into_iter()
+                .map(|c| nav(&c.name, &format!("/opds/v2/series?collection_id={}", c.id)))
+                .collect();
+            Ok(v2_feed(
+                "Collections",
+                "/opds/v2/collections",
+                navigation,
+                vec![],
+                vec![],
+            ))
         }
         ["readlists"] => {
-            let navigation = repo::readlists_for(db, &access).into_iter().map(|r| nav(&r.name, &format!("/opds/v2/readlists/{}", r.id))).collect();
-            Ok(v2_feed("Read Lists", "/opds/v2/readlists", navigation, vec![], vec![]))
+            let navigation = repo::readlists_for(db, &access)
+                .into_iter()
+                .map(|r| nav(&r.name, &format!("/opds/v2/readlists/{}", r.id)))
+                .collect();
+            Ok(v2_feed(
+                "Read Lists",
+                "/opds/v2/readlists",
+                navigation,
+                vec![],
+                vec![],
+            ))
         }
         ["readlists", id] => {
-            let (items, _) = repo::list_books(db, &access, &BookFilter { readlist_id: Some(id.parse().map_err(|_| Reply::not_found())?), ..Default::default() }, 0, 10000).map_err(err)?;
-            Ok(v2_feed("Read list", &req.path, vec![], items.iter().map(publication).collect(), vec![]))
+            let (items, _) = repo::list_books(
+                db,
+                &access,
+                &BookFilter {
+                    readlist_id: Some(id.parse().map_err(|_| Reply::not_found())?),
+                    ..Default::default()
+                },
+                0,
+                10000,
+            )
+            .map_err(err)?;
+            Ok(v2_feed(
+                "Read list",
+                &req.path,
+                vec![],
+                items.iter().map(publication).collect(),
+                vec![],
+            ))
         }
         ["books", id, "manifest"] => {
             let c = visible_book(req, id.parse().map_err(|_| Reply::not_found())?)?;
@@ -288,7 +416,11 @@ fn v2(req: &Req, rest: &[&str]) -> Handled {
                 "links": [{"rel": "self", "href": format!("/opds/v2/books/{}/manifest", c.book.id), "type": "application/webpub+json"}],
                 "readingOrder": reading_order
             });
-            Ok(Reply::bytes(200, "application/webpub+json", serde_json::to_vec(&v).unwrap()))
+            Ok(Reply::bytes(
+                200,
+                "application/webpub+json",
+                serde_json::to_vec(&v).unwrap(),
+            ))
         }
         ["books", id, "progression"] => {
             let u = req.user()?.clone();
@@ -297,18 +429,44 @@ fn v2(req: &Req, rest: &[&str]) -> Handled {
             if req.method == "PUT" {
                 let b = req.json()?;
                 let loc = &b["locator"]["locations"];
-                let page = loc["position"].as_i64().map(|p| p - 1).or_else(|| loc["totalProgression"].as_f64().map(|t| (t * total).floor() as i64)).unwrap_or(0);
-                let completed = loc["totalProgression"].as_f64().map(|t| t >= 0.999).unwrap_or(page >= c.book.page_count - 1);
-                repo::set_progress(db, u.id, c.book.id, page, completed, &b["locator"].to_string(), b["device"]["name"].as_str().unwrap_or("opds")).map_err(err)?;
+                let page = loc["position"]
+                    .as_i64()
+                    .map(|p| p - 1)
+                    .or_else(|| {
+                        loc["totalProgression"]
+                            .as_f64()
+                            .map(|t| (t * total).floor() as i64)
+                    })
+                    .unwrap_or(0);
+                let completed = loc["totalProgression"]
+                    .as_f64()
+                    .map(|t| t >= 0.999)
+                    .unwrap_or(page >= c.book.page_count - 1);
+                repo::set_progress(
+                    db,
+                    u.id,
+                    c.book.id,
+                    page,
+                    completed,
+                    &b["locator"].to_string(),
+                    b["device"]["name"].as_str().unwrap_or("opds"),
+                )
+                .map_err(err)?;
                 return Ok(Reply::no_content());
             }
-            let Some(p) = repo::progress(db, u.id, c.book.id) else { return Ok(Reply::no_content()) };
+            let Some(p) = repo::progress(db, u.id, c.book.id) else {
+                return Ok(Reply::no_content());
+            };
             let v = json!({
                 "modified": p.updated_at,
                 "device": {"id": "comicscache", "name": "ComicsCache"},
                 "locator": {"href": format!("/api/v2/books/{}/pages/{}", c.book.id, p.page), "type": "image/jpeg", "locations": {"position": p.page + 1, "progression": 0.0, "totalProgression": if p.completed { 1.0 } else { (p.page as f64 + 1.0) / total }}}
             });
-            Ok(Reply::bytes(200, "application/vnd.readium.progression+json", serde_json::to_vec(&v).unwrap()))
+            Ok(Reply::bytes(
+                200,
+                "application/vnd.readium.progression+json",
+                serde_json::to_vec(&v).unwrap(),
+            ))
         }
         _ => Err(Reply::not_found()),
     }
@@ -317,7 +475,11 @@ fn v2(req: &Req, rest: &[&str]) -> Handled {
 pub fn handle(req: &Req, rest: &[&str]) -> Handled {
     if req.user.is_none() {
         // OPDS clients expect a Basic-auth challenge.
-        return Err(Reply::error(401, "Sign in with your ComicsCache username and password (or an API key as the password)").with_header("WWW-Authenticate", "Basic realm=\"ComicsCache\""));
+        return Err(Reply::error(
+            401,
+            "Sign in with your ComicsCache username and password (or an API key as the password)",
+        )
+        .with_header("WWW-Authenticate", "Basic realm=\"ComicsCache\""));
     }
     match rest {
         ["v1.2", r @ ..] => v1(req, r),

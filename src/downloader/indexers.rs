@@ -23,7 +23,12 @@ pub struct Indexer {
     pub source: String,
 }
 
-pub const KINDS: [(&str, &str); 4] = [("newznab", "Newznab (Usenet)"), ("torznab", "Torznab (torrents)"), ("rss", "Raw RSS feed"), ("ddl", "Direct download")];
+pub const KINDS: [(&str, &str); 4] = [
+    ("newznab", "Newznab (Usenet)"),
+    ("torznab", "Torznab (torrents)"),
+    ("rss", "Raw RSS feed"),
+    ("ddl", "Direct download"),
+];
 
 pub fn list(db: &Db) -> Vec<Indexer> {
     db.with(|c| {
@@ -90,10 +95,17 @@ pub struct Release {
 
 fn api_url(ix: &Indexer, params_q: &str) -> String {
     let base = ix.url.trim_end_matches('/');
-    let base = if base.ends_with("/api") { base.to_string() } else { format!("{base}/api") };
+    let base = if base.ends_with("/api") {
+        base.to_string()
+    } else {
+        format!("{base}/api")
+    };
     let mut u = format!("{base}?{params_q}");
     if !ix.categories.trim().is_empty() {
-        u.push_str(&format!("&cat={}", urlencoding::encode(ix.categories.trim())));
+        u.push_str(&format!(
+            "&cat={}",
+            urlencoding::encode(ix.categories.trim())
+        ));
     }
     if !ix.api_key.is_empty() {
         u.push_str(&format!("&apikey={}", urlencoding::encode(&ix.api_key)));
@@ -103,9 +115,14 @@ fn api_url(ix: &Indexer, params_q: &str) -> String {
 
 /// Parses an RSS/Newznab/Torznab feed into releases.
 pub fn parse_feed(xml: &str, ix: &Indexer) -> Result<Vec<Release>, String> {
-    let doc = roxmltree::Document::parse(xml.trim_start_matches('\u{feff}')).map_err(|e| format!("{} sent a feed that isn't valid XML ({e})", ix.name))?;
+    let doc = roxmltree::Document::parse(xml.trim_start_matches('\u{feff}'))
+        .map_err(|e| format!("{} sent a feed that isn't valid XML ({e})", ix.name))?;
     if let Some(err) = doc.descendants().find(|n| n.has_tag_name("error")) {
-        return Err(format!("{}: {}", ix.name, err.attribute("description").unwrap_or("error")));
+        return Err(format!(
+            "{}: {}",
+            ix.name,
+            err.attribute("description").unwrap_or("error")
+        ));
     }
     let default_kind = match ix.kind.as_str() {
         "torznab" => "torrent",
@@ -114,16 +131,39 @@ pub fn parse_feed(xml: &str, ix: &Indexer) -> Result<Vec<Release>, String> {
     };
     let mut out = Vec::new();
     for item in doc.descendants().filter(|n| n.has_tag_name("item")) {
-        let text = |tag: &str| item.children().find(|c| c.tag_name().name() == tag).and_then(|c| c.text()).unwrap_or("").trim().to_string();
-        let attr = |name: &str| item.children().find(|c| c.tag_name().name() == "attr" && c.attribute("name") == Some(name)).and_then(|c| c.attribute("value")).map(|s| s.to_string());
+        let text = |tag: &str| {
+            item.children()
+                .find(|c| c.tag_name().name() == tag)
+                .and_then(|c| c.text())
+                .unwrap_or("")
+                .trim()
+                .to_string()
+        };
+        let attr = |name: &str| {
+            item.children()
+                .find(|c| c.tag_name().name() == "attr" && c.attribute("name") == Some(name))
+                .and_then(|c| c.attribute("value"))
+                .map(|s| s.to_string())
+        };
         let enclosure = item.children().find(|c| c.has_tag_name("enclosure"));
-        let mut link = enclosure.and_then(|e| e.attribute("url")).map(|s| s.to_string()).unwrap_or_else(|| text("link"));
+        let mut link = enclosure
+            .and_then(|e| e.attribute("url"))
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| text("link"));
         if let Some(magnet) = attr("magneturl") {
             if link.is_empty() {
                 link = magnet;
             }
         }
-        let size = attr("size").and_then(|s| s.parse().ok()).or_else(|| enclosure.and_then(|e| e.attribute("length")).and_then(|s| s.parse().ok())).or_else(|| text("size").parse().ok()).unwrap_or(0);
+        let size = attr("size")
+            .and_then(|s| s.parse().ok())
+            .or_else(|| {
+                enclosure
+                    .and_then(|e| e.attribute("length"))
+                    .and_then(|s| s.parse().ok())
+            })
+            .or_else(|| text("size").parse().ok())
+            .unwrap_or(0);
         let enc_type = enclosure.and_then(|e| e.attribute("type")).unwrap_or("");
         let kind = if link.starts_with("magnet:") || enc_type.contains("bittorrent") {
             "torrent"
@@ -136,7 +176,16 @@ pub fn parse_feed(xml: &str, ix: &Indexer) -> Result<Vec<Release>, String> {
         if title.is_empty() || link.is_empty() {
             continue;
         }
-        out.push(Release { title, link, size, pub_date: text("pubDate"), indexer: ix.name.clone(), kind: kind.into(), seeders: attr("seeders").and_then(|s| s.parse().ok()), priority: ix.priority });
+        out.push(Release {
+            title,
+            link,
+            size,
+            pub_date: text("pubDate"),
+            indexer: ix.name.clone(),
+            kind: kind.into(),
+            seeders: attr("seeders").and_then(|s| s.parse().ok()),
+            priority: ix.priority,
+        });
     }
     Ok(out)
 }
@@ -144,9 +193,15 @@ pub fn parse_feed(xml: &str, ix: &Indexer) -> Result<Vec<Release>, String> {
 /// Searches one indexer for a free-text query.
 pub fn search(ix: &Indexer, query: &str) -> Result<Vec<Release>, String> {
     let url = match ix.kind.as_str() {
-        "newznab" | "torznab" => api_url(ix, &format!("t=search&extended=1&q={}", urlencoding::encode(query))),
+        "newznab" | "torznab" => api_url(
+            ix,
+            &format!("t=search&extended=1&q={}", urlencoding::encode(query)),
+        ),
         // Raw feeds and DDL providers use a URL template with {query}.
-        _ => ix.url.replace("{query}", &urlencoding::encode(query)).replace("{apikey}", &urlencoding::encode(&ix.api_key)),
+        _ => ix
+            .url
+            .replace("{query}", &urlencoding::encode(query))
+            .replace("{apikey}", &urlencoding::encode(&ix.api_key)),
     };
     let body = crate::http::get_text(&url, Duration::from_millis(1000))?;
     let mut releases = parse_feed(&body, ix)?;
@@ -161,7 +216,10 @@ pub fn search(ix: &Indexer, query: &str) -> Result<Vec<Release>, String> {
 pub fn latest(ix: &Indexer) -> Result<Vec<Release>, String> {
     let url = match ix.kind.as_str() {
         "newznab" | "torznab" => api_url(ix, "t=search&extended=1"),
-        _ => ix.url.replace("{query}", "").replace("{apikey}", &urlencoding::encode(&ix.api_key)),
+        _ => ix
+            .url
+            .replace("{query}", "")
+            .replace("{apikey}", &urlencoding::encode(&ix.api_key)),
     };
     let body = crate::http::get_text(&url, Duration::from_millis(1000))?;
     parse_feed(&body, ix)
@@ -177,7 +235,10 @@ pub fn test(ix: &Indexer) -> Result<String, String> {
             } else if body.contains("<error") {
                 Err(format!("{} refused: check the API key", ix.name))
             } else {
-                Err(format!("{} answered, but not like a {} indexer", ix.name, ix.kind))
+                Err(format!(
+                    "{} answered, but not like a {} indexer",
+                    ix.name, ix.kind
+                ))
             }
         }
         _ => latest(ix).map(|r| format!("{} works ({} items in the feed)", ix.name, r.len())),
@@ -194,17 +255,29 @@ pub fn sync_from_prowlarr(db: &Db, prowlarr_url: &str, api_key: &str) -> Result<
         .get(&format!("{base}/api/v1/indexer"))
         .set("X-Api-Key", api_key.trim())
         .call()
-        .map_err(|e| format!("Couldn't reach Prowlarr: {}", crate::logging::redact(&e.to_string())))?;
-    let list: serde_json::Value = r.into_json().map_err(|e| format!("Prowlarr sent something unexpected: {e}"))?;
+        .map_err(|e| {
+            format!(
+                "Couldn't reach Prowlarr: {}",
+                crate::logging::redact(&e.to_string())
+            )
+        })?;
+    let list: serde_json::Value = r
+        .into_json()
+        .map_err(|e| format!("Prowlarr sent something unexpected: {e}"))?;
     let arr = list.as_array().cloned().unwrap_or_default();
-    db.with(|c| c.execute("DELETE FROM indexers WHERE source='prowlarr'", [])).map_err(|e| e.to_string())?;
+    db.with(|c| c.execute("DELETE FROM indexers WHERE source='prowlarr'", []))
+        .map_err(|e| e.to_string())?;
     let mut n = 0;
     for it in arr {
         if !it["enable"].as_bool().unwrap_or(true) {
             continue;
         }
         let id = it["id"].as_i64().unwrap_or(0);
-        let kind = if it["protocol"].as_str() == Some("torrent") { "torznab" } else { "newznab" };
+        let kind = if it["protocol"].as_str() == Some("torrent") {
+            "torznab"
+        } else {
+            "newznab"
+        };
         let ix = Indexer {
             id: 0,
             name: format!("{} (Prowlarr)", it["name"].as_str().unwrap_or("Indexer")),
@@ -232,7 +305,11 @@ mod tests {
           <item><title>Saga 054 (2018) (Digital)</title><link>http://x/getnzb/1</link><enclosure url="http://x/getnzb/1.nzb" length="1000" type="application/x-nzb"/><newznab:attr name="size" value="52428800"/></item>
           <item><title>Saga 055 (2018)</title><link>http://t/1</link><torznab:attr name="seeders" value="12"/><torznab:attr name="magneturl" value="magnet:?xt=urn:btih:abc"/></item>
         </channel></rss>"#;
-        let ix = Indexer { name: "Test".into(), kind: "torznab".into(), ..Default::default() };
+        let ix = Indexer {
+            name: "Test".into(),
+            kind: "torznab".into(),
+            ..Default::default()
+        };
         let r = parse_feed(xml, &ix).unwrap();
         assert_eq!(r.len(), 2);
         assert_eq!(r[0].kind, "nzb");
@@ -244,17 +321,49 @@ mod tests {
 
     #[test]
     fn builds_api_urls_and_reports_errors() {
-        let ix = Indexer { name: "N".into(), kind: "newznab".into(), url: "https://idx.example/".into(), api_key: "k1".into(), categories: "7030".into(), ..Default::default() };
-        assert_eq!(api_url(&ix, "t=caps"), "https://idx.example/api?t=caps&cat=7030&apikey=k1");
-        assert!(parse_feed(r#"<error code="100" description="Incorrect user credentials"/>"#, &ix).unwrap_err().contains("Incorrect"));
+        let ix = Indexer {
+            name: "N".into(),
+            kind: "newznab".into(),
+            url: "https://idx.example/".into(),
+            api_key: "k1".into(),
+            categories: "7030".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            api_url(&ix, "t=caps"),
+            "https://idx.example/api?t=caps&cat=7030&apikey=k1"
+        );
+        assert!(parse_feed(
+            r#"<error code="100" description="Incorrect user credentials"/>"#,
+            &ix
+        )
+        .unwrap_err()
+        .contains("Incorrect"));
     }
 
     #[test]
     fn keys_are_encrypted() {
         let dir = tempfile::tempdir().unwrap();
         let db = Db::open_temp(dir.path()).unwrap();
-        let id = save(&db, &Indexer { name: "A".into(), kind: "newznab".into(), url: "http://a".into(), api_key: "topsecret".into(), enabled: true, ..Default::default() }).unwrap();
-        let raw: String = db.with(|c| c.query_row("SELECT api_key FROM indexers WHERE id=?1", [id], |r| r.get(0))).unwrap();
+        let id = save(
+            &db,
+            &Indexer {
+                name: "A".into(),
+                kind: "newznab".into(),
+                url: "http://a".into(),
+                api_key: "topsecret".into(),
+                enabled: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let raw: String = db
+            .with(|c| {
+                c.query_row("SELECT api_key FROM indexers WHERE id=?1", [id], |r| {
+                    r.get(0)
+                })
+            })
+            .unwrap();
         assert!(!raw.contains("topsecret"));
         assert_eq!(list(&db)[0].api_key, "topsecret");
     }

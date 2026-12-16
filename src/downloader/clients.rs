@@ -44,7 +44,17 @@ pub const KINDS: [(&str, &str, &str); 9] = [
 /// Whether a client can take a release of this kind. Direct downloads only go to download managers
 /// built for them (a blackhole folder can't hold a DDL link); without one, ComicsCache fetches them itself.
 pub fn handles(kind: &str, release_kind: &str) -> bool {
-    KINDS.iter().find(|k| k.0 == kind).map(|k| if release_kind == "ddl" { k.2 == "ddl" } else { k.2 == "any" || k.2 == release_kind }).unwrap_or(false)
+    KINDS
+        .iter()
+        .find(|k| k.0 == kind)
+        .map(|k| {
+            if release_kind == "ddl" {
+                k.2 == "ddl"
+            } else {
+                k.2 == "any" || k.2 == release_kind
+            }
+        })
+        .unwrap_or(false)
 }
 
 /// Kinds whose settings are a folder rather than a network address.
@@ -90,7 +100,10 @@ pub fn save(db: &Db, cl: &Client) -> Result<i64, String> {
     if cl.kind == "jdownloader" && cl.url.trim().is_empty() {
         return Err("Enter JDownloader's address, for example http://localhost:3128".into());
     }
-    let (pw, key) = (secrets::encrypt(&cl.password), secrets::encrypt(&cl.api_key));
+    let (pw, key) = (
+        secrets::encrypt(&cl.password),
+        secrets::encrypt(&cl.api_key),
+    );
     db.with(|c| {
         if cl.id == 0 {
             c.execute(
@@ -127,7 +140,12 @@ fn base(cl: &Client) -> String {
 }
 
 fn err(cl: &Client, e: impl std::fmt::Display) -> String {
-    format!("{} ({}): {}", cl.name, cl.kind, crate::logging::redact(&e.to_string()))
+    format!(
+        "{} ({}): {}",
+        cl.name,
+        cl.kind,
+        crate::logging::redact(&e.to_string())
+    )
 }
 
 /// Sends a release to the client. Returns the client's reference (job id / torrent hash / file name).
@@ -143,7 +161,12 @@ pub fn add(cl: &Client, title: &str, link: &str, tag: &str) -> Result<String, St
                 urlencoding::encode(&cl.category),
                 urlencoding::encode(&cl.api_key)
             );
-            let v: Value = agent.get(&url).call().map_err(|e| err(cl, e))?.into_json().map_err(|e| err(cl, e))?;
+            let v: Value = agent
+                .get(&url)
+                .call()
+                .map_err(|e| err(cl, e))?
+                .into_json()
+                .map_err(|e| err(cl, e))?;
             if v["status"].as_bool() == Some(true) {
                 Ok(v["nzo_ids"][0].as_str().unwrap_or("").to_string())
             } else {
@@ -160,12 +183,22 @@ pub fn add(cl: &Client, title: &str, link: &str, tag: &str) -> Result<String, St
         }
         "qbittorrent" => {
             let session = qbit_session(cl)?;
-            let mut form = vec![("urls", link.to_string()), ("category", cl.category.clone()), ("tags", tag.to_string())];
+            let mut form = vec![
+                ("urls", link.to_string()),
+                ("category", cl.category.clone()),
+                ("tags", tag.to_string()),
+            ];
             if !cl.directory.is_empty() {
                 form.push(("savepath", cl.directory.clone()));
             }
             let pairs: Vec<(&str, &str)> = form.iter().map(|(k, v)| (*k, v.as_str())).collect();
-            let r = with_auth(agent.post(&format!("{}/api/v2/torrents/add", base(cl))), &session).set("Referer", &base(cl)).send_form(&pairs).map_err(|e| err(cl, e))?;
+            let r = with_auth(
+                agent.post(&format!("{}/api/v2/torrents/add", base(cl))),
+                &session,
+            )
+            .set("Referer", &base(cl))
+            .send_form(&pairs)
+            .map_err(|e| err(cl, e))?;
             let text = r.into_string().unwrap_or_default();
             if text.trim().eq_ignore_ascii_case("fails.") {
                 Err(err(cl, "refused the torrent"))
@@ -179,8 +212,15 @@ pub fn add(cl: &Client, title: &str, link: &str, tag: &str) -> Result<String, St
                 args["download-dir"] = json!(cl.directory);
             }
             let v = transmission_call(cl, json!({"method": "torrent-add", "arguments": args}))?;
-            let t = if v["arguments"]["torrent-added"].is_object() { &v["arguments"]["torrent-added"] } else { &v["arguments"]["torrent-duplicate"] };
-            t["hashString"].as_str().map(|s| s.to_string()).ok_or_else(|| err(cl, v["result"].as_str().unwrap_or("refused the torrent")))
+            let t = if v["arguments"]["torrent-added"].is_object() {
+                &v["arguments"]["torrent-added"]
+            } else {
+                &v["arguments"]["torrent-duplicate"]
+            };
+            t["hashString"]
+                .as_str()
+                .map(|s| s.to_string())
+                .ok_or_else(|| err(cl, v["result"].as_str().unwrap_or("refused the torrent")))
         }
         "deluge" => {
             let cookie = deluge_login(cl)?;
@@ -188,9 +228,20 @@ pub fn add(cl: &Client, title: &str, link: &str, tag: &str) -> Result<String, St
             if !cl.directory.is_empty() {
                 opts["download_location"] = json!(cl.directory);
             }
-            let method = if link.starts_with("magnet:") { "core.add_torrent_magnet" } else { "core.add_torrent_url" };
+            let method = if link.starts_with("magnet:") {
+                "core.add_torrent_magnet"
+            } else {
+                "core.add_torrent_url"
+            };
             let v = deluge_call(cl, &cookie, method, json!([link, opts]))?;
-            v["result"].as_str().map(|s| s.to_string()).ok_or_else(|| err(cl, v["error"]["message"].as_str().unwrap_or("refused the torrent")))
+            v["result"].as_str().map(|s| s.to_string()).ok_or_else(|| {
+                err(
+                    cl,
+                    v["error"]["message"]
+                        .as_str()
+                        .unwrap_or("refused the torrent"),
+                )
+            })
         }
         "rtorrent" => {
             let xml = format!(
@@ -198,8 +249,15 @@ pub fn add(cl: &Client, title: &str, link: &str, tag: &str) -> Result<String, St
                 crate::metadata::comicinfo::xml_escape(link),
                 crate::metadata::comicinfo::xml_escape(tag)
             );
-            let req = with_auth(agent.post(&base(cl)).set("Content-Type", "text/xml"), &auth_headers(cl));
-            let r = req.send_string(&xml).map_err(|e| err(cl, e))?.into_string().unwrap_or_default();
+            let req = with_auth(
+                agent.post(&base(cl)).set("Content-Type", "text/xml"),
+                &auth_headers(cl),
+            );
+            let r = req
+                .send_string(&xml)
+                .map_err(|e| err(cl, e))?
+                .into_string()
+                .unwrap_or_default();
             if r.contains("<fault>") {
                 Err(err(cl, "refused the torrent"))
             } else {
@@ -216,7 +274,13 @@ pub fn add(cl: &Client, title: &str, link: &str, tag: &str) -> Result<String, St
                 return Ok(p.to_string_lossy().to_string());
             }
             let bytes = crate::http::get_bytes(link)?;
-            let ext = if bytes.starts_with(b"d8:announce") || bytes.starts_with(b"d") && !bytes.starts_with(b"<") { "torrent" } else { "nzb" };
+            let ext = if bytes.starts_with(b"d8:announce")
+                || bytes.starts_with(b"d") && !bytes.starts_with(b"<")
+            {
+                "torrent"
+            } else {
+                "nzb"
+            };
             let p = dir.join(format!("{safe}.{ext}"));
             std::fs::write(&p, bytes).map_err(|e| err(cl, e))?;
             Ok(p.to_string_lossy().to_string())
@@ -238,9 +302,15 @@ pub fn add(cl: &Client, title: &str, link: &str, tag: &str) -> Result<String, St
             let dir = PathBuf::from(&cl.directory);
             std::fs::create_dir_all(&dir).map_err(|e| err(cl, e))?;
             let package = jd_package_name(title);
-            let p = dir.join(format!("{}.crawljob", crate::naming::sanitize_path_component(&package)));
+            let p = dir.join(format!(
+                "{}.crawljob",
+                crate::naming::sanitize_path_component(&package)
+            ));
             // Written under another name first, so JDownloader never reads half a file.
-            let tmp = dir.join(format!(".{}.tmp", crate::naming::sanitize_path_component(&package)));
+            let tmp = dir.join(format!(
+                ".{}.tmp",
+                crate::naming::sanitize_path_component(&package)
+            ));
             std::fs::write(&tmp, crawljob(link, &package)).map_err(|e| err(cl, e))?;
             std::fs::rename(&tmp, &p).map_err(|e| err(cl, e))?;
             Ok(p.to_string_lossy().to_string())
@@ -252,14 +322,21 @@ pub fn add(cl: &Client, title: &str, link: &str, tag: &str) -> Result<String, St
 /// Torrent clients sign in with an API key when one is set (sent as a Bearer token, plus `X-Api-Key`
 /// for setups behind a key-checking proxy); otherwise with the username and password.
 pub fn uses_api_key(cl: &Client) -> bool {
-    !cl.api_key.trim().is_empty() && matches!(cl.kind.as_str(), "qbittorrent" | "transmission" | "deluge" | "rtorrent")
+    !cl.api_key.trim().is_empty()
+        && matches!(
+            cl.kind.as_str(),
+            "qbittorrent" | "transmission" | "deluge" | "rtorrent"
+        )
 }
 
 /// Headers that authenticate a request to a torrent client.
 pub fn auth_headers(cl: &Client) -> Vec<(String, String)> {
     if uses_api_key(cl) {
         let k = cl.api_key.trim();
-        vec![("Authorization".into(), format!("Bearer {k}")), ("X-Api-Key".into(), k.to_string())]
+        vec![
+            ("Authorization".into(), format!("Bearer {k}")),
+            ("X-Api-Key".into(), k.to_string()),
+        ]
     } else if !cl.username.is_empty() {
         vec![("Authorization".into(), basic(cl))]
     } else {
@@ -275,15 +352,32 @@ fn with_auth(mut req: ureq::Request, headers: &[(String, String)]) -> ureq::Requ
 }
 
 fn basic(cl: &Client) -> String {
-    format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", cl.username, cl.password)))
+    format!(
+        "Basic {}",
+        base64::engine::general_purpose::STANDARD
+            .encode(format!("{}:{}", cl.username, cl.password))
+    )
 }
 
 /// JDownloader package names: the release title on one line, without characters JDownloader
 /// turns into folder separators.
 pub fn jd_package_name(title: &str) -> String {
-    let t: String = title.chars().map(|c| if c.is_control() || matches!(c, '/' | '\\') { ' ' } else { c }).collect();
+    let t: String = title
+        .chars()
+        .map(|c| {
+            if c.is_control() || matches!(c, '/' | '\\') {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
     let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
-    if t.is_empty() { "ComicsCache download".into() } else { t }
+    if t.is_empty() {
+        "ComicsCache download".into()
+    } else {
+        t
+    }
 }
 
 /// A JDownloader folder-watch file: one link, started straight away without confirmation.
@@ -299,15 +393,30 @@ pub fn crawljob(link: &str, package: &str) -> String {
 /// Calls JDownloader's local API ("Deprecated API", port 3128 by default). Each parameter is sent as
 /// URL-encoded JSON in the query string, and the answer is `{"data": ...}`.
 fn jd_call(cl: &Client, path: &str, param: &Value) -> Result<Value, String> {
-    let url = format!("{}/{path}?{}", base(cl), urlencoding::encode(&param.to_string()));
-    let r = crate::http::agent().get(&url).call().map_err(|e| err(cl, e))?;
+    let url = format!(
+        "{}/{path}?{}",
+        base(cl),
+        urlencoding::encode(&param.to_string())
+    );
+    let r = crate::http::agent()
+        .get(&url)
+        .call()
+        .map_err(|e| err(cl, e))?;
     let text = r.into_string().map_err(|e| err(cl, e))?;
-    serde_json::from_str(&text).map_err(|_| err(cl, "answered, but not like JDownloader's API (is the Deprecated API turned on?)"))
+    serde_json::from_str(&text).map_err(|_| {
+        err(
+            cl,
+            "answered, but not like JDownloader's API (is the Deprecated API turned on?)",
+        )
+    })
 }
 
 /// Reads JDownloader's download list for the package ComicsCache added.
 pub fn jd_package_status(packages: &Value, package: &str) -> RemoteStatus {
-    let Some(p) = packages["data"].as_array().and_then(|a| a.iter().rev().find(|p| p["name"].as_str() == Some(package))) else {
+    let Some(p) = packages["data"]
+        .as_array()
+        .and_then(|a| a.iter().rev().find(|p| p["name"].as_str() == Some(package)))
+    else {
         return RemoteStatus::Unknown;
     };
     let status = p["status"].as_str().unwrap_or("").to_ascii_lowercase();
@@ -316,11 +425,18 @@ pub fn jd_package_status(packages: &Value, package: &str) -> RemoteStatus {
         return RemoteStatus::Completed(PathBuf::from(to));
     }
     if status.contains("offline") || status.contains("file not found") {
-        return RemoteStatus::Failed(format!("JDownloader: {}", p["status"].as_str().unwrap_or("link offline")));
+        return RemoteStatus::Failed(format!(
+            "JDownloader: {}",
+            p["status"].as_str().unwrap_or("link offline")
+        ));
     }
     let total = p["bytesTotal"].as_f64().unwrap_or(0.0);
     let done = p["bytesLoaded"].as_f64().unwrap_or(0.0);
-    if total > 0.0 { RemoteStatus::Downloading((done / total).clamp(0.0, 1.0) as f32) } else { RemoteStatus::Queued }
+    if total > 0.0 {
+        RemoteStatus::Downloading((done / total).clamp(0.0, 1.0) as f32)
+    } else {
+        RemoteStatus::Queued
+    }
 }
 
 fn nzbget_call(cl: &Client, body: Value) -> Result<Value, String> {
@@ -352,20 +468,41 @@ fn qbit_login(cl: &Client) -> Result<String, String> {
     if !body.contains("Ok") {
         return Err(err(cl, "wrong username or password"));
     }
-    cookie.split(';').next().and_then(|c| c.strip_prefix("SID=")).map(|s| s.to_string()).ok_or_else(|| err(cl, "didn't start a session"))
+    cookie
+        .split(';')
+        .next()
+        .and_then(|c| c.strip_prefix("SID="))
+        .map(|s| s.to_string())
+        .ok_or_else(|| err(cl, "didn't start a session"))
 }
 
 fn transmission_call(cl: &Client, body: Value) -> Result<Value, String> {
-    let url = if cl.url.contains("/transmission/") { base(cl) } else { format!("{}/transmission/rpc", base(cl)) };
+    let url = if cl.url.contains("/transmission/") {
+        base(cl)
+    } else {
+        format!("{}/transmission/rpc", base(cl))
+    };
     let send = |sid: &str| {
-        with_auth(crate::http::agent().post(&url).set("X-Transmission-Session-Id", sid), &auth_headers(cl)).send_json(body.clone())
+        with_auth(
+            crate::http::agent()
+                .post(&url)
+                .set("X-Transmission-Session-Id", sid),
+            &auth_headers(cl),
+        )
+        .send_json(body.clone())
     };
     match send("") {
         Ok(r) => r.into_json().map_err(|e| err(cl, e)),
         // Transmission answers 409 with the session id to use.
         Err(ureq::Error::Status(409, r)) => {
-            let sid = r.header("X-Transmission-Session-Id").unwrap_or("").to_string();
-            send(&sid).map_err(|e| err(cl, e))?.into_json().map_err(|e| err(cl, e))
+            let sid = r
+                .header("X-Transmission-Session-Id")
+                .unwrap_or("")
+                .to_string();
+            send(&sid)
+                .map_err(|e| err(cl, e))?
+                .into_json()
+                .map_err(|e| err(cl, e))
         }
         Err(e) => Err(err(cl, e)),
     }
@@ -380,7 +517,13 @@ fn deluge_login(cl: &Client) -> Result<Vec<(String, String)>, String> {
         .post(&format!("{}/json", base(cl)))
         .send_json(json!({"method": "auth.login", "params": [cl.password], "id": 1}))
         .map_err(|e| err(cl, e))?;
-    let cookie = r.header("set-cookie").unwrap_or("").split(';').next().unwrap_or("").to_string();
+    let cookie = r
+        .header("set-cookie")
+        .unwrap_or("")
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .to_string();
     let v: Value = r.into_json().map_err(|e| err(cl, e))?;
     if v["result"].as_bool() != Some(true) {
         return Err(err(cl, "wrong password"));
@@ -388,12 +531,20 @@ fn deluge_login(cl: &Client) -> Result<Vec<(String, String)>, String> {
     Ok(vec![("Cookie".to_string(), cookie)])
 }
 
-fn deluge_call(cl: &Client, session: &[(String, String)], method: &str, params_v: Value) -> Result<Value, String> {
-    with_auth(crate::http::agent().post(&format!("{}/json", base(cl))), session)
-        .send_json(json!({"method": method, "params": params_v, "id": 2}))
-        .map_err(|e| err(cl, e))?
-        .into_json()
-        .map_err(|e| err(cl, e))
+fn deluge_call(
+    cl: &Client,
+    session: &[(String, String)],
+    method: &str,
+    params_v: Value,
+) -> Result<Value, String> {
+    with_auth(
+        crate::http::agent().post(&format!("{}/json", base(cl))),
+        session,
+    )
+    .send_json(json!({"method": method, "params": params_v, "id": 2}))
+    .map_err(|e| err(cl, e))?
+    .into_json()
+    .map_err(|e| err(cl, e))
 }
 
 /// Asks the client how a download is doing.
@@ -402,18 +553,43 @@ pub fn status(cl: &Client, reference: &str) -> Result<RemoteStatus, String> {
     match cl.kind.as_str() {
         "sabnzbd" => {
             let q = |mode: &str| -> Result<Value, String> {
-                agent.get(&format!("{}/api?mode={mode}&output=json&apikey={}", base(cl), urlencoding::encode(&cl.api_key))).call().map_err(|e| err(cl, e))?.into_json().map_err(|e| err(cl, e))
+                agent
+                    .get(&format!(
+                        "{}/api?mode={mode}&output=json&apikey={}",
+                        base(cl),
+                        urlencoding::encode(&cl.api_key)
+                    ))
+                    .call()
+                    .map_err(|e| err(cl, e))?
+                    .into_json()
+                    .map_err(|e| err(cl, e))
             };
             let queue = q("queue")?;
-            if let Some(slot) = queue["queue"]["slots"].as_array().and_then(|a| a.iter().find(|s| s["nzo_id"].as_str() == Some(reference))) {
-                let pct: f32 = slot["percentage"].as_str().and_then(|p| p.parse().ok()).unwrap_or(0.0);
+            if let Some(slot) = queue["queue"]["slots"]
+                .as_array()
+                .and_then(|a| a.iter().find(|s| s["nzo_id"].as_str() == Some(reference)))
+            {
+                let pct: f32 = slot["percentage"]
+                    .as_str()
+                    .and_then(|p| p.parse().ok())
+                    .unwrap_or(0.0);
                 return Ok(RemoteStatus::Downloading(pct / 100.0));
             }
             let hist = q("history")?;
-            if let Some(slot) = hist["history"]["slots"].as_array().and_then(|a| a.iter().find(|s| s["nzo_id"].as_str() == Some(reference))) {
+            if let Some(slot) = hist["history"]["slots"]
+                .as_array()
+                .and_then(|a| a.iter().find(|s| s["nzo_id"].as_str() == Some(reference)))
+            {
                 return Ok(match slot["status"].as_str().unwrap_or("") {
-                    "Completed" => RemoteStatus::Completed(PathBuf::from(slot["storage"].as_str().unwrap_or(""))),
-                    "Failed" => RemoteStatus::Failed(slot["fail_message"].as_str().unwrap_or("Download failed").to_string()),
+                    "Completed" => RemoteStatus::Completed(PathBuf::from(
+                        slot["storage"].as_str().unwrap_or(""),
+                    )),
+                    "Failed" => RemoteStatus::Failed(
+                        slot["fail_message"]
+                            .as_str()
+                            .unwrap_or("Download failed")
+                            .to_string(),
+                    ),
                     _ => RemoteStatus::Downloading(1.0),
                 });
             }
@@ -421,13 +597,19 @@ pub fn status(cl: &Client, reference: &str) -> Result<RemoteStatus, String> {
         }
         "nzbget" => {
             let groups = nzbget_call(cl, json!({"method": "listgroups", "params": [0], "id": 1}))?;
-            if let Some(g) = groups["result"].as_array().and_then(|a| a.iter().find(|g| g["NZBID"].to_string() == reference)) {
+            if let Some(g) = groups["result"]
+                .as_array()
+                .and_then(|a| a.iter().find(|g| g["NZBID"].to_string() == reference))
+            {
                 let total = g["FileSizeMB"].as_f64().unwrap_or(1.0).max(1.0);
                 let left = g["RemainingSizeMB"].as_f64().unwrap_or(0.0);
                 return Ok(RemoteStatus::Downloading((1.0 - left / total) as f32));
             }
             let hist = nzbget_call(cl, json!({"method": "history", "params": [false], "id": 1}))?;
-            if let Some(h) = hist["result"].as_array().and_then(|a| a.iter().find(|g| g["NZBID"].to_string() == reference)) {
+            if let Some(h) = hist["result"]
+                .as_array()
+                .and_then(|a| a.iter().find(|g| g["NZBID"].to_string() == reference))
+            {
                 let st = h["Status"].as_str().unwrap_or("");
                 return Ok(if st.starts_with("SUCCESS") {
                     RemoteStatus::Completed(PathBuf::from(h["DestDir"].as_str().unwrap_or("")))
@@ -441,44 +623,82 @@ pub fn status(cl: &Client, reference: &str) -> Result<RemoteStatus, String> {
         }
         "qbittorrent" => {
             let session = qbit_session(cl)?;
-            let v: Value = with_auth(agent.get(&format!("{}/api/v2/torrents/info?tag={}", base(cl), urlencoding::encode(reference))), &session)
-                .call()
-                .map_err(|e| err(cl, e))?
-                .into_json()
-                .map_err(|e| err(cl, e))?;
-            let Some(t) = v.as_array().and_then(|a| a.first()).cloned() else { return Ok(RemoteStatus::Unknown) };
+            let v: Value = with_auth(
+                agent.get(&format!(
+                    "{}/api/v2/torrents/info?tag={}",
+                    base(cl),
+                    urlencoding::encode(reference)
+                )),
+                &session,
+            )
+            .call()
+            .map_err(|e| err(cl, e))?
+            .into_json()
+            .map_err(|e| err(cl, e))?;
+            let Some(t) = v.as_array().and_then(|a| a.first()).cloned() else {
+                return Ok(RemoteStatus::Unknown);
+            };
             let state = t["state"].as_str().unwrap_or("");
             let progress = t["progress"].as_f64().unwrap_or(0.0) as f32;
             Ok(if state == "error" || state == "missingFiles" {
                 RemoteStatus::Failed(format!("qBittorrent state: {state}"))
             } else if progress >= 1.0 {
-                RemoteStatus::Completed(PathBuf::from(t["content_path"].as_str().or(t["save_path"].as_str()).unwrap_or("")))
+                RemoteStatus::Completed(PathBuf::from(
+                    t["content_path"]
+                        .as_str()
+                        .or(t["save_path"].as_str())
+                        .unwrap_or(""),
+                ))
             } else {
                 RemoteStatus::Downloading(progress)
             })
         }
         "transmission" => {
-            let v = transmission_call(cl, json!({"method": "torrent-get", "arguments": {"ids": [reference], "fields": ["percentDone", "error", "errorString", "downloadDir", "name"]}}))?;
-            let Some(t) = v["arguments"]["torrents"].as_array().and_then(|a| a.first()).cloned() else { return Ok(RemoteStatus::Unknown) };
+            let v = transmission_call(
+                cl,
+                json!({"method": "torrent-get", "arguments": {"ids": [reference], "fields": ["percentDone", "error", "errorString", "downloadDir", "name"]}}),
+            )?;
+            let Some(t) = v["arguments"]["torrents"]
+                .as_array()
+                .and_then(|a| a.first())
+                .cloned()
+            else {
+                return Ok(RemoteStatus::Unknown);
+            };
             Ok(if t["error"].as_i64().unwrap_or(0) != 0 {
                 RemoteStatus::Failed(t["errorString"].as_str().unwrap_or("error").to_string())
             } else if t["percentDone"].as_f64().unwrap_or(0.0) >= 1.0 {
-                RemoteStatus::Completed(PathBuf::from(t["downloadDir"].as_str().unwrap_or("")).join(t["name"].as_str().unwrap_or("")))
+                RemoteStatus::Completed(
+                    PathBuf::from(t["downloadDir"].as_str().unwrap_or(""))
+                        .join(t["name"].as_str().unwrap_or("")),
+                )
             } else {
                 RemoteStatus::Downloading(t["percentDone"].as_f64().unwrap_or(0.0) as f32)
             })
         }
         "deluge" => {
             let cookie = deluge_login(cl)?;
-            let v = deluge_call(cl, &cookie, "core.get_torrent_status", json!([reference, ["progress", "state", "save_path", "name"]]))?;
+            let v = deluge_call(
+                cl,
+                &cookie,
+                "core.get_torrent_status",
+                json!([reference, ["progress", "state", "save_path", "name"]]),
+            )?;
             let t = &v["result"];
             if !t.is_object() || t.as_object().map(|o| o.is_empty()).unwrap_or(true) {
                 return Ok(RemoteStatus::Unknown);
             }
             Ok(match t["state"].as_str().unwrap_or("") {
                 "Error" => RemoteStatus::Failed("Deluge reported an error".into()),
-                "Seeding" | "Paused" if t["progress"].as_f64().unwrap_or(0.0) >= 100.0 => RemoteStatus::Completed(PathBuf::from(t["save_path"].as_str().unwrap_or("")).join(t["name"].as_str().unwrap_or(""))),
-                _ => RemoteStatus::Downloading((t["progress"].as_f64().unwrap_or(0.0) / 100.0) as f32),
+                "Seeding" | "Paused" if t["progress"].as_f64().unwrap_or(0.0) >= 100.0 => {
+                    RemoteStatus::Completed(
+                        PathBuf::from(t["save_path"].as_str().unwrap_or(""))
+                            .join(t["name"].as_str().unwrap_or("")),
+                    )
+                }
+                _ => RemoteStatus::Downloading(
+                    (t["progress"].as_f64().unwrap_or(0.0) / 100.0) as f32,
+                ),
             })
         }
         "jdownloader" => {
@@ -497,41 +717,94 @@ pub fn test(cl: &Client) -> Result<String, String> {
     let agent = crate::http::agent();
     match cl.kind.as_str() {
         "sabnzbd" => {
-            let v: Value = agent.get(&format!("{}/api?mode=version&output=json&apikey={}", base(cl), urlencoding::encode(&cl.api_key))).call().map_err(|e| err(cl, e))?.into_json().map_err(|e| err(cl, e))?;
-            Ok(format!("Connected to SABnzbd {}", v["version"].as_str().unwrap_or("")))
+            let v: Value = agent
+                .get(&format!(
+                    "{}/api?mode=version&output=json&apikey={}",
+                    base(cl),
+                    urlencoding::encode(&cl.api_key)
+                ))
+                .call()
+                .map_err(|e| err(cl, e))?
+                .into_json()
+                .map_err(|e| err(cl, e))?;
+            Ok(format!(
+                "Connected to SABnzbd {}",
+                v["version"].as_str().unwrap_or("")
+            ))
         }
         "nzbget" => {
             let v = nzbget_call(cl, json!({"method": "version", "params": [], "id": 1}))?;
-            Ok(format!("Connected to NZBGet {}", v["result"].as_str().unwrap_or("")))
+            Ok(format!(
+                "Connected to NZBGet {}",
+                v["result"].as_str().unwrap_or("")
+            ))
         }
         "qbittorrent" => {
             let session = qbit_session(cl)?;
-            let v = with_auth(agent.get(&format!("{}/api/v2/app/version", base(cl))), &session).call().map_err(|e| err(cl, e))?.into_string().unwrap_or_default();
-            Ok(format!("Connected to qBittorrent {}{}", v.trim(), if uses_api_key(cl) { " with the API key" } else { "" }))
+            let v = with_auth(
+                agent.get(&format!("{}/api/v2/app/version", base(cl))),
+                &session,
+            )
+            .call()
+            .map_err(|e| err(cl, e))?
+            .into_string()
+            .unwrap_or_default();
+            Ok(format!(
+                "Connected to qBittorrent {}{}",
+                v.trim(),
+                if uses_api_key(cl) {
+                    " with the API key"
+                } else {
+                    ""
+                }
+            ))
         }
-        "transmission" => transmission_call(cl, json!({"method": "session-get"})).map(|v| format!("Connected to Transmission {}", v["arguments"]["version"].as_str().unwrap_or(""))),
+        "transmission" => transmission_call(cl, json!({"method": "session-get"})).map(|v| {
+            format!(
+                "Connected to Transmission {}",
+                v["arguments"]["version"].as_str().unwrap_or("")
+            )
+        }),
         "deluge" => {
             let session = deluge_login(cl)?;
             let v = deluge_call(cl, &session, "daemon.info", json!([]))?;
-            Ok(format!("Connected to Deluge {}{}", v["result"].as_str().unwrap_or(""), if uses_api_key(cl) { " with the API key" } else { "" }))
+            Ok(format!(
+                "Connected to Deluge {}{}",
+                v["result"].as_str().unwrap_or(""),
+                if uses_api_key(cl) {
+                    " with the API key"
+                } else {
+                    ""
+                }
+            ))
         }
         "rtorrent" => {
             let xml = "<?xml version=\"1.0\"?><methodCall><methodName>system.client_version</methodName></methodCall>";
-            let req = with_auth(agent.post(&base(cl)).set("Content-Type", "text/xml"), &auth_headers(cl));
+            let req = with_auth(
+                agent.post(&base(cl)).set("Content-Type", "text/xml"),
+                &auth_headers(cl),
+            );
             req.send_string(xml).map_err(|e| err(cl, e))?;
             Ok("Connected to rTorrent".into())
         }
         "blackhole" | "jdownloader_folder" => {
             let p = PathBuf::from(&cl.directory);
             if p.is_dir() {
-                Ok(if cl.kind == "blackhole" { "The blackhole folder exists".into() } else { "JDownloader's folder watch folder exists".into() })
+                Ok(if cl.kind == "blackhole" {
+                    "The blackhole folder exists".into()
+                } else {
+                    "JDownloader's folder watch folder exists".into()
+                })
             } else {
                 Err(format!("The folder {} doesn't exist", p.display()))
             }
         }
         "jdownloader" => {
             let v = jd_call(cl, "jd/version", &json!({}))?;
-            Ok(format!("Connected to JDownloader {}", v["data"].to_string().trim_matches('"')))
+            Ok(format!(
+                "Connected to JDownloader {}",
+                v["data"].to_string().trim_matches('"')
+            ))
         }
         _ => Err("Unknown client type".into()),
     }
@@ -558,15 +831,31 @@ mod tests {
     #[test]
     fn jdownloader_folder_watch_writes_a_crawljob() {
         let dir = tempfile::tempdir().unwrap();
-        let cl = Client { name: "JD".into(), kind: "jdownloader_folder".into(), directory: dir.path().to_string_lossy().to_string(), enabled: true, ..Default::default() };
-        let r = add(&cl, "Saga 001 (2012)\nautoStart=FALSE", "https://pixeldrain.com/u/abc123", "cc-1").unwrap();
+        let cl = Client {
+            name: "JD".into(),
+            kind: "jdownloader_folder".into(),
+            directory: dir.path().to_string_lossy().to_string(),
+            enabled: true,
+            ..Default::default()
+        };
+        let r = add(
+            &cl,
+            "Saga 001 (2012)\nautoStart=FALSE",
+            "https://pixeldrain.com/u/abc123",
+            "cc-1",
+        )
+        .unwrap();
         assert!(r.ends_with(".crawljob"));
         let job = std::fs::read_to_string(&r).unwrap();
         assert!(job.starts_with("text=https://pixeldrain.com/u/abc123\n"));
         assert!(job.contains("autoStart=TRUE"));
         // A title can't add its own lines to the file.
         assert!(!job.lines().any(|l| l == "autoStart=FALSE"));
-        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1, "no temporary file is left behind");
+        assert_eq!(
+            std::fs::read_dir(dir.path()).unwrap().count(),
+            1,
+            "no temporary file is left behind"
+        );
         assert!(test(&cl).is_ok());
     }
 
@@ -577,31 +866,64 @@ mod tests {
             {"name": "Saga 002", "finished": true, "saveTo": "/downloads/Saga 002", "bytesLoaded": 10, "bytesTotal": 10},
             {"name": "Saga 003", "finished": false, "status": "File not found", "bytesTotal": 0}
         ]});
-        assert_eq!(jd_package_status(&v, "Saga 001"), RemoteStatus::Downloading(0.5));
-        assert_eq!(jd_package_status(&v, "Saga 002"), RemoteStatus::Completed(PathBuf::from("/downloads/Saga 002")));
-        assert!(matches!(jd_package_status(&v, "Saga 003"), RemoteStatus::Failed(_)));
+        assert_eq!(
+            jd_package_status(&v, "Saga 001"),
+            RemoteStatus::Downloading(0.5)
+        );
+        assert_eq!(
+            jd_package_status(&v, "Saga 002"),
+            RemoteStatus::Completed(PathBuf::from("/downloads/Saga 002"))
+        );
+        assert!(matches!(
+            jd_package_status(&v, "Saga 003"),
+            RemoteStatus::Failed(_)
+        ));
         assert_eq!(jd_package_status(&v, "Saga 004"), RemoteStatus::Unknown);
         assert_eq!(jd_package_name(" Saga/001 \t (2012) "), "Saga 001 (2012)");
     }
 
     #[test]
     fn api_key_replaces_username_and_password() {
-        let with_key = Client { kind: "qbittorrent".into(), username: "me".into(), password: "pw".into(), api_key: " k123 ".into(), ..Default::default() };
+        let with_key = Client {
+            kind: "qbittorrent".into(),
+            username: "me".into(),
+            password: "pw".into(),
+            api_key: " k123 ".into(),
+            ..Default::default()
+        };
         assert!(uses_api_key(&with_key));
         let h = auth_headers(&with_key);
-        assert_eq!(h[0], ("Authorization".to_string(), "Bearer k123".to_string()));
+        assert_eq!(
+            h[0],
+            ("Authorization".to_string(), "Bearer k123".to_string())
+        );
         assert_eq!(h[1], ("X-Api-Key".to_string(), "k123".to_string()));
-        let without = Client { kind: "transmission".into(), username: "me".into(), password: "pw".into(), ..Default::default() };
+        let without = Client {
+            kind: "transmission".into(),
+            username: "me".into(),
+            password: "pw".into(),
+            ..Default::default()
+        };
         assert!(!uses_api_key(&without));
         assert!(auth_headers(&without)[0].1.starts_with("Basic "));
         // Usenet clients keep their own key handling.
-        assert!(!uses_api_key(&Client { kind: "sabnzbd".into(), api_key: "x".into(), ..Default::default() }));
+        assert!(!uses_api_key(&Client {
+            kind: "sabnzbd".into(),
+            api_key: "x".into(),
+            ..Default::default()
+        }));
     }
 
     #[test]
     fn blackhole_writes_magnets() {
         let dir = tempfile::tempdir().unwrap();
-        let cl = Client { name: "Hole".into(), kind: "blackhole".into(), directory: dir.path().to_string_lossy().to_string(), enabled: true, ..Default::default() };
+        let cl = Client {
+            name: "Hole".into(),
+            kind: "blackhole".into(),
+            directory: dir.path().to_string_lossy().to_string(),
+            enabled: true,
+            ..Default::default()
+        };
         let r = add(&cl, "Saga 001", "magnet:?xt=urn:btih:abc", "cc-1").unwrap();
         assert!(std::fs::read_to_string(r).unwrap().starts_with("magnet:"));
         assert!(test(&cl).is_ok());
@@ -611,7 +933,17 @@ mod tests {
     fn secrets_round_trip() {
         let dir = tempfile::tempdir().unwrap();
         let db = Db::open_temp(dir.path()).unwrap();
-        save(&db, &Client { name: "Q".into(), kind: "qbittorrent".into(), password: "pw123456".into(), enabled: true, ..Default::default() }).unwrap();
+        save(
+            &db,
+            &Client {
+                name: "Q".into(),
+                kind: "qbittorrent".into(),
+                password: "pw123456".into(),
+                enabled: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
         assert_eq!(list(&db)[0].password, "pw123456");
     }
 }

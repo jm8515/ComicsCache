@@ -11,12 +11,17 @@ use sha2::{Digest, Sha256};
 
 pub fn hash_password(pw: &str) -> String {
     // argon2 picks a fresh random 16-byte salt from the OS for each hash.
-    Argon2::default().hash_password(pw.as_bytes()).expect("hash").to_string()
+    Argon2::default()
+        .hash_password(pw.as_bytes())
+        .expect("hash")
+        .to_string()
 }
 
 pub fn verify_password(pw: &str, hash: &str) -> bool {
     match PasswordHash::new(hash) {
-        Ok(parsed) => Argon2::default().verify_password(pw.as_bytes(), &parsed).is_ok(),
+        Ok(parsed) => Argon2::default()
+            .verify_password(pw.as_bytes(), &parsed)
+            .is_ok(),
         Err(_) => false,
     }
 }
@@ -28,7 +33,11 @@ pub fn sha256_hex(data: &[u8]) -> String {
 }
 
 pub(crate) fn random_token(len: usize) -> String {
-    rand::rng().sample_iter(&Alphanumeric).take(len).map(char::from).collect()
+    rand::rng()
+        .sample_iter(&Alphanumeric)
+        .take(len)
+        .map(char::from)
+        .collect()
 }
 
 fn load_user(db: &Db, id: i64) -> DbResult<Option<User>> {
@@ -80,7 +89,8 @@ pub fn list_users(db: &Db) -> Vec<User> {
 }
 
 pub fn user_count(db: &Db) -> i64 {
-    db.with(|c| c.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))).unwrap_or(0)
+    db.with(|c| c.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0)))
+        .unwrap_or(0)
 }
 
 pub fn create_user(db: &Db, username: &str, password: &str, is_admin: bool) -> Result<i64, String> {
@@ -127,28 +137,44 @@ pub fn set_password(db: &Db, user_id: i64, password: &str) -> Result<(), String>
         return Err("Password must be at least 6 characters".into());
     }
     let hash = hash_password(password);
-    db.with(|c| c.execute("UPDATE users SET password_hash=?2 WHERE id=?1", params![user_id, hash]))
-        .map_err(|e| e.to_string())?;
+    db.with(|c| {
+        c.execute(
+            "UPDATE users SET password_hash=?2 WHERE id=?1",
+            params![user_id, hash],
+        )
+    })
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 
 pub fn delete_user(db: &Db, user_id: i64) -> Result<(), String> {
     let admins: i64 = db
-        .with(|c| c.query_row("SELECT COUNT(*) FROM users WHERE is_admin=1 AND id<>?1", [user_id], |r| r.get(0)))
+        .with(|c| {
+            c.query_row(
+                "SELECT COUNT(*) FROM users WHERE is_admin=1 AND id<>?1",
+                [user_id],
+                |r| r.get(0),
+            )
+        })
         .unwrap_or(0);
     let is_admin = get_user(db, user_id).map(|u| u.is_admin).unwrap_or(false);
     if is_admin && admins == 0 {
         return Err("You can't delete the last admin".into());
     }
-    db.with(|c| c.execute("DELETE FROM users WHERE id=?1", [user_id])).map_err(|e| e.to_string())?;
+    db.with(|c| c.execute("DELETE FROM users WHERE id=?1", [user_id]))
+        .map_err(|e| e.to_string())?;
     Ok(())
 }
 
 pub fn login(db: &Db, username: &str, password: &str) -> Option<User> {
     let row: Option<(i64, Option<String>)> = db
         .with(|c| {
-            c.query_row("SELECT id,password_hash FROM users WHERE username=?1", [username.trim()], |r| Ok((r.get(0)?, r.get(1)?)))
-                .optional()
+            c.query_row(
+                "SELECT id,password_hash FROM users WHERE username=?1",
+                [username.trim()],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
         })
         .ok()
         .flatten();
@@ -185,10 +211,18 @@ pub struct ApiKeyInfo {
 
 pub fn list_api_keys(db: &Db, user_id: i64) -> Vec<ApiKeyInfo> {
     db.with(|c| {
-        let mut st = c.prepare("SELECT id,name,prefix,created_at,last_used FROM api_keys WHERE user_id=?1 ORDER BY id")?;
+        let mut st = c.prepare(
+            "SELECT id,name,prefix,created_at,last_used FROM api_keys WHERE user_id=?1 ORDER BY id",
+        )?;
         let v = st
             .query_map([user_id], |r| {
-                Ok(ApiKeyInfo { id: r.get(0)?, name: r.get(1)?, prefix: r.get(2)?, created_at: r.get(3)?, last_used: r.get(4)? })
+                Ok(ApiKeyInfo {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    prefix: r.get(2)?,
+                    created_at: r.get(3)?,
+                    last_used: r.get(4)?,
+                })
             })?
             .collect::<Result<_, _>>()?;
         Ok(v)
@@ -204,9 +238,18 @@ pub fn user_for_api_key(db: &Db, key: &str) -> Option<User> {
     let h = sha256_hex(key.trim().as_bytes());
     let uid: Option<i64> = db
         .with(|c| {
-            let uid = c.query_row("SELECT user_id FROM api_keys WHERE key_hash=?1", [&h], |r| r.get(0)).optional()?;
+            let uid = c
+                .query_row(
+                    "SELECT user_id FROM api_keys WHERE key_hash=?1",
+                    [&h],
+                    |r| r.get(0),
+                )
+                .optional()?;
             if uid.is_some() {
-                c.execute("UPDATE api_keys SET last_used=?2 WHERE key_hash=?1", params![h, now()])?;
+                c.execute(
+                    "UPDATE api_keys SET last_used=?2 WHERE key_hash=?1",
+                    params![h, now()],
+                )?;
             }
             Ok(uid)
         })
@@ -216,7 +259,13 @@ pub fn user_for_api_key(db: &Db, key: &str) -> Option<User> {
 }
 
 /// Starts a session; "remember me" sessions last `remember_days`, others `days`.
-pub fn create_session(db: &Db, user_id: i64, remember: bool, days: u32, remember_days: u32) -> String {
+pub fn create_session(
+    db: &Db,
+    user_id: i64,
+    remember: bool,
+    days: u32,
+    remember_days: u32,
+) -> String {
     let token = random_token(48);
     let d = if remember { remember_days } else { days }.max(1) as i64;
     let exp = (chrono::Utc::now() + chrono::Duration::days(d)).to_rfc3339();
@@ -234,7 +283,10 @@ pub fn user_for_session(db: &Db, token: &str) -> Option<User> {
         .with(|c| {
             c.query_row(
                 "SELECT user_id FROM sessions WHERE token_hash=?1 AND expires_at > ?2",
-                params![sha256_hex(token.as_bytes()), chrono::Utc::now().to_rfc3339()],
+                params![
+                    sha256_hex(token.as_bytes()),
+                    chrono::Utc::now().to_rfc3339()
+                ],
                 |r| r.get(0),
             )
             .optional()
@@ -245,13 +297,31 @@ pub fn user_for_session(db: &Db, token: &str) -> Option<User> {
 }
 
 pub fn end_session(db: &Db, token: &str) {
-    let _ = db.with(|c| c.execute("DELETE FROM sessions WHERE token_hash=?1", [sha256_hex(token.as_bytes())]));
+    let _ = db.with(|c| {
+        c.execute(
+            "DELETE FROM sessions WHERE token_hash=?1",
+            [sha256_hex(token.as_bytes())],
+        )
+    });
 }
 
 /// Finds or creates the user for a single sign-on identity.
-pub fn user_for_oidc(db: &Db, subject: &str, preferred_name: &str, email: &str, auto_create: bool) -> Option<User> {
+pub fn user_for_oidc(
+    db: &Db,
+    subject: &str,
+    preferred_name: &str,
+    email: &str,
+    auto_create: bool,
+) -> Option<User> {
     let id: Option<i64> = db
-        .with(|c| c.query_row("SELECT id FROM users WHERE oidc_subject=?1", [subject], |r| r.get(0)).optional())
+        .with(|c| {
+            c.query_row(
+                "SELECT id FROM users WHERE oidc_subject=?1",
+                [subject],
+                |r| r.get(0),
+            )
+            .optional()
+        })
         .ok()
         .flatten();
     if let Some(id) = id {
@@ -260,7 +330,11 @@ pub fn user_for_oidc(db: &Db, subject: &str, preferred_name: &str, email: &str, 
     if !auto_create {
         return None;
     }
-    let mut name = if preferred_name.is_empty() { email.split('@').next().unwrap_or("user").to_string() } else { preferred_name.to_string() };
+    let mut name = if preferred_name.is_empty() {
+        email.split('@').next().unwrap_or("user").to_string()
+    } else {
+        preferred_name.to_string()
+    };
     let base = name.clone();
     let mut n = 1;
     loop {
@@ -304,12 +378,30 @@ impl Access {
         Access {
             user_id: u.id,
             is_admin: u.is_admin,
-            library_ids: if u.all_libraries { None } else { Some(u.library_ids.clone()) },
+            library_ids: if u.all_libraries {
+                None
+            } else {
+                Some(u.library_ids.clone())
+            },
             age_max: u.age_rating_max,
-            labels_allow: split_list(&u.labels_allow).into_iter().map(|l| l.to_lowercase()).collect(),
-            labels_exclude: split_list(&u.labels_exclude).into_iter().map(|l| l.to_lowercase()).collect(),
-            hide: rules.iter().filter(|r| r.effect == RuleEffect::Hide).cloned().collect(),
-            allow: rules.iter().filter(|r| r.effect == RuleEffect::Allow).cloned().collect(),
+            labels_allow: split_list(&u.labels_allow)
+                .into_iter()
+                .map(|l| l.to_lowercase())
+                .collect(),
+            labels_exclude: split_list(&u.labels_exclude)
+                .into_iter()
+                .map(|l| l.to_lowercase())
+                .collect(),
+            hide: rules
+                .iter()
+                .filter(|r| r.effect == RuleEffect::Hide)
+                .cloned()
+                .collect(),
+            allow: rules
+                .iter()
+                .filter(|r| r.effect == RuleEffect::Allow)
+                .cloned()
+                .collect(),
         }
     }
 
@@ -320,9 +412,18 @@ impl Access {
     /// The rule-based condition for a book alias `b` in series alias `s`: no hide rule matches it,
     /// and (when there are allow rules) at least one allow rule does.
     pub fn book_rules_sql(&self, b: &str, s: &str) -> String {
-        let mut parts: Vec<String> = self.hide.iter().map(|r| format!("NOT {}", groups::book_match(r, b, s))).collect();
+        let mut parts: Vec<String> = self
+            .hide
+            .iter()
+            .map(|r| format!("NOT {}", groups::book_match(r, b, s)))
+            .collect();
         if !self.allow.is_empty() {
-            let any = self.allow.iter().map(|r| groups::book_match(r, b, s)).collect::<Vec<_>>().join(" OR ");
+            let any = self
+                .allow
+                .iter()
+                .map(|r| groups::book_match(r, b, s))
+                .collect::<Vec<_>>()
+                .join(" OR ");
             parts.push(format!("({any})"));
         }
         if parts.is_empty() {
@@ -339,7 +440,13 @@ impl Access {
             if ids.is_empty() {
                 parts.push("0=1".into());
             } else {
-                parts.push(format!("s.library_id IN ({})", ids.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(",")));
+                parts.push(format!(
+                    "s.library_id IN ({})",
+                    ids.iter()
+                        .map(|i| i.to_string())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                ));
             }
         }
         if let Some(max) = self.age_max {
@@ -371,7 +478,11 @@ impl Access {
             let empty_ok = if self.allow.is_empty() {
                 "1".to_string()
             } else {
-                let any: Vec<String> = self.allow.iter().filter_map(|r| groups::series_match(r, "s")).collect();
+                let any: Vec<String> = self
+                    .allow
+                    .iter()
+                    .filter_map(|r| groups::series_match(r, "s"))
+                    .collect();
                 if any.is_empty() {
                     "0".into()
                 } else {
@@ -391,7 +502,9 @@ impl Access {
         let mut s = self.series_sql();
         s.push_str(" AND b.deleted_at IS NULL AND b.missing = 0");
         if let Some(max) = self.age_max {
-            s.push_str(&format!(" AND (b.age_rating IS NULL OR b.age_rating <= {max})"));
+            s.push_str(&format!(
+                " AND (b.age_rating IS NULL OR b.age_rating <= {max})"
+            ));
         }
         if self.has_rules() {
             s.push_str(" AND ");
@@ -401,8 +514,16 @@ impl Access {
     }
 
     pub fn can_see_library(&self, id: i64) -> bool {
-        let hidden = self.hide.iter().any(|r| r.field == RuleField::Library && r.value.parse::<i64>().ok() == Some(id));
-        !hidden && self.library_ids.as_ref().map(|v| v.contains(&id)).unwrap_or(true)
+        let hidden = self
+            .hide
+            .iter()
+            .any(|r| r.field == RuleField::Library && r.value.parse::<i64>().ok() == Some(id));
+        !hidden
+            && self
+                .library_ids
+                .as_ref()
+                .map(|v| v.contains(&id))
+                .unwrap_or(true)
     }
 
     /// A WHERE fragment over collection alias `col`: the collection holds at least one series the user can see.
@@ -410,7 +531,12 @@ impl Access {
         if self.is_admin {
             return "1=1".into();
         }
-        let hidden: Vec<String> = self.hide.iter().filter(|r| r.field == RuleField::Collection).map(|r| r.value.parse::<i64>().unwrap_or(-1).to_string()).collect();
+        let hidden: Vec<String> = self
+            .hide
+            .iter()
+            .filter(|r| r.field == RuleField::Collection)
+            .map(|r| r.value.parse::<i64>().unwrap_or(-1).to_string())
+            .collect();
         let mut s = format!("EXISTS (SELECT 1 FROM collection_series cs JOIN series s ON s.id = cs.series_id WHERE cs.collection_id = col.id AND {})", self.series_sql());
         if !hidden.is_empty() {
             s.push_str(&format!(" AND col.id NOT IN ({})", hidden.join(",")));
@@ -469,12 +595,20 @@ mod tests {
 
     #[test]
     fn access_sql() {
-        let a = Access { library_ids: Some(vec![1, 2]), age_max: Some(13), labels_exclude: vec!["adult".into()], ..Default::default() };
+        let a = Access {
+            library_ids: Some(vec![1, 2]),
+            age_max: Some(13),
+            labels_exclude: vec!["adult".into()],
+            ..Default::default()
+        };
         let s = a.series_sql();
         assert!(s.contains("s.library_id IN (1,2)"));
         assert!(s.contains("s.age_rating <= 13"));
         assert!(s.contains("NOT LIKE '%,adult,%'"));
-        let allow = Access { labels_allow: vec!["kids".into()], ..Default::default() };
+        let allow = Access {
+            labels_allow: vec!["kids".into()],
+            ..Default::default()
+        };
         assert!(allow.series_sql().contains("LIKE '%,kids,%'"));
     }
 }

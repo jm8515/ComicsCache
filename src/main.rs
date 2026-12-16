@@ -1,7 +1,10 @@
 #![recursion_limit = "512"]
 // Several helpers exist for the REST API and future screens before every caller does.
 #![allow(dead_code)]
-#![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
+#![cfg_attr(
+    all(not(debug_assertions), target_os = "windows"),
+    windows_subsystem = "windows"
+)]
 //! ComicsCache: comic/manga/eBook library server + reader + automated downloader in one program.
 
 mod auth;
@@ -53,7 +56,16 @@ struct Args {
 }
 
 fn parse_args() -> Args {
-    let mut a = Args { screenshot: None, server_only: false, data_dir: None, port: None, no_sample: false, page: None, tray: false, quit: false };
+    let mut a = Args {
+        screenshot: None,
+        server_only: false,
+        data_dir: None,
+        port: None,
+        no_sample: false,
+        page: None,
+        tray: false,
+        quit: false,
+    };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
         match arg.as_str() {
@@ -67,7 +79,11 @@ fn parse_args() -> Args {
             "--quit" => a.quit = true,
             "--openapi" => {
                 let p = it.next().unwrap_or_else(|| "openapi.json".into());
-                std::fs::write(&p, serde_json::to_string_pretty(&server::openapi::spec()).unwrap()).expect("write the OpenAPI file");
+                std::fs::write(
+                    &p,
+                    serde_json::to_string_pretty(&server::openapi::spec()).unwrap(),
+                )
+                .expect("write the OpenAPI file");
                 println!("Wrote {p}");
                 std::process::exit(0);
             }
@@ -88,12 +104,17 @@ fn parse_args() -> Args {
 }
 
 fn data_dir(a: &Args) -> PathBuf {
-    a.data_dir.clone().or_else(|| legacy::env_var_os("DATA").map(PathBuf::from)).unwrap_or_else(default_data_dir)
+    a.data_dir
+        .clone()
+        .or_else(|| legacy::env_var_os("DATA").map(PathBuf::from))
+        .unwrap_or_else(default_data_dir)
 }
 
 /// The data folder used when neither `--data-dir` nor COMICSCACHE_DATA says otherwise.
 pub fn default_data_dir() -> PathBuf {
-    dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("ComicsCache")
+    dirs::data_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("ComicsCache")
 }
 
 /// Adds, updates or removes the "start when I sign in" entry to match the settings.
@@ -116,15 +137,23 @@ pub fn create_sample_library(core: &ctx::CoreRef) -> Result<String, String> {
 /// First start: an admin account, and (for desktop use) a small sample library with a little reading history.
 fn first_run(core: &ctx::CoreRef, args: &Args) {
     if auth::user_count(&core.db) == 0 {
-        let pw = legacy::env_var("ADMIN_PASSWORD").filter(|p| p.len() >= 6).unwrap_or_else(|| {
-            use rand::RngExt;
-            rand::rng().sample_iter(&rand::distr::Alphanumeric).take(12).map(char::from).collect()
-        });
+        let pw = legacy::env_var("ADMIN_PASSWORD")
+            .filter(|p| p.len() >= 6)
+            .unwrap_or_else(|| {
+                use rand::RngExt;
+                rand::rng()
+                    .sample_iter(&rand::distr::Alphanumeric)
+                    .take(12)
+                    .map(char::from)
+                    .collect()
+            });
         match auth::create_user(&core.db, "admin", &pw, true) {
             Ok(_) => {
                 log::info!(target: "comicscache", "Created the admin account");
                 // Shown once in the window (and printed for headless installs) so other devices can sign in.
-                let _ = core.db.set_setting("first_run_password", &secrets::encrypt(&pw));
+                let _ = core
+                    .db
+                    .set_setting("first_run_password", &secrets::encrypt(&pw));
                 if args.server_only || !cfg!(feature = "desktop") {
                     println!("ComicsCache admin account: username \"admin\", password \"{pw}\" (change it after signing in)");
                 }
@@ -132,16 +161,26 @@ fn first_run(core: &ctx::CoreRef, args: &Args) {
             Err(e) => log::warn!(target: "comicscache", "Couldn't create the admin account: {e}"),
         }
     }
-    if repo::libraries(&core.db).is_empty() && core.db.setting("sample_created").is_none() && !args.no_sample && !args.server_only {
+    if repo::libraries(&core.db).is_empty()
+        && core.db.setting("sample_created").is_none()
+        && !args.no_sample
+        && !args.server_only
+    {
         let _ = core.db.set_setting("sample_created", "1");
         match sample::create(&core.data_dir) {
             Ok(root) => {
                 let mut s = models::LibrarySettings::default();
                 s.read_isbn_barcodes = true;
-                if let Ok(id) = repo::create_library(&core.db, "Sample Library", &root.to_string_lossy(), &s) {
+                if let Ok(id) =
+                    repo::create_library(&core.db, "Sample Library", &root.to_string_lossy(), &s)
+                {
                     match scanner::scan_library(core, &jobs::JobCtx::detached(), id, None) {
-                        Ok(r) => log::info!(target: "comicscache", "Sample library: {}", r.summary()),
-                        Err(e) => log::warn!(target: "comicscache", "Sample library scan failed: {e}"),
+                        Ok(r) => {
+                            log::info!(target: "comicscache", "Sample library: {}", r.summary())
+                        }
+                        Err(e) => {
+                            log::warn!(target: "comicscache", "Sample library scan failed: {e}")
+                        }
                     }
                     seed_sample_progress(core);
                 }
@@ -158,7 +197,12 @@ fn env_setup(core: &ctx::CoreRef) {
         if let Some(spec) = legacy::env_var("LIBRARIES") {
             for part in spec.split(';').filter(|p| !p.trim().is_empty()) {
                 let (name, path) = part.split_once('=').unwrap_or((part, part));
-                match repo::create_library(&core.db, name.trim(), path.trim(), &models::LibrarySettings::default()) {
+                match repo::create_library(
+                    &core.db,
+                    name.trim(),
+                    path.trim(),
+                    &models::LibrarySettings::default(),
+                ) {
                     Ok(id) => {
                         tasks::scan_library(core, id);
                     }
@@ -178,15 +222,32 @@ fn env_setup(core: &ctx::CoreRef) {
 
 /// Gives the sample library a little reading history so the home shelves have something to show.
 fn seed_sample_progress(core: &ctx::CoreRef) {
-    let Some(admin) = auth::list_users(&core.db).into_iter().find(|u| u.is_admin) else { return };
+    let Some(admin) = auth::list_users(&core.db).into_iter().find(|u| u.is_admin) else {
+        return;
+    };
     let access = auth::Access::for_user(&admin);
-    let (series, _) = repo::list_series(&core.db, &access, &Default::default(), 0, 50).unwrap_or_default();
-    for (name, done, page) in [("Starlight Rangers", 2usize, 4i64), ("Moonlit Garden", 1, 0), ("Iron Harbor", 0, 6)] {
-        let Some(s) = series.iter().find(|s| s.series.name == name) else { continue };
+    let (series, _) =
+        repo::list_series(&core.db, &access, &Default::default(), 0, 50).unwrap_or_default();
+    for (name, done, page) in [
+        ("Starlight Rangers", 2usize, 4i64),
+        ("Moonlit Garden", 1, 0),
+        ("Iron Harbor", 0, 6),
+    ] {
+        let Some(s) = series.iter().find(|s| s.series.name == name) else {
+            continue;
+        };
         let books = repo::books_in_series(&core.db, s.series.id).unwrap_or_default();
         for (i, b) in books.iter().enumerate() {
             if i < done {
-                let _ = repo::set_progress(&core.db, admin.id, b.id, b.page_count - 1, true, "", "sample");
+                let _ = repo::set_progress(
+                    &core.db,
+                    admin.id,
+                    b.id,
+                    b.page_count - 1,
+                    true,
+                    "",
+                    "sample",
+                );
             } else if i == done && page > 0 {
                 let _ = repo::set_progress(&core.db, admin.id, b.id, page, false, "", "sample");
             }
@@ -207,7 +268,12 @@ fn main() {
     }
     // One window per data folder: a second start brings the first copy's (maybe hidden) window back.
     // Screenshots and `--page` runs are tools and checks, so they always run on their own.
-    if cfg!(feature = "desktop") && !args.server_only && args.screenshot.is_none() && args.page.is_none() && !instance::claim(&dir) {
+    if cfg!(feature = "desktop")
+        && !args.server_only
+        && args.screenshot.is_none()
+        && args.page.is_none()
+        && !instance::claim(&dir)
+    {
         println!("ComicsCache is already running; showing its window");
         std::process::exit(0);
     }
@@ -229,7 +295,10 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).clamp(2, 4);
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(2)
+        .clamp(2, 4);
     let core = ctx::Core::new(db, dir.clone(), workers);
     if let Some(p) = args.port {
         let mut st = core.settings();
@@ -279,13 +348,17 @@ fn run_window(core: ctx::CoreRef, args: &Args, status: String) {
     }
     let start_hidden = args.tray && shot.is_none();
     let c2 = core.clone();
-    let result = eframe::run_native("ComicsCache", options, Box::new(move |cc| {
-        let mut app = ui::App::new(cc, c2, shot, status, start_hidden);
-        if let Some(p) = start_page {
-            app.start_on(&cc.egui_ctx, &p);
-        }
-        Ok(Box::new(app))
-    }));
+    let result = eframe::run_native(
+        "ComicsCache",
+        options,
+        Box::new(move |cc| {
+            let mut app = ui::App::new(cc, c2, shot, status, start_hidden);
+            if let Some(p) = start_page {
+                app.start_on(&cc.egui_ctx, &p);
+            }
+            Ok(Box::new(app))
+        }),
+    );
     core.jobs.shutdown();
     downloader::torrent::shutdown();
     if let Err(e) = result {

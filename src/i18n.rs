@@ -20,7 +20,8 @@ fn current() -> &'static RwLock<HashMap<String, &'static str>> {
 pub fn set_language(data_dir: &std::path::Path, code: &str) {
     let mut map: HashMap<String, &'static str> = HashMap::new();
     if code != "en" {
-        if let Ok(raw) = std::fs::read_to_string(data_dir.join("i18n").join(format!("{code}.json"))) {
+        if let Ok(raw) = std::fs::read_to_string(data_dir.join("i18n").join(format!("{code}.json")))
+        {
             if let Ok(m) = serde_json::from_str::<HashMap<String, String>>(&raw) {
                 for (k, v) in m {
                     map.insert(k, Box::leak(v.into_boxed_str()));
@@ -66,7 +67,10 @@ mod tests {
     fn every_key_used_in_the_interface_has_english_text() {
         let re = regex::Regex::new(r#"t\("([a-z0-9_]+\.[a-z0-9_.]+)"\)"#).unwrap();
         let mut missing = Vec::new();
-        for e in walkdir::WalkDir::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).into_iter().flatten() {
+        for e in walkdir::WalkDir::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src"))
+            .into_iter()
+            .flatten()
+        {
             if e.path().extension().map(|x| x == "rs").unwrap_or(false) {
                 let src = std::fs::read_to_string(e.path()).unwrap();
                 for c in re.captures_iter(&src) {
@@ -82,8 +86,18 @@ mod tests {
     #[test]
     fn hide_and_allow_screens_have_english_text() {
         // These keys are picked at run time, so the test above can't see them.
-        let mut keys: Vec<&str> = crate::groups::RuleField::ALL.iter().map(|f| f.i18n_key()).collect();
-        keys.extend(["rule.search_series", "rule.search_books", "rule.pick_first", "rule.need_value", "rule.nothing_to_pick", "rule.choose"]);
+        let mut keys: Vec<&str> = crate::groups::RuleField::ALL
+            .iter()
+            .map(|f| f.i18n_key())
+            .collect();
+        keys.extend([
+            "rule.search_series",
+            "rule.search_books",
+            "rule.pick_first",
+            "rule.need_value",
+            "rule.nothing_to_pick",
+            "rule.choose",
+        ]);
         for k in keys {
             assert!(super::english().contains_key(k), "missing i18n key {k}");
         }

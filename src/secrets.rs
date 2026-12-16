@@ -64,7 +64,10 @@ pub fn remember(plain: &str) {
 }
 
 pub fn known_secrets() -> Vec<String> {
-    KNOWN.get().map(|m| m.lock().unwrap().clone()).unwrap_or_default()
+    KNOWN
+        .get()
+        .map(|m| m.lock().unwrap().clone())
+        .unwrap_or_default()
 }
 
 pub fn encrypt(plain: &str) -> String {
@@ -75,10 +78,15 @@ pub fn encrypt(plain: &str) -> String {
     let cipher = ChaCha20Poly1305::new(Key::from_slice(&key()));
     // A fresh random nonce for every value (never a fixed one).
     let nonce: [u8; 12] = rand::random();
-    let ct = cipher.encrypt(Nonce::from_slice(&nonce), plain.as_bytes()).expect("encrypt");
+    let ct = cipher
+        .encrypt(Nonce::from_slice(&nonce), plain.as_bytes())
+        .expect("encrypt");
     let mut out = nonce.to_vec();
     out.extend(ct);
-    format!("{PREFIX}{}", base64::engine::general_purpose::STANDARD.encode(out))
+    format!(
+        "{PREFIX}{}",
+        base64::engine::general_purpose::STANDARD.encode(out)
+    )
 }
 
 /// Decrypts a stored value. Plain (legacy or empty) values are returned unchanged.

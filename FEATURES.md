@@ -226,9 +226,10 @@ outside service or device (no account, hardware or network was available) · ☐
   WCAG AA contrast in all 14 themes on the desktop (tested) and use themed colours on the web. The window, web app and Android sign-in show the ComicsCache name.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
-- ☑ Lighter button labels (December 2026): buttons on the desktop, in the web app and in the Android app use
-  Archivo SemiBold, uppercase with ComiDex's label tracking, instead of Bangers drawn twice for weight, which was
-  hard to read at small sizes. Bangers stays for headings, big numbers and the logo. Android bundles the font in
+- ☑ Lighter small button labels (December 2026): small buttons (rows, toolbars, table cells) on the desktop and in
+  the Android app use Archivo SemiBold, uppercase with ComiDex's label tracking, instead of heavy display text, which
+  was hard to read that small. Regular buttons, the web app's buttons, headings, big numbers and the logo keep
+  Bangers. Android bundles the font in
   `res/font`. The ComiDex design system's own `Button` component still names `--font-display`; that change belongs
   in the design system itself.
 - ◐ Own title bar on the desktop (December 2026): no system title bar; minimize, maximize/restore and close are

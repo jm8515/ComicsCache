@@ -114,12 +114,12 @@ private fun scheme(t: ComiDexTheme): ColorScheme {
 /**
  * ComiDex type: display text is heavy, uppercase-friendly and tracked (Bangers on the web),
  * body text is plain sans (Archivo), and numbers and paths are monospaced (Space Mono). The app
- * uses the phone's own fonts in those roles, except button labels: those use Archivo SemiBold, built into
- * the app (res/font, SIL Open Font License), the same face as the desktop and web buttons. It is ComiDex's
- * label role and reads more easily at button sizes than heavy display text.
+ * uses the phone's own fonts in those roles, except small button labels: those use Archivo SemiBold, built
+ * into the app (res/font, SIL Open Font License), the same face as the desktop app's small buttons. It is
+ * ComiDex's label role and reads more easily at small sizes than heavy display text.
  */
 private val Display = FontFamily.SansSerif
-private val Label = FontFamily(Font(R.font.archivo_semibold, FontWeight.SemiBold))
+internal val LabelFace = FontFamily(Font(R.font.archivo_semibold, FontWeight.SemiBold))
 private val Mono = FontFamily.Monospace
 
 private val ComiDexType = Typography(
@@ -132,7 +132,7 @@ private val ComiDexType = Typography(
     bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
     bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
     bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
-    labelLarge = TextStyle(fontFamily = Label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, letterSpacing = 0.08.em),
+    labelLarge = TextStyle(fontFamily = Display, fontWeight = FontWeight.Black, fontSize = 14.sp, letterSpacing = 0.03.em),
     labelMedium = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 0.08.em),
     labelSmall = TextStyle(fontFamily = Mono, fontSize = 11.sp, letterSpacing = 0.04.em),
 )

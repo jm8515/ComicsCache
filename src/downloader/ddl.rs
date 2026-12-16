@@ -4,7 +4,11 @@
 use std::time::Duration;
 
 /// File hosts ComicsCache knows, as (id, display name). "direct" is any other link to a file.
-pub const HOSTS: [(&str, &str); 3] = [("pixeldrain", "Pixeldrain"), ("mediafire", "MediaFire"), ("direct", "Other direct links")];
+pub const HOSTS: [(&str, &str); 3] = [
+    ("pixeldrain", "Pixeldrain"),
+    ("mediafire", "MediaFire"),
+    ("direct", "Other direct links"),
+];
 
 /// The default host order (Settings › Downloader › Direct-download host order).
 pub const DEFAULT_ORDER: &str = "pixeldrain, mediafire, direct";
@@ -38,7 +42,9 @@ pub fn parse_order(s: &str) -> Vec<&'static str> {
     let mut out: Vec<&'static str> = Vec::new();
     for part in s.split([',', ';', '\n']) {
         let p = part.trim().to_ascii_lowercase();
-        let found = HOSTS.iter().find(|(id, name)| p == *id || p == name.to_ascii_lowercase() || (p == "other" && *id == "direct"));
+        let found = HOSTS.iter().find(|(id, name)| {
+            p == *id || p == name.to_ascii_lowercase() || (p == "other" && *id == "direct")
+        });
         if let Some((id, _)) = found {
             if !out.contains(id) {
                 out.push(id);
@@ -96,11 +102,15 @@ pub fn mediafire_link_from_html(html: &str) -> Option<String> {
 /// Turns a share-page link into the address of the file. Other links are returned unchanged.
 pub fn resolve(url: &str) -> Result<String, String> {
     match host_of(url) {
-        "pixeldrain" => pixeldrain_direct(url).ok_or_else(|| format!("That Pixeldrain link isn't a single file: {url}")),
+        "pixeldrain" => pixeldrain_direct(url)
+            .ok_or_else(|| format!("That Pixeldrain link isn't a single file: {url}")),
         "mediafire" if host_name(url).starts_with("download") => Ok(url.to_string()),
         "mediafire" => {
             let html = crate::http::get_text(url, Duration::from_millis(1000))?;
-            mediafire_link_from_html(&html).ok_or_else(|| "MediaFire didn't show a download button (the file may have been removed)".to_string())
+            mediafire_link_from_html(&html).ok_or_else(|| {
+                "MediaFire didn't show a download button (the file may have been removed)"
+                    .to_string()
+            })
         }
         _ => Ok(url.to_string()),
     }
@@ -108,7 +118,13 @@ pub fn resolve(url: &str) -> Result<String, String> {
 
 /// True when downloaded bytes are a web page rather than a comic, so a broken link isn't filed.
 pub fn looks_like_web_page(bytes: &[u8]) -> bool {
-    let head: Vec<u8> = bytes.iter().take(512).copied().skip_while(|b| b.is_ascii_whitespace()).take(15).collect();
+    let head: Vec<u8> = bytes
+        .iter()
+        .take(512)
+        .copied()
+        .skip_while(|b| b.is_ascii_whitespace())
+        .take(15)
+        .collect();
     let head = String::from_utf8_lossy(&head).to_ascii_lowercase();
     head.starts_with("<!doctype html") || head.starts_with("<html") || head.starts_with("<head")
 }
@@ -120,8 +136,14 @@ mod tests {
     #[test]
     fn knows_hosts() {
         assert_eq!(host_of("https://pixeldrain.com/u/abc123"), "pixeldrain");
-        assert_eq!(host_of("https://www.mediafire.com/file/xyz/Saga_001.cbz/file"), "mediafire");
-        assert_eq!(host_of("https://download1234.mediafire.com/a/b/Saga.cbz"), "mediafire");
+        assert_eq!(
+            host_of("https://www.mediafire.com/file/xyz/Saga_001.cbz/file"),
+            "mediafire"
+        );
+        assert_eq!(
+            host_of("https://download1234.mediafire.com/a/b/Saga.cbz"),
+            "mediafire"
+        );
         assert_eq!(host_of("https://files.example.com/Saga.cbz"), "direct");
         // A look-alike domain isn't the host.
         assert_eq!(host_of("https://notmediafire.com/file"), "direct");
@@ -132,31 +154,62 @@ mod tests {
     fn order_and_bonus() {
         let order = parse_order(" MediaFire, pixeldrain , nonsense, mediafire");
         assert_eq!(order, vec!["mediafire", "pixeldrain"]);
-        assert!(host_bonus("https://www.mediafire.com/file/x", &order) > host_bonus("https://pixeldrain.com/u/a", &order));
-        assert!(host_bonus("https://pixeldrain.com/u/a", &order) > host_bonus("https://example.com/a.cbz", &order));
+        assert!(
+            host_bonus("https://www.mediafire.com/file/x", &order)
+                > host_bonus("https://pixeldrain.com/u/a", &order)
+        );
+        assert!(
+            host_bonus("https://pixeldrain.com/u/a", &order)
+                > host_bonus("https://example.com/a.cbz", &order)
+        );
         assert_eq!(host_bonus("https://example.com/a.cbz", &order), 0);
-        assert_eq!(parse_order(DEFAULT_ORDER), vec!["pixeldrain", "mediafire", "direct"]);
+        assert_eq!(
+            parse_order(DEFAULT_ORDER),
+            vec!["pixeldrain", "mediafire", "direct"]
+        );
         assert_eq!(parse_order("other"), vec!["direct"]);
     }
 
     #[test]
     fn pixeldrain_links() {
-        assert_eq!(pixeldrain_direct("https://pixeldrain.com/u/aBc123?embed").as_deref(), Some("https://pixeldrain.com/api/file/aBc123?download"));
-        assert_eq!(pixeldrain_direct("https://pixeldrain.com/api/file/aBc123").as_deref(), Some("https://pixeldrain.com/api/file/aBc123?download"));
-        assert_eq!(pixeldrain_direct("https://pixeldrain.com/l/list1"), None, "lists hold several files");
+        assert_eq!(
+            pixeldrain_direct("https://pixeldrain.com/u/aBc123?embed").as_deref(),
+            Some("https://pixeldrain.com/api/file/aBc123?download")
+        );
+        assert_eq!(
+            pixeldrain_direct("https://pixeldrain.com/api/file/aBc123").as_deref(),
+            Some("https://pixeldrain.com/api/file/aBc123?download")
+        );
+        assert_eq!(
+            pixeldrain_direct("https://pixeldrain.com/l/list1"),
+            None,
+            "lists hold several files"
+        );
         assert_eq!(pixeldrain_direct("https://example.com/u/abc"), None);
     }
 
     #[test]
     fn mediafire_pages() {
         let page = r#"<a class="input popsok" aria-label="Download file" href="https://download2387.mediafire.com/abc/xyz/Saga+001.cbz" id="downloadButton">"#;
-        assert_eq!(mediafire_link_from_html(page).as_deref(), Some("https://download2387.mediafire.com/abc/xyz/Saga+001.cbz"));
+        assert_eq!(
+            mediafire_link_from_html(page).as_deref(),
+            Some("https://download2387.mediafire.com/abc/xyz/Saga+001.cbz")
+        );
         use base64::Engine;
-        let enc = base64::engine::general_purpose::STANDARD.encode("https://download99.mediafire.com/q/Saga.cbz");
-        let page = format!(r#"<a id="downloadButton" href="javascript:void(0)" data-scrambled-url="{enc}">"#);
-        assert_eq!(mediafire_link_from_html(&page).as_deref(), Some("https://download99.mediafire.com/q/Saga.cbz"));
+        let enc = base64::engine::general_purpose::STANDARD
+            .encode("https://download99.mediafire.com/q/Saga.cbz");
+        let page = format!(
+            r#"<a id="downloadButton" href="javascript:void(0)" data-scrambled-url="{enc}">"#
+        );
+        assert_eq!(
+            mediafire_link_from_html(&page).as_deref(),
+            Some("https://download99.mediafire.com/q/Saga.cbz")
+        );
         let evil = base64::engine::general_purpose::STANDARD.encode("https://evil.example/x.cbz");
-        assert_eq!(mediafire_link_from_html(&format!(r#"data-scrambled-url="{evil}""#)), None);
+        assert_eq!(
+            mediafire_link_from_html(&format!(r#"data-scrambled-url="{evil}""#)),
+            None
+        );
         assert_eq!(mediafire_link_from_html("<html>File removed</html>"), None);
     }
 

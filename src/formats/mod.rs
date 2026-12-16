@@ -115,7 +115,9 @@ pub trait BookSource: Send {
 }
 
 pub fn open(path: &Path) -> Result<Box<dyn BookSource>, String> {
-    let fmt = sniff(path).or_else(|| Format::from_extension(path)).ok_or_else(|| format!("Unsupported file: {}", path.display()))?;
+    let fmt = sniff(path)
+        .or_else(|| Format::from_extension(path))
+        .ok_or_else(|| format!("Unsupported file: {}", path.display()))?;
     open_as(path, fmt)
 }
 
@@ -129,7 +131,9 @@ pub fn open_as(path: &Path, fmt: Format) -> Result<Box<dyn BookSource>, String> 
     })
 }
 
-pub const IMAGE_EXTS: [&str; 9] = ["jpg", "jpeg", "png", "gif", "webp", "bmp", "avif", "jxl", "heic"];
+pub const IMAGE_EXTS: [&str; 9] = [
+    "jpg", "jpeg", "png", "gif", "webp", "bmp", "avif", "jxl", "heic",
+];
 
 pub fn is_image_name(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
@@ -161,7 +165,11 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
                 }
                 let ta = na.trim_start_matches('0');
                 let tb = nb.trim_start_matches('0');
-                let o = ta.len().cmp(&tb.len()).then_with(|| ta.cmp(tb)).then_with(|| na.len().cmp(&nb.len()));
+                let o = ta
+                    .len()
+                    .cmp(&tb.len())
+                    .then_with(|| ta.cmp(tb))
+                    .then_with(|| na.len().cmp(&nb.len()));
                 if o != Ordering::Equal {
                     return o;
                 }
@@ -189,7 +197,8 @@ pub struct ZipBook {
 impl ZipBook {
     pub fn open(path: &Path) -> Result<ZipBook, String> {
         let f = File::open(path).map_err(|e| format!("Can't open {}: {e}", path.display()))?;
-        let mut zip = zip::ZipArchive::new(f).map_err(|e| format!("Not a readable ZIP/CBZ ({e})"))?;
+        let mut zip =
+            zip::ZipArchive::new(f).map_err(|e| format!("Not a readable ZIP/CBZ ({e})"))?;
         let mut items = Vec::new();
         for i in 0..zip.len() {
             if let Ok(e) = zip.by_index_raw(i) {
@@ -202,12 +211,18 @@ impl ZipBook {
         }
         items.sort_by(|a, b| natural_cmp(&a.0, &b.0));
         let index = items.iter().map(|x| x.2).collect();
-        let pages = items.into_iter().map(|(name, size, _)| PageInfo { name, size }).collect();
+        let pages = items
+            .into_iter()
+            .map(|(name, size, _)| PageInfo { name, size })
+            .collect();
         Ok(ZipBook { zip, pages, index })
     }
 }
 
-fn read_zip_entry<R: Read + Seek>(zip: &mut zip::ZipArchive<R>, i: usize) -> Result<Vec<u8>, String> {
+fn read_zip_entry<R: Read + Seek>(
+    zip: &mut zip::ZipArchive<R>,
+    i: usize,
+) -> Result<Vec<u8>, String> {
     let mut e = zip.by_index(i).map_err(|e| e.to_string())?;
     let mut buf = Vec::with_capacity(e.size() as usize);
     e.read_to_end(&mut buf).map_err(|e| e.to_string())?;
@@ -228,16 +243,23 @@ impl BookSource for ZipBook {
     fn entry(&mut self, name: &str) -> Option<Vec<u8>> {
         let lower = name.to_ascii_lowercase();
         let idx = (0..self.zip.len()).find(|&i| {
-            self.zip.by_index_raw(i).map(|e| {
-                let Ok(n) = e.name() else { return false };
-                let n = n.to_ascii_lowercase();
-                n == lower || n.ends_with(&format!("/{lower}"))
-            }).unwrap_or(false)
+            self.zip
+                .by_index_raw(i)
+                .map(|e| {
+                    let Ok(n) = e.name() else { return false };
+                    let n = n.to_ascii_lowercase();
+                    n == lower || n.ends_with(&format!("/{lower}"))
+                })
+                .unwrap_or(false)
         })?;
         read_zip_entry(&mut self.zip, idx).ok()
     }
     fn entry_names(&self) -> Vec<String> {
-        self.zip.file_names().filter_map(Result::ok).map(|s| s.to_string()).collect()
+        self.zip
+            .file_names()
+            .filter_map(Result::ok)
+            .map(|s| s.to_string())
+            .collect()
     }
 }
 
@@ -253,7 +275,9 @@ pub struct RarBook {
 
 impl RarBook {
     pub fn open(path: &Path) -> Result<RarBook, String> {
-        let list = unrar::Archive::new(path).open_for_listing().map_err(|e| format!("Not a readable RAR/CBR ({e})"))?;
+        let list = unrar::Archive::new(path)
+            .open_for_listing()
+            .map_err(|e| format!("Not a readable RAR/CBR ({e})"))?;
         let mut names = Vec::new();
         let mut items = Vec::new();
         for entry in list {
@@ -269,7 +293,10 @@ impl RarBook {
         items.sort_by(|a, b| natural_cmp(&a.0, &b.0));
         Ok(RarBook {
             path: path.to_path_buf(),
-            pages: items.into_iter().map(|(name, size)| PageInfo { name, size }).collect(),
+            pages: items
+                .into_iter()
+                .map(|(name, size)| PageInfo { name, size })
+                .collect(),
             names,
             cache: None,
         })
@@ -277,7 +304,9 @@ impl RarBook {
 
     fn extract(&self, wanted: &dyn Fn(&str) -> bool) -> Result<Vec<(String, Vec<u8>)>, String> {
         let mut out = Vec::new();
-        let mut arch = unrar::Archive::new(&self.path).open_for_processing().map_err(|e| e.to_string())?;
+        let mut arch = unrar::Archive::new(&self.path)
+            .open_for_processing()
+            .map_err(|e| e.to_string())?;
         while let Some(header) = arch.read_header().map_err(|e| e.to_string())? {
             let name = header.entry().filename.to_string_lossy().replace('\\', "/");
             arch = if header.entry().is_file() && wanted(&name) {
@@ -310,7 +339,10 @@ impl BookSource for RarBook {
     }
     fn page(&mut self, index: usize) -> Result<Vec<u8>, String> {
         self.ensure_cache()?;
-        self.cache.as_ref().and_then(|c| c.get(index).cloned()).ok_or_else(|| "Page out of range".into())
+        self.cache
+            .as_ref()
+            .and_then(|c| c.get(index).cloned())
+            .ok_or_else(|| "Page out of range".into())
     }
     fn entry(&mut self, name: &str) -> Option<Vec<u8>> {
         let lower = name.to_ascii_lowercase();
@@ -328,22 +360,29 @@ impl BookSource for RarBook {
 }
 
 /// Rewrites a book as a CBZ (all images plus ComicInfo.xml). Used by CBR→CBZ conversion and page removal.
-pub fn write_cbz(dest: &Path, pages: &[(String, Vec<u8>)], comicinfo: Option<&str>) -> Result<(), String> {
+pub fn write_cbz(
+    dest: &Path,
+    pages: &[(String, Vec<u8>)],
+    comicinfo: Option<&str>,
+) -> Result<(), String> {
     use std::io::Write;
     let tmp = dest.with_extension("cbz.partial");
     {
         let f = File::create(&tmp).map_err(|e| e.to_string())?;
         let mut w = zip::ZipWriter::new(f);
         // Images are already compressed, so store them as-is.
-        let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
-        let deflated = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        let stored = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        let deflated = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
         for (name, data) in pages {
             let n = name.rsplit('/').next().unwrap_or(name);
             w.start_file(n, stored).map_err(|e| e.to_string())?;
             w.write_all(data).map_err(|e| e.to_string())?;
         }
         if let Some(ci) = comicinfo {
-            w.start_file("ComicInfo.xml", deflated).map_err(|e| e.to_string())?;
+            w.start_file("ComicInfo.xml", deflated)
+                .map_err(|e| e.to_string())?;
             w.write_all(ci.as_bytes()).map_err(|e| e.to_string())?;
         }
         w.finish().map_err(|e| e.to_string())?;
@@ -384,13 +423,28 @@ mod tests {
     fn cbz_round_trip_and_sniff() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("book.cbr"); // wrong extension on purpose
-        let png = crate::imaging::encode_png(&image::RgbaImage::from_pixel(4, 6, image::Rgba([200, 10, 10, 255]))).unwrap();
-        write_cbz(&p, &[("10.png".into(), png.clone()), ("2.png".into(), png.clone())], Some("<ComicInfo><Series>X</Series></ComicInfo>")).unwrap();
+        let png = crate::imaging::encode_png(&image::RgbaImage::from_pixel(
+            4,
+            6,
+            image::Rgba([200, 10, 10, 255]),
+        ))
+        .unwrap();
+        write_cbz(
+            &p,
+            &[
+                ("10.png".into(), png.clone()),
+                ("2.png".into(), png.clone()),
+            ],
+            Some("<ComicInfo><Series>X</Series></ComicInfo>"),
+        )
+        .unwrap();
         assert_eq!(sniff(&p), Some(Format::Cbz));
         let mut b = open(&p).unwrap();
         assert_eq!(b.pages().len(), 2);
         assert_eq!(b.pages()[0].name, "2.png");
         assert_eq!(b.page(1).unwrap(), png);
-        assert!(String::from_utf8(b.entry("comicinfo.xml").unwrap()).unwrap().contains("<Series>X"));
+        assert!(String::from_utf8(b.entry("comicinfo.xml").unwrap())
+            .unwrap()
+            .contains("<Series>X"));
     }
 }

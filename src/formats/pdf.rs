@@ -18,8 +18,17 @@ impl PdfBook {
             return Err("This PDF is password-protected".into());
         }
         let page_ids: Vec<ObjectId> = doc.get_pages().into_values().collect();
-        let pages = (0..page_ids.len()).map(|i| PageInfo { name: format!("page-{:04}", i + 1), size: 0 }).collect();
-        Ok(PdfBook { doc, page_ids, pages })
+        let pages = (0..page_ids.len())
+            .map(|i| PageInfo {
+                name: format!("page-{:04}", i + 1),
+                size: 0,
+            })
+            .collect();
+        Ok(PdfBook {
+            doc,
+            page_ids,
+            pages,
+        })
     }
 
     fn info_value(&self, key: &str) -> Option<String> {
@@ -34,7 +43,11 @@ impl PdfBook {
 
 fn decode_pdf_string(b: &[u8]) -> String {
     if b.starts_with(&[0xFE, 0xFF]) {
-        let u: Vec<u16> = b[2..].chunks(2).filter(|c| c.len() == 2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+        let u: Vec<u16> = b[2..]
+            .chunks(2)
+            .filter(|c| c.len() == 2)
+            .map(|c| u16::from_be_bytes([c[0], c[1]]))
+            .collect();
         String::from_utf16_lossy(&u)
     } else {
         b.iter().map(|&c| c as char).collect()
@@ -50,17 +63,37 @@ impl BookSource for PdfBook {
     }
     fn page(&mut self, index: usize) -> Result<Vec<u8>, String> {
         let pid = *self.page_ids.get(index).ok_or("Page out of range")?;
-        let images = self.doc.get_page_images(pid).map_err(|_| "This PDF page has no picture to show".to_string())?;
-        let img = images.iter().max_by_key(|i| i.width * i.height).ok_or("This PDF page has no picture to show (text PDFs aren't drawn yet)")?;
+        let images = self
+            .doc
+            .get_page_images(pid)
+            .map_err(|_| "This PDF page has no picture to show".to_string())?;
+        let img = images
+            .iter()
+            .max_by_key(|i| i.width * i.height)
+            .ok_or("This PDF page has no picture to show (text PDFs aren't drawn yet)")?;
         let filters = img.filters.clone().unwrap_or_default();
         if filters.iter().any(|f| f == "DCTDecode") {
             return Ok(img.content.to_vec());
         }
-        if filters.iter().any(|f| f == "JPXDecode" || f == "JBIG2Decode" || f == "CCITTFaxDecode") {
-            return Err(format!("This PDF uses an image type that isn't supported yet ({})", filters.join(", ")));
+        if filters
+            .iter()
+            .any(|f| f == "JPXDecode" || f == "JBIG2Decode" || f == "CCITTFaxDecode")
+        {
+            return Err(format!(
+                "This PDF uses an image type that isn't supported yet ({})",
+                filters.join(", ")
+            ));
         }
-        let stream = self.doc.get_object(img.id).and_then(|o| o.as_stream()).map_err(|e| e.to_string())?;
-        let raw = if filters.is_empty() { stream.content.clone() } else { stream.decompressed_content().map_err(|e| e.to_string())? };
+        let stream = self
+            .doc
+            .get_object(img.id)
+            .and_then(|o| o.as_stream())
+            .map_err(|e| e.to_string())?;
+        let raw = if filters.is_empty() {
+            stream.content.clone()
+        } else {
+            stream.decompressed_content().map_err(|e| e.to_string())?
+        };
         let (w, h) = (img.width.max(1) as u32, img.height.max(1) as u32);
         let bpc = img.bits_per_component.unwrap_or(8);
         if bpc != 8 {
@@ -92,7 +125,9 @@ impl BookSource for PdfBook {
         vec![]
     }
     fn info(&self, key: &str) -> Option<String> {
-        self.info_value(key).map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+        self.info_value(key)
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
     }
 }
 
@@ -105,11 +140,23 @@ mod tests {
     pub fn sample_pdf(path: &Path) {
         let mut doc = Document::with_version("1.5");
         let pages_id = doc.new_object_id();
-        let jpg = crate::imaging::encode_jpeg(&image::DynamicImage::ImageRgba8(crate::imaging::generated_page(40, 60, 0.5, 1, true)), 85).unwrap();
+        let jpg = crate::imaging::encode_jpeg(
+            &image::DynamicImage::ImageRgba8(crate::imaging::generated_page(40, 60, 0.5, 1, true)),
+            85,
+        )
+        .unwrap();
         let img_id = doc.add_object(Stream::new(dictionary! {"Type" => "XObject", "Subtype" => "Image", "Width" => 40, "Height" => 60, "ColorSpace" => "DeviceRGB", "BitsPerComponent" => 8, "Filter" => "DCTDecode"}, jpg));
-        let content_id = doc.add_object(Stream::new(dictionary! {}, b"q 40 0 0 60 0 0 cm /Im0 Do Q".to_vec()));
+        let content_id = doc.add_object(Stream::new(
+            dictionary! {},
+            b"q 40 0 0 60 0 0 cm /Im0 Do Q".to_vec(),
+        ));
         let page_id = doc.add_object(dictionary! {"Type" => "Page", "Parent" => pages_id, "Contents" => content_id, "Resources" => dictionary! {"XObject" => dictionary! {"Im0" => img_id}}, "MediaBox" => vec![0.into(), 0.into(), 40.into(), 60.into()]});
-        doc.objects.insert(pages_id, Object::Dictionary(dictionary! {"Type" => "Pages", "Kids" => vec![page_id.into()], "Count" => 1}));
+        doc.objects.insert(
+            pages_id,
+            Object::Dictionary(
+                dictionary! {"Type" => "Pages", "Kids" => vec![page_id.into()], "Count" => 1},
+            ),
+        );
         let catalog_id = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages_id});
         doc.trailer.set("Root", catalog_id);
         let info_id = doc.add_object(dictionary! {"Title" => Object::string_literal("Scanned Sample"), "Author" => Object::string_literal("A. Artist")});

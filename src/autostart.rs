@@ -80,12 +80,32 @@ fn args(exe: &Path, in_tray: bool, data_dir: Option<&Path>) -> Vec<String> {
 
 /// The command line stored in the Windows registry.
 pub fn windows_command(exe: &Path, in_tray: bool, data_dir: Option<&Path>) -> String {
-    args(exe, in_tray, data_dir).iter().map(|a| if a.starts_with("--") { a.clone() } else { win_quote(a) }).collect::<Vec<_>>().join(" ")
+    args(exe, in_tray, data_dir)
+        .iter()
+        .map(|a| {
+            if a.starts_with("--") {
+                a.clone()
+            } else {
+                win_quote(a)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The Linux autostart file. There is no tray icon on Linux, so the window always opens.
 pub fn desktop_entry(exe: &Path, data_dir: Option<&Path>) -> String {
-    let exec = args(exe, false, data_dir).iter().map(|a| if a.starts_with("--") { a.clone() } else { desktop_quote(a) }).collect::<Vec<_>>().join(" ");
+    let exec = args(exe, false, data_dir)
+        .iter()
+        .map(|a| {
+            if a.starts_with("--") {
+                a.clone()
+            } else {
+                desktop_quote(a)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
     format!(
         "[Desktop Entry]\nType=Application\nName=ComicsCache\nComment=Comic library server, reader and downloader\nExec={exec}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
     )
@@ -101,7 +121,8 @@ pub fn apply(enabled: bool, in_tray: bool, data_dir: Option<&Path>) -> Result<()
         // Tests never touch the real registry or autostart folder, and neither does a server-only copy.
         return Ok(());
     }
-    let exe = std::env::current_exe().map_err(|e| format!("Couldn't find the program file: {e}"))?;
+    let exe =
+        std::env::current_exe().map_err(|e| format!("Couldn't find the program file: {e}"))?;
     #[cfg(windows)]
     {
         if enabled {
@@ -113,14 +134,20 @@ pub fn apply(enabled: bool, in_tray: bool, data_dir: Option<&Path>) -> Result<()
     #[cfg(not(windows))]
     {
         let _ = in_tray;
-        let dir = dirs::config_dir().ok_or("Couldn't find the settings folder")?.join("autostart");
+        let dir = dirs::config_dir()
+            .ok_or("Couldn't find the settings folder")?
+            .join("autostart");
         let file = dir.join("comicscache.desktop");
         if enabled {
-            std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
-            std::fs::write(&file, desktop_entry(&exe, data_dir)).map_err(|e| format!("Couldn't write {}: {e}", file.display()))
+            std::fs::create_dir_all(&dir)
+                .map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
+            std::fs::write(&file, desktop_entry(&exe, data_dir))
+                .map_err(|e| format!("Couldn't write {}: {e}", file.display()))
         } else {
             match std::fs::remove_file(&file) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("Couldn't remove {}: {e}", file.display())),
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                    Err(format!("Couldn't remove {}: {e}", file.display()))
+                }
                 _ => Ok(()),
             }
         }
@@ -130,7 +157,9 @@ pub fn apply(enabled: bool, in_tray: bool, data_dir: Option<&Path>) -> Result<()
 #[cfg(windows)]
 mod windows {
     use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
-    use windows_sys::Win32::System::Registry::{RegDeleteKeyValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ};
+    use windows_sys::Win32::System::Registry::{
+        RegDeleteKeyValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ,
+    };
 
     const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -141,11 +170,22 @@ mod windows {
     pub fn set(command: &str) -> Result<(), String> {
         let (key, name, data) = (wide(RUN_KEY), wide(super::ENTRY_NAME), wide(command));
         // SAFETY: every pointer is a NUL-terminated UTF-16 buffer that lives across the call.
-        let rc = unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), REG_SZ, data.as_ptr().cast(), (data.len() * 2) as u32) };
+        let rc = unsafe {
+            RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                key.as_ptr(),
+                name.as_ptr(),
+                REG_SZ,
+                data.as_ptr().cast(),
+                (data.len() * 2) as u32,
+            )
+        };
         if rc == ERROR_SUCCESS {
             Ok(())
         } else {
-            Err(format!("Couldn't add ComicsCache to the sign-in programs (error {rc})"))
+            Err(format!(
+                "Couldn't add ComicsCache to the sign-in programs (error {rc})"
+            ))
         }
     }
 
@@ -156,7 +196,9 @@ mod windows {
         if rc == ERROR_SUCCESS || rc == ERROR_FILE_NOT_FOUND {
             Ok(())
         } else {
-            Err(format!("Couldn't remove ComicsCache from the sign-in programs (error {rc})"))
+            Err(format!(
+                "Couldn't remove ComicsCache from the sign-in programs (error {rc})"
+            ))
         }
     }
 }
@@ -169,8 +211,14 @@ mod tests {
     #[test]
     fn windows_command_quotes_the_path_and_adds_options() {
         let exe = PathBuf::from(r"C:\Program Files\ComicsCache\comicscache.exe");
-        assert_eq!(windows_command(&exe, true, None), r#""C:\Program Files\ComicsCache\comicscache.exe" --tray"#);
-        assert_eq!(windows_command(&exe, false, None), r#""C:\Program Files\ComicsCache\comicscache.exe""#);
+        assert_eq!(
+            windows_command(&exe, true, None),
+            r#""C:\Program Files\ComicsCache\comicscache.exe" --tray"#
+        );
+        assert_eq!(
+            windows_command(&exe, false, None),
+            r#""C:\Program Files\ComicsCache\comicscache.exe""#
+        );
         let data = PathBuf::from(r"D:\Comics Data\");
         assert_eq!(
             windows_command(&exe, true, Some(&data)),
@@ -188,10 +236,21 @@ mod tests {
 
     #[test]
     fn desktop_entry_escapes_the_exec_line() {
-        let e = desktop_entry(&PathBuf::from("/opt/Comics Cache/comicscache"), Some(&PathBuf::from("/home/me/100% $data")));
+        let e = desktop_entry(
+            &PathBuf::from("/opt/Comics Cache/comicscache"),
+            Some(&PathBuf::from("/home/me/100% $data")),
+        );
         assert!(e.starts_with("[Desktop Entry]\n"));
-        assert!(e.contains("\nExec=\"/opt/Comics Cache/comicscache\" --data-dir \"/home/me/100%% \\$data\"\n"), "{e}");
-        assert!(!e.contains(TRAY_ARG), "Linux has no tray, so the window opens");
+        assert!(
+            e.contains(
+                "\nExec=\"/opt/Comics Cache/comicscache\" --data-dir \"/home/me/100%% \\$data\"\n"
+            ),
+            "{e}"
+        );
+        assert!(
+            !e.contains(TRAY_ARG),
+            "Linux has no tray, so the window opens"
+        );
     }
 
     #[test]

@@ -22,18 +22,89 @@ struct SampleSeries {
 }
 
 const SERIES: [SampleSeries; 5] = [
-    SampleSeries { folder: "Starlight Rangers (2021)", name: "Starlight Rangers", hue: 0.58, issues: &["1", "2", "3", "4", "5", "6"], year: 2021, writer: "Mara Quill", artist: "Dev Okafor", genre: "Science Fiction, Adventure", rating: "Teen", manga: false, tall: false, summary: "Five cadets patrol the edge of a collapsing nebula." },
-    SampleSeries { folder: "Moonlit Garden (2019)", name: "Moonlit Garden", hue: 0.83, issues: &["1", "2", "3", "4"], year: 2019, writer: "Aiko Hanabusa", artist: "Aiko Hanabusa", genre: "Fantasy, Slice of Life", rating: "Everyone", manga: true, tall: false, summary: "A gardener tends flowers that only bloom under the moon." },
-    SampleSeries { folder: "Iron Harbor (2015)", name: "Iron Harbor", hue: 0.05, issues: &["1", "2", "3", "Annual 1"], year: 2015, writer: "R. T. Vance", artist: "Lena Brook", genre: "Crime, Drama", rating: "Mature 17+", manga: false, tall: false, summary: "Dock workers, smugglers and one stubborn detective." },
-    SampleSeries { folder: "Long Road (2022)", name: "Long Road", hue: 0.33, issues: &["1", "2"], year: 2022, writer: "Sol Park", artist: "Sol Park", genre: "Adventure", rating: "Everyone 10+", manga: false, tall: true, summary: "A vertical-scroll journey across a painted continent." },
-    SampleSeries { folder: "Paper Lanterns (2018)", name: "Paper Lanterns", hue: 0.12, issues: &["TPB 1"], year: 2018, writer: "Ines Moreau", artist: "Kai Linden", genre: "Mystery", rating: "Teen", manga: false, tall: false, summary: "A collected edition of the first lantern mysteries." },
+    SampleSeries {
+        folder: "Starlight Rangers (2021)",
+        name: "Starlight Rangers",
+        hue: 0.58,
+        issues: &["1", "2", "3", "4", "5", "6"],
+        year: 2021,
+        writer: "Mara Quill",
+        artist: "Dev Okafor",
+        genre: "Science Fiction, Adventure",
+        rating: "Teen",
+        manga: false,
+        tall: false,
+        summary: "Five cadets patrol the edge of a collapsing nebula.",
+    },
+    SampleSeries {
+        folder: "Moonlit Garden (2019)",
+        name: "Moonlit Garden",
+        hue: 0.83,
+        issues: &["1", "2", "3", "4"],
+        year: 2019,
+        writer: "Aiko Hanabusa",
+        artist: "Aiko Hanabusa",
+        genre: "Fantasy, Slice of Life",
+        rating: "Everyone",
+        manga: true,
+        tall: false,
+        summary: "A gardener tends flowers that only bloom under the moon.",
+    },
+    SampleSeries {
+        folder: "Iron Harbor (2015)",
+        name: "Iron Harbor",
+        hue: 0.05,
+        issues: &["1", "2", "3", "Annual 1"],
+        year: 2015,
+        writer: "R. T. Vance",
+        artist: "Lena Brook",
+        genre: "Crime, Drama",
+        rating: "Mature 17+",
+        manga: false,
+        tall: false,
+        summary: "Dock workers, smugglers and one stubborn detective.",
+    },
+    SampleSeries {
+        folder: "Long Road (2022)",
+        name: "Long Road",
+        hue: 0.33,
+        issues: &["1", "2"],
+        year: 2022,
+        writer: "Sol Park",
+        artist: "Sol Park",
+        genre: "Adventure",
+        rating: "Everyone 10+",
+        manga: false,
+        tall: true,
+        summary: "A vertical-scroll journey across a painted continent.",
+    },
+    SampleSeries {
+        folder: "Paper Lanterns (2018)",
+        name: "Paper Lanterns",
+        hue: 0.12,
+        issues: &["TPB 1"],
+        year: 2018,
+        writer: "Ines Moreau",
+        artist: "Kai Linden",
+        genre: "Mystery",
+        rating: "Teen",
+        manga: false,
+        tall: false,
+        summary: "A collected edition of the first lantern mysteries.",
+    },
 ];
 
 fn pages_for(s: &SampleSeries, seed: u32, count: u32) -> Vec<(String, Vec<u8>)> {
     let (w, h) = if s.tall { (480, 1800) } else { (420, 640) };
     let mut out = Vec::new();
     for p in 0..count {
-        let img = generated_page(w, if p == 0 { 640 } else { h }, (s.hue + seed as f32 * 0.03) % 1.0, seed * 7 + p, p == 0);
+        let img = generated_page(
+            w,
+            if p == 0 { 640 } else { h },
+            (s.hue + seed as f32 * 0.03) % 1.0,
+            seed * 7 + p,
+            p == 0,
+        );
         let jpg = encode_jpeg(&image::DynamicImage::ImageRgba8(img), 80).unwrap_or_default();
         out.push((format!("{:03}.jpg", p + 1), jpg));
     }
@@ -84,13 +155,25 @@ pub fn create(dir: &Path) -> Result<PathBuf, String> {
             if s.name == "Iron Harbor" {
                 ci.set("StoryArc", "Harbor Lights");
             }
-            let count = if s.tall { 6 } else if tpb { 16 } else { 10 };
+            let count = if s.tall {
+                6
+            } else if tpb {
+                16
+            } else {
+                10
+            };
             let mut pages = pages_for(s, (si * 10 + ii) as u32, count);
             if tpb {
                 // A back cover with an ISBN barcode, to show barcode reading.
                 let bc = crate::barcode::render_ean13("9780306406157", 3, 90);
-                let mut back = image::RgbaImage::from_pixel(420, 640, image::Rgba([245, 240, 230, 255]));
-                image::imageops::overlay(&mut back, &image::DynamicImage::ImageLuma8(bc).to_rgba8(), 60, 480);
+                let mut back =
+                    image::RgbaImage::from_pixel(420, 640, image::Rgba([245, 240, 230, 255]));
+                image::imageops::overlay(
+                    &mut back,
+                    &image::DynamicImage::ImageLuma8(bc).to_rgba8(),
+                    60,
+                    480,
+                );
                 pages.push(("999.png".into(), crate::imaging::encode_png(&back)?));
             }
             ci.set("PageCount", pages.len().to_string());
@@ -124,7 +207,13 @@ pub fn create(dir: &Path) -> Result<PathBuf, String> {
                 "Ilse stepped out of the airlock and breathed air that smelled, impossibly, of rain.",
             ]),
         ];
-        formats::epub::write_sample_epub(&ep, "The Quiet Orbit", "Ilse Varga", &chapters, &[("cover.png".to_string(), cover)])?;
+        formats::epub::write_sample_epub(
+            &ep,
+            "The Quiet Orbit",
+            "Ilse Varga",
+            &chapters,
+            &[("cover.png".to_string(), cover)],
+        )?;
     }
     let mobi = novels.join("The Lighthouse Letters (2021).mobi");
     if !mobi.exists() {
@@ -136,7 +225,14 @@ pub fn create(dir: &Path) -> Result<PathBuf, String> {
             "<mbp:pagebreak/><h2>Letter Two</h2><p>The storm came in sideways. I wrote your name on the window and the rain wrote over it.</p>",
             "<p>Come home before the fog does. Yours, M.</p></body></html>"
         );
-        formats::mobi::write_sample_mobi(&mobi, "The Lighthouse Letters", "Mara Kestrel", html, &[cover], true)?;
+        formats::mobi::write_sample_mobi(
+            &mobi,
+            "The Lighthouse Letters",
+            "Mara Kestrel",
+            html,
+            &[cover],
+            true,
+        )?;
     }
     Ok(root)
 }
@@ -147,11 +243,21 @@ mod tests {
     fn sample_library_is_readable() {
         let dir = tempfile::tempdir().unwrap();
         let root = super::create(dir.path()).unwrap();
-        let p = root.join("Moonlit Garden (2019)").join("Moonlit Garden 001 (2019).cbz");
+        let p = root
+            .join("Moonlit Garden (2019)")
+            .join("Moonlit Garden 001 (2019).cbz");
         let mut b = crate::formats::open(&p).unwrap();
         assert_eq!(b.pages().len(), 10);
         assert!(b.entry("ComicInfo.xml").is_some());
-        let mut tpb = crate::formats::open(&root.join("Paper Lanterns (2018)").join("Paper Lanterns TPB (2018).cbz")).unwrap();
-        assert_eq!(crate::barcode::find_isbn_in_book(tpb.as_mut()).as_deref(), Some("9780306406157"));
+        let mut tpb = crate::formats::open(
+            &root
+                .join("Paper Lanterns (2018)")
+                .join("Paper Lanterns TPB (2018).cbz"),
+        )
+        .unwrap();
+        assert_eq!(
+            crate::barcode::find_isbn_in_book(tpb.as_mut()).as_deref(),
+            Some("9780306406157")
+        );
     }
 }

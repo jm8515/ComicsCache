@@ -60,7 +60,11 @@ pub fn from_series(s: &Series) -> SeriesJson {
             publisher: Some(s.publisher.clone()).filter(|x| !x.is_empty()),
             imprint: None,
             name: s.name.clone(),
-            comicid: s.comicvine_id.as_ref().map(|id| id.parse::<i64>().map(serde_json::Value::from).unwrap_or(serde_json::Value::from(id.clone()))),
+            comicid: s.comicvine_id.as_ref().map(|id| {
+                id.parse::<i64>()
+                    .map(serde_json::Value::from)
+                    .unwrap_or(serde_json::Value::from(id.clone()))
+            }),
             year: s.year,
             description_text: Some(s.summary.clone()).filter(|x| !x.is_empty()),
             description_formatted: None,
@@ -71,14 +75,19 @@ pub fn from_series(s: &Series) -> SeriesJson {
             comic_image: None,
             total_issues: s.total_issues,
             publication_run: None,
-            status: Some(if s.status.is_empty() { "Continuing".into() } else { s.status.clone() }),
+            status: Some(if s.status.is_empty() {
+                "Continuing".into()
+            } else {
+                s.status.clone()
+            }),
         },
     }
 }
 
 pub fn write(folder: &Path, s: &Series) -> Result<(), String> {
     let js = serde_json::to_string_pretty(&from_series(s)).map_err(|e| e.to_string())?;
-    std::fs::write(folder.join("series.json"), js).map_err(|e| format!("Couldn't write series.json: {e}"))
+    std::fs::write(folder.join("series.json"), js)
+        .map_err(|e| format!("Couldn't write series.json: {e}"))
 }
 
 pub fn read(folder: &Path) -> Option<SeriesJson> {
@@ -111,10 +120,16 @@ pub fn apply(sj: &SeriesJson, s: &mut Series) {
         s.status = m.status.clone().unwrap_or_default();
     }
     if s.comicvine_id.is_none() {
-        s.comicvine_id = m.comicid.as_ref().map(|v| v.to_string().trim_matches('"').to_string());
+        s.comicvine_id = m
+            .comicid
+            .as_ref()
+            .map(|v| v.to_string().trim_matches('"').to_string());
     }
     if s.age_rating.is_none() {
-        s.age_rating = m.age_rating.as_deref().and_then(crate::models::age_rating_from_text);
+        s.age_rating = m
+            .age_rating
+            .as_deref()
+            .and_then(crate::models::age_rating_from_text);
     }
     if let Some(bt) = &m.booktype {
         s.series_type = match bt.to_ascii_uppercase().as_str() {
@@ -134,7 +149,14 @@ mod tests {
     #[test]
     fn round_trip() {
         let dir = tempfile::tempdir().unwrap();
-        let s = Series { name: "Saga".into(), publisher: "Image".into(), year: Some(2012), comicvine_id: Some("49901".into()), series_type: "tpb".into(), ..Default::default() };
+        let s = Series {
+            name: "Saga".into(),
+            publisher: "Image".into(),
+            year: Some(2012),
+            comicvine_id: Some("49901".into()),
+            series_type: "tpb".into(),
+            ..Default::default()
+        };
         write(dir.path(), &s).unwrap();
         let raw = std::fs::read_to_string(dir.path().join("series.json")).unwrap();
         assert!(raw.contains("\"comicid\": 49901"));

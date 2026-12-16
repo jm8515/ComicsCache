@@ -4,17 +4,24 @@
 use super::Reply;
 
 pub fn index() -> Reply {
-    Reply::text(200, "text/html; charset=utf-8", PAGE.replace("__HELP_URL__", &crate::help::site_url())).with_header("Cache-Control", "no-cache")
+    Reply::text(
+        200,
+        "text/html; charset=utf-8",
+        PAGE.replace("__HELP_URL__", &crate::help::site_url()),
+    )
+    .with_header("Cache-Control", "no-cache")
 }
 
 pub fn admin_js() -> Reply {
-    Reply::text(200, "text/javascript; charset=utf-8", ADMIN_JS.to_string()).with_header("Cache-Control", "no-cache")
+    Reply::text(200, "text/javascript; charset=utf-8", ADMIN_JS.to_string())
+        .with_header("Cache-Control", "no-cache")
 }
 
 const ADMIN_JS: &str = include_str!("web_admin.js");
 
 pub fn lists_js() -> Reply {
-    Reply::text(200, "text/javascript; charset=utf-8", LISTS_JS.to_string()).with_header("Cache-Control", "no-cache")
+    Reply::text(200, "text/javascript; charset=utf-8", LISTS_JS.to_string())
+        .with_header("Cache-Control", "no-cache")
 }
 
 const LISTS_JS: &str = include_str!("web_lists.js");
@@ -32,7 +39,7 @@ header{position:sticky;top:0;z-index:5;display:flex;gap:var(--space-4);align-ite
 header b{font-family:var(--font-display);letter-spacing:var(--tracking-display);font-size:var(--text-2xl);font-weight:400;color:var(--accent-secondary);text-transform:uppercase}
 header input,header select{flex:1;min-width:0;padding:var(--space-3) var(--space-4);border-radius:var(--radius-sm);border:var(--border-thin) solid var(--border-ink);background:var(--surface-card);color:var(--text-primary);font:var(--type-body)}
 header select{flex:0 0 auto}
-button,.btn{background:var(--surface-card);color:var(--text-primary);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-5);cursor:pointer;font-family:var(--font-body);font-weight:600;letter-spacing:var(--tracking-label);font-size:var(--text-sm);text-transform:uppercase;box-shadow:var(--shadow-pop-sm);transition:transform var(--duration-fast) var(--ease-out),box-shadow var(--duration-fast) var(--ease-out)}
+button,.btn{background:var(--surface-card);color:var(--text-primary);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-5);cursor:pointer;font-family:var(--font-display);letter-spacing:var(--tracking-display);font-size:var(--text-lg);text-transform:uppercase;box-shadow:var(--shadow-pop-sm);transition:transform var(--duration-fast) var(--ease-out),box-shadow var(--duration-fast) var(--ease-out)}
 button:hover,.btn:hover{transform:translate(-2px,-2px);box-shadow:var(--shadow-pop)}
 button.primary{background:var(--md-sys-color-primary);color:var(--md-sys-color-on-primary)}
 main{padding:var(--space-7);max-width:var(--content-max);margin:auto}
@@ -66,7 +73,7 @@ header nav{display:flex;gap:var(--space-2);flex-wrap:wrap}header nav a{padding:v
 header nav a:hover{background:var(--md-sys-color-inverse-primary);color:var(--md-sys-color-inverse-on-surface)}
 header nav a.on{background:var(--accent-secondary);color:var(--text-on-yellow)}
 .tabs{display:flex;gap:var(--space-2);flex-wrap:wrap;margin:var(--space-3) 0 var(--space-5);border-bottom:var(--border-base) solid var(--border-ink)}
-.tabs a{padding:var(--space-3) var(--space-5);border:var(--border-base) solid var(--border-ink);border-bottom:0;border-radius:var(--radius-md) var(--radius-md) 0 0;background:var(--surface-sunken);font-family:var(--font-body);font-weight:600;letter-spacing:var(--tracking-label);font-size:var(--text-sm);text-transform:uppercase}
+.tabs a{padding:var(--space-3) var(--space-5);border:var(--border-base) solid var(--border-ink);border-bottom:0;border-radius:var(--radius-md) var(--radius-md) 0 0;background:var(--surface-sunken);font-family:var(--font-display);letter-spacing:var(--tracking-display);font-size:var(--text-lg);text-transform:uppercase}
 .tabs a.on{background:var(--accent-secondary);color:var(--text-on-yellow)}
 .panel{background:var(--surface-card);border:var(--border-base) solid var(--border-ink);border-radius:var(--radius-sm);box-shadow:var(--shadow-pop);padding:var(--space-5);margin:var(--space-5) 0}
 .frow{display:grid;grid-template-columns:minmax(140px,240px) 1fr;gap:var(--space-2) var(--space-5);align-items:start;padding:var(--space-3) 0;border-bottom:1px solid var(--border-soft)}
@@ -287,14 +294,22 @@ pub fn design_system(path: &str) -> Option<Reply> {
     let (ct, body) = match path {
         "css/index.css" => ("text/css; charset=utf-8", DS_INDEX_CSS),
         "css/tokens.css" => ("text/css; charset=utf-8", crate::design::TOKENS_CSS),
-        "css/comidex.css" => return Some(Reply::text(200, "text/css; charset=utf-8", local_comidex_css()).with_header("Cache-Control", "max-age=3600")),
+        "css/comidex.css" => {
+            return Some(
+                Reply::text(200, "text/css; charset=utf-8", local_comidex_css())
+                    .with_header("Cache-Control", "max-age=3600"),
+            )
+        }
         "theme.js" => ("text/javascript; charset=utf-8", DS_THEME_JS),
         "fonts/fonts.css" => ("text/css; charset=utf-8", FONTS_CSS),
         "icons/lucide.css" => ("text/css; charset=utf-8", LUCIDE_CSS),
         _ => {
             // The font and icon files never change for a given name, so browsers may keep them for a year.
             let (_, bytes) = WEB_FONTS.iter().find(|(name, _)| *name == path)?;
-            return Some(Reply::bytes(200, "font/woff2", bytes.to_vec()).with_header("Cache-Control", "max-age=31536000, immutable"));
+            return Some(
+                Reply::bytes(200, "font/woff2", bytes.to_vec())
+                    .with_header("Cache-Control", "max-age=31536000, immutable"),
+            );
         }
     };
     Some(Reply::text(200, ct, body.to_string()).with_header("Cache-Control", "max-age=3600"))
@@ -311,7 +326,11 @@ pub fn local_comidex_css() -> String {
 pub fn localise_comidex_css(css: &str) -> String {
     css.lines()
         .map(|line| {
-            let url = line.trim().strip_prefix(r#"@import url(""#).and_then(|l| l.strip_suffix(r#"");"#)).unwrap_or("");
+            let url = line
+                .trim()
+                .strip_prefix(r#"@import url(""#)
+                .and_then(|l| l.strip_suffix(r#"");"#))
+                .unwrap_or("");
             if url.starts_with("https://fonts.googleapis.com/") {
                 r#"@import url("../fonts/fonts.css");"#
             } else if url.starts_with("https://unpkg.com/lucide-static@") {
@@ -338,12 +357,23 @@ macro_rules! web_fonts {
 
 /// The woff2 files fonts.css and lucide.css name, served at `/design-system/<dir>/<file>`.
 const WEB_FONTS: &[(&str, &[u8])] = web_fonts![
-    "fonts" / "archivo-400-latin.woff2", "fonts" / "archivo-400-latin-ext.woff2", "fonts" / "archivo-400-vietnamese.woff2",
-    "fonts" / "archivo-italic-400-latin.woff2", "fonts" / "archivo-italic-400-latin-ext.woff2", "fonts" / "archivo-italic-400-vietnamese.woff2",
-    "fonts" / "bangers-400-latin.woff2", "fonts" / "bangers-400-latin-ext.woff2", "fonts" / "bangers-400-vietnamese.woff2",
-    "fonts" / "comic-neue-400-latin.woff2", "fonts" / "comic-neue-700-latin.woff2",
-    "fonts" / "space-mono-400-latin.woff2", "fonts" / "space-mono-400-latin-ext.woff2", "fonts" / "space-mono-400-vietnamese.woff2",
-    "fonts" / "space-mono-700-latin.woff2", "fonts" / "space-mono-700-latin-ext.woff2", "fonts" / "space-mono-700-vietnamese.woff2",
+    "fonts" / "archivo-400-latin.woff2",
+    "fonts" / "archivo-400-latin-ext.woff2",
+    "fonts" / "archivo-400-vietnamese.woff2",
+    "fonts" / "archivo-italic-400-latin.woff2",
+    "fonts" / "archivo-italic-400-latin-ext.woff2",
+    "fonts" / "archivo-italic-400-vietnamese.woff2",
+    "fonts" / "bangers-400-latin.woff2",
+    "fonts" / "bangers-400-latin-ext.woff2",
+    "fonts" / "bangers-400-vietnamese.woff2",
+    "fonts" / "comic-neue-400-latin.woff2",
+    "fonts" / "comic-neue-700-latin.woff2",
+    "fonts" / "space-mono-400-latin.woff2",
+    "fonts" / "space-mono-400-latin-ext.woff2",
+    "fonts" / "space-mono-400-vietnamese.woff2",
+    "fonts" / "space-mono-700-latin.woff2",
+    "fonts" / "space-mono-700-latin-ext.woff2",
+    "fonts" / "space-mono-700-vietnamese.woff2",
     "icons" / "lucide.woff2",
 ];
 
@@ -351,7 +381,12 @@ const WEB_FONTS: &[(&str, &[u8])] = web_fonts![
 mod tests {
     #[test]
     fn serves_the_design_system_and_no_raw_colours() {
-        for f in ["css/index.css", "css/tokens.css", "css/comidex.css", "theme.js"] {
+        for f in [
+            "css/index.css",
+            "css/tokens.css",
+            "css/comidex.css",
+            "theme.js",
+        ] {
             assert!(super::design_system(f).is_some(), "{f}");
         }
         assert!(super::design_system("../Cargo.toml").is_none());
@@ -361,14 +396,25 @@ mod tests {
     fn fonts_and_icons_are_served_locally() {
         // Blockers and offline servers drop Google Fonts and unpkg, so every font comes from ComicsCache itself.
         let css = super::local_comidex_css();
-        assert!(!css.contains("fonts.googleapis.com") && !css.contains("unpkg.com"), "remote @import left in comidex.css");
-        assert!(css.contains(r#"@import url("../fonts/fonts.css");"#) && css.contains(r#"@import url("../icons/lucide.css");"#));
+        assert!(
+            !css.contains("fonts.googleapis.com") && !css.contains("unpkg.com"),
+            "remote @import left in comidex.css"
+        );
+        assert!(
+            css.contains(r#"@import url("../fonts/fonts.css");"#)
+                && css.contains(r#"@import url("../icons/lucide.css");"#)
+        );
         // Every file the two stylesheets name is served, and is a real woff2 file.
         for (dir, sheet) in [("fonts", super::FONTS_CSS), ("icons", super::LUCIDE_CSS)] {
-            let names: Vec<&str> = sheet.split("url(").skip(1).map(|u| u.split(')').next().unwrap().trim_matches(['"', '\''])).collect();
+            let names: Vec<&str> = sheet
+                .split("url(")
+                .skip(1)
+                .map(|u| u.split(')').next().unwrap().trim_matches(['"', '\'']))
+                .collect();
             assert!(!names.is_empty(), "{dir}");
             for name in names {
-                let r = super::design_system(&format!("{dir}/{name}")).unwrap_or_else(|| panic!("{dir}/{name} not served"));
+                let r = super::design_system(&format!("{dir}/{name}"))
+                    .unwrap_or_else(|| panic!("{dir}/{name} not served"));
                 assert_eq!(r.content_type, "font/woff2");
             }
         }
@@ -379,8 +425,17 @@ mod tests {
             assert!(super::design_system(f).is_some(), "{f}");
         }
         assert!(super::design_system("fonts/../../Cargo.toml").is_none());
-        let style = &super::PAGE[super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
-        assert!(!style.contains('#') || !style.chars().collect::<Vec<_>>().windows(4).any(|w| w[0] == '#' && w[1..].iter().all(|c| c.is_ascii_hexdigit())), "raw hex colour in page CSS");
+        let style = &super::PAGE
+            [super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
+        assert!(
+            !style.contains('#')
+                || !style
+                    .chars()
+                    .collect::<Vec<_>>()
+                    .windows(4)
+                    .any(|w| w[0] == '#' && w[1..].iter().all(|c| c.is_ascii_hexdigit())),
+            "raw hex colour in page CSS"
+        );
     }
 
     #[test]
@@ -388,23 +443,50 @@ mod tests {
         // The header's theme picker inherited the chrome's light text, and the browser drew its open list and
         // chosen option in system colours: in Noir the chosen option was unreadable. Options now use the
         // card surface, and the chosen one the yellow highlight with its ink text.
-        let style = &super::PAGE[super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
-        let rule = |sel: &str| style.split(&format!("{sel}{{")).nth(1).map(|r| r.split('}').next().unwrap().to_string()).unwrap_or_default();
-        assert!(rule(".cdx-theme select").contains("color:var(--text-primary)"), "{style}");
+        let style = &super::PAGE
+            [super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
+        let rule = |sel: &str| {
+            style
+                .split(&format!("{sel}{{"))
+                .nth(1)
+                .map(|r| r.split('}').next().unwrap().to_string())
+                .unwrap_or_default()
+        };
+        assert!(
+            rule(".cdx-theme select").contains("color:var(--text-primary)"),
+            "{style}"
+        );
         assert!(rule(".cdx-theme select").contains("background:var(--surface-card)"));
         assert!(rule("option").contains("color:var(--text-primary)"));
         let checked = rule("option:checked");
-        assert!(checked.contains("background:var(--accent-secondary)") && checked.contains("color:var(--text-on-yellow)"), "{checked}");
+        assert!(
+            checked.contains("background:var(--accent-secondary)")
+                && checked.contains("color:var(--text-on-yellow)"),
+            "{checked}"
+        );
     }
 
     #[test]
     fn secret_fields_have_an_eye_button_and_never_block_paste() {
         let js = super::ADMIN_JS;
-        let field_html = js.lines().find(|l| l.contains("f.kind == 'secret') input =")).unwrap();
-        assert!(field_html.contains("class=secret") && field_html.contains("onclick=\"reveal(this)\"") && field_html.contains("icon-eye"), "{field_html}");
+        let field_html = js
+            .lines()
+            .find(|l| l.contains("f.kind == 'secret') input ="))
+            .unwrap();
+        assert!(
+            field_html.contains("class=secret")
+                && field_html.contains("onclick=\"reveal(this)\"")
+                && field_html.contains("icon-eye"),
+            "{field_html}"
+        );
         assert!(js.contains("function reveal(b)") && js.contains("icon-eye-off"));
         for page in [js, super::PAGE] {
-            assert!(!page.contains("onpaste") && !page.contains("'paste'") && !page.contains("\"paste\""), "something handles paste");
+            assert!(
+                !page.contains("onpaste")
+                    && !page.contains("'paste'")
+                    && !page.contains("\"paste\""),
+                "something handles paste"
+            );
         }
     }
 
@@ -412,17 +494,40 @@ mod tests {
     fn header_text_reads_on_the_ink_chrome() {
         // ComiDex: text on the sidebar/top chrome is paper-50; text-inverse is near-black in the ink
         // themes (Noir, Knight, Wildcard, Tycoon) and vanished on the black header.
-        let style = &super::PAGE[super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
-        let header = style.split("header{").nth(1).unwrap().split('}').next().unwrap();
-        assert!(header.contains(&format!("color:var(--{})", crate::design::CHROME_TEXT)), "{header}");
-        assert!(!style.contains("color:var(--text-inverse)"), "text-inverse used on chrome");
+        let style = &super::PAGE
+            [super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
+        let header = style
+            .split("header{")
+            .nth(1)
+            .unwrap()
+            .split('}')
+            .next()
+            .unwrap();
+        assert!(
+            header.contains(&format!("color:var(--{})", crate::design::CHROME_TEXT)),
+            "{header}"
+        );
+        assert!(
+            !style.contains("color:var(--text-inverse)"),
+            "text-inverse used on chrome"
+        );
     }
 
     #[test]
     fn the_reader_offers_full_screen_and_book_layouts() {
         // Full screen (with the Safari prefix), the comic "Book" mode, EPUB "Book pages" in columns,
         // tablet detection for the default, and the spread logic.
-        for needle in ["requestFullscreen", "webkitRequestFullscreen", "value='book'", "Book (two pages in landscape)", "Book pages", "column-fill:auto", "(pointer:coarse)", "function spread(", "function elayout("] {
+        for needle in [
+            "requestFullscreen",
+            "webkitRequestFullscreen",
+            "value='book'",
+            "Book (two pages in landscape)",
+            "Book pages",
+            "column-fill:auto",
+            "(pointer:coarse)",
+            "function spread(",
+            "function elayout(",
+        ] {
             assert!(super::PAGE.contains(needle), "{needle}");
         }
     }

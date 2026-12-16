@@ -239,6 +239,9 @@ mod tests {
         let s = super::spec();
         assert_eq!(s["openapi"], "3.0.3");
         assert!(s["paths"]["/api/v2/books/{id}/pages/{n}"]["get"].is_object());
-        assert!(s["paths"]["/api/v2/series"]["get"]["summary"].as_str().unwrap().contains("read_status"));
+        assert!(s["paths"]["/api/v2/series"]["get"]["summary"]
+            .as_str()
+            .unwrap()
+            .contains("read_status"));
     }
 }

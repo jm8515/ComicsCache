@@ -198,7 +198,7 @@ remembers its own choice). The reader stays dark in every theme. Text on the ink
 ComiDex `paper-50`, so it stays readable in the dark themes (Noir, Knight, Wildcard, Tycoon, Sovereign, Snikt, Devourer, Sentinel and Hardboiled) too. In an open
 dropdown, the chosen option sits on the yellow highlight in ink text in every theme, on the desktop and on the web.
 
-The ComiDex fonts (Bangers for headings and the logo, Archivo SemiBold for button labels, Archivo for text, Space Mono
+The ComiDex fonts (Bangers for headings and the logo, Archivo SemiBold for small button labels, Archivo for text, Space Mono
 for numbers and paths) and the
 Lucide icons are built into the program, so nothing needs installing. The desktop window draws with them directly
 (on Windows and Linux alike), and the web app and the website serve their own copies instead of loading them from
@@ -206,8 +206,8 @@ Google Fonts, so they still show offline, in Docker without internet access, and
 Fonts (uBlock Origin, Brave, Helium). The files and their licences (SIL OFL 1.1 and ISC) are in `assets/`.
 
 Every action is a ComiDex button, never a bare text link: a chunky ink border, a hard ink shadow that grows
-when you hover and drops when you press, and uppercase labels in Archivo SemiBold (ComiDex's label style, lighter
-and easier to read at button sizes than Bangers). There are five kinds, the same on every
+when you hover and drops when you press, and uppercase labels in Bangers. Small buttons (rows, toolbars, table cells) use Archivo SemiBold
+instead, ComiDex's label style, because Bangers is hard to read that small. There are five kinds, the same on every
 platform: **primary** (red, the one main action of a screen), **secondary** (yellow, also used while jobs are
 running), **outline** (paper, the everyday button), **ink** (black) and **ghost** (no border). In the desktop
 code they are `DexButton` in `src/ui/buttons.rs`; on Android, `DexButton` in `ui/theme/DexButton.kt`; the web

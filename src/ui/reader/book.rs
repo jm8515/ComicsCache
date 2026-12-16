@@ -11,9 +11,19 @@ use std::ops::Range;
 #[derive(Clone, Debug, PartialEq)]
 enum Item {
     /// One line of text, as the paragraph wrapped it.
-    Line { text: String, size: f32, line: f32, h: f32 },
-    Image { path: String, size: Vec2 },
-    Rule { h: f32 },
+    Line {
+        text: String,
+        size: f32,
+        line: f32,
+        h: f32,
+    },
+    Image {
+        path: String,
+        size: Vec2,
+    },
+    Rule {
+        h: f32,
+    },
     /// Space between paragraphs; dropped at the top of a page.
     Gap(f32),
 }
@@ -140,16 +150,40 @@ pub fn shows_two(area: Vec2, font: f32) -> bool {
     area.x > area.y && area.x >= font * 34.0
 }
 
-fn layout_items(ui: &egui::Ui, blocks: &[Block], font: f32, width: f32, page_h: f32, images: &HashMap<String, Option<TextureHandle>>) -> (Vec<Item>, Vec<bool>) {
+fn layout_items(
+    ui: &egui::Ui,
+    blocks: &[Block],
+    font: f32,
+    width: f32,
+    page_h: f32,
+    images: &HashMap<String, Option<TextureHandle>>,
+) -> (Vec<Item>, Vec<bool>) {
     let mut items = Vec::new();
     let mut keep = Vec::new();
-    let lines = |text: &str, size: f32, line: f32, heading: bool, items: &mut Vec<Item>, keep: &mut Vec<bool>| {
-        let mut job = LayoutJob::single_section(text.to_string(), TextFormat { font_id: FontId::proportional(size), line_height: Some(line), ..Default::default() });
+    let lines = |text: &str,
+                 size: f32,
+                 line: f32,
+                 heading: bool,
+                 items: &mut Vec<Item>,
+                 keep: &mut Vec<bool>| {
+        let mut job = LayoutJob::single_section(
+            text.to_string(),
+            TextFormat {
+                font_id: FontId::proportional(size),
+                line_height: Some(line),
+                ..Default::default()
+            },
+        );
         job.wrap.max_width = width;
         let galley = ui.ctx().fonts_mut(|f| f.layout_job(job));
         for row in &galley.rows {
             let t: String = row.glyphs.iter().map(|g| g.chr).collect();
-            items.push(Item::Line { text: t, size, line, h: row.rect().height().max(1.0) });
+            items.push(Item::Line {
+                text: t,
+                size,
+                line,
+                h: row.rect().height().max(1.0),
+            });
             keep.push(heading);
         }
     };
@@ -179,7 +213,10 @@ fn layout_items(ui: &egui::Ui, blocks: &[Block], font: f32, width: f32, page_h: 
                     if size.y > page_h {
                         size *= page_h / size.y;
                     }
-                    items.push(Item::Image { path: path.clone(), size });
+                    items.push(Item::Image {
+                        path: path.clone(),
+                        size,
+                    });
                     keep.push(false);
                     items.push(Item::Gap(font * 0.5));
                     keep.push(false);
@@ -193,24 +230,53 @@ fn layout_items(ui: &egui::Ui, blocks: &[Block], font: f32, width: f32, page_h: 
 /// Draws the current spread and handles clicks on it (left third back, right third forward, middle
 /// shows or hides the bars).
 #[allow(clippy::too_many_arguments)]
-pub fn show(ui: &mut egui::Ui, bv: &mut BookView, chapter: usize, blocks: &[Block], font: f32, fg: Color32, muted: Color32, images: &HashMap<String, Option<TextureHandle>>) -> Turn {
+pub fn show(
+    ui: &mut egui::Ui,
+    bv: &mut BookView,
+    chapter: usize,
+    blocks: &[Block],
+    font: f32,
+    fg: Color32,
+    muted: Color32,
+    images: &HashMap<String, Option<TextureHandle>>,
+) -> Turn {
     let full = ui.max_rect();
-    let margin = Vec2::new((full.width() * 0.04).clamp(16.0, 56.0), (full.height() * 0.05).clamp(16.0, 48.0));
+    let margin = Vec2::new(
+        (full.width() * 0.04).clamp(16.0, 56.0),
+        (full.height() * 0.05).clamp(16.0, 48.0),
+    );
     let footer = font * 1.6;
     let two = shows_two(full.size(), font);
     let gap = margin.x * 1.5;
-    let page_w = if two { ((full.width() - margin.x * 2.0 - gap) / 2.0).min(font * 40.0) } else { (full.width() - margin.x * 2.0).min(font * 40.0) };
+    let page_w = if two {
+        ((full.width() - margin.x * 2.0 - gap) / 2.0).min(font * 40.0)
+    } else {
+        (full.width() - margin.x * 2.0).min(font * 40.0)
+    };
     let page_h = (full.height() - margin.y * 2.0 - footer).max(font * 3.0);
-    let key = (chapter, font.to_bits(), page_w.round() as u32, page_h.round() as u32);
+    let key = (
+        chapter,
+        font.to_bits(),
+        page_w.round() as u32,
+        page_h.round() as u32,
+    );
     if bv.key != Some(key) {
         // Keep the reading place when the window or font changes: same share of the chapter.
-        let share = if bv.key.map(|k| k.0) == Some(chapter) && !bv.pages.is_empty() { bv.page as f32 / bv.pages.len() as f32 } else { 0.0 };
+        let share = if bv.key.map(|k| k.0) == Some(chapter) && !bv.pages.is_empty() {
+            bv.page as f32 / bv.pages.len() as f32
+        } else {
+            0.0
+        };
         let (items, keep) = layout_items(ui, blocks, font, page_w, page_h, images);
         let heights: Vec<f32> = items.iter().map(Item::height).collect();
         let gaps: Vec<bool> = items.iter().map(|i| matches!(i, Item::Gap(_))).collect();
         bv.pages = paginate(&heights, &gaps, &keep, page_h);
         bv.items = items;
-        bv.page = if bv.start_at_end { bv.pages.len().saturating_sub(1) } else { (share * bv.pages.len() as f32).round() as usize };
+        bv.page = if bv.start_at_end {
+            bv.pages.len().saturating_sub(1)
+        } else {
+            (share * bv.pages.len() as f32).round() as usize
+        };
         bv.start_at_end = false;
         bv.key = Some(key);
     }
@@ -225,37 +291,69 @@ pub fn show(ui: &mut egui::Ui, bv: &mut BookView, chapter: usize, blocks: &[Bloc
     let painter = ui.painter();
     for s in 0..bv.per_spread() {
         let p = bv.page + s;
-        let Some(range) = bv.pages.get(p).cloned() else { continue };
+        let Some(range) = bv.pages.get(p).cloned() else {
+            continue;
+        };
         let x = left + s as f32 * (page_w + gap);
         let mut y = top;
         for item in &bv.items[range] {
             match item {
-                Item::Line { text, size, line, h } => {
-                    let job = LayoutJob::single_section(text.clone(), TextFormat { font_id: FontId::proportional(*size), line_height: Some(*line), color: fg, ..Default::default() });
+                Item::Line {
+                    text,
+                    size,
+                    line,
+                    h,
+                } => {
+                    let job = LayoutJob::single_section(
+                        text.clone(),
+                        TextFormat {
+                            font_id: FontId::proportional(*size),
+                            line_height: Some(*line),
+                            color: fg,
+                            ..Default::default()
+                        },
+                    );
                     let galley = painter.fonts_mut(|f| f.layout_job(job));
                     painter.galley(Pos2::new(x, y), galley, fg);
                     y += h;
                 }
                 Item::Image { path, size } => {
                     if let Some(Some(tex)) = images.get(path) {
-                        let r = Rect::from_min_size(Pos2::new(x + (page_w - size.x) / 2.0, y), *size);
-                        egui::Image::new(egui::load::SizedTexture::new(tex.id(), *size)).paint_at(ui, r);
+                        let r =
+                            Rect::from_min_size(Pos2::new(x + (page_w - size.x) / 2.0, y), *size);
+                        egui::Image::new(egui::load::SizedTexture::new(tex.id(), *size))
+                            .paint_at(ui, r);
                     }
                     y += size.y;
                 }
                 Item::Rule { h } => {
                     let mid = y + h / 2.0;
-                    painter.line_segment([Pos2::new(x + page_w * 0.3, mid), Pos2::new(x + page_w * 0.7, mid)], Stroke::new(1.0_f32, muted));
+                    painter.line_segment(
+                        [
+                            Pos2::new(x + page_w * 0.3, mid),
+                            Pos2::new(x + page_w * 0.7, mid),
+                        ],
+                        Stroke::new(1.0_f32, muted),
+                    );
                     y += h;
                 }
                 Item::Gap(h) => y += h,
             }
         }
-        painter.text(Pos2::new(x + page_w / 2.0, full.bottom() - margin.y), egui::Align2::CENTER_BOTTOM, format!("{}", p + 1), FontId::proportional(font * 0.75), muted);
+        painter.text(
+            Pos2::new(x + page_w / 2.0, full.bottom() - margin.y),
+            egui::Align2::CENTER_BOTTOM,
+            format!("{}", p + 1),
+            FontId::proportional(font * 0.75),
+            muted,
+        );
     }
     if two {
         let spine = left + page_w + gap / 2.0;
-        painter.line_segment([Pos2::new(spine, top), Pos2::new(spine, top + page_h)], Stroke::new(1.0_f32, muted.gamma_multiply(0.35)));
+        painter.line_segment(
+            [Pos2::new(spine, top), Pos2::new(spine, top + page_h)],
+            Stroke::new(1.0_f32, muted.gamma_multiply(0.35)),
+        );
     }
     let resp = ui.allocate_rect(full, egui::Sense::click());
     if resp.clicked() {
@@ -298,13 +396,20 @@ mod tests {
 
     #[test]
     fn tall_items_get_a_page_of_their_own_and_empty_chapters_one_page() {
-        assert_eq!(paginate(&[150.0, 20.0], &[false, false], &[false, false], 100.0), vec![0..1, 1..2]);
+        assert_eq!(
+            paginate(&[150.0, 20.0], &[false, false], &[false, false], 100.0),
+            vec![0..1, 1..2]
+        );
         assert_eq!(paginate(&[], &[], &[], 100.0), vec![0..0]);
     }
 
     #[test]
     fn turning_moves_a_whole_spread_and_asks_for_chapters_at_the_edges() {
-        let mut bv = BookView { pages: vec![0..1, 1..2, 2..3, 3..4, 4..5], two: true, ..Default::default() };
+        let mut bv = BookView {
+            pages: vec![0..1, 1..2, 2..3, 3..4, 4..5],
+            two: true,
+            ..Default::default()
+        };
         assert_eq!(bv.label(), "1–2 / 5");
         assert_eq!(bv.turn(true), Turn::Stay);
         assert_eq!(bv.page, 2);

@@ -11,7 +11,8 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 fn id(s: &str) -> Result<i64, Reply> {
-    s.parse().map_err(|_| Reply::error(400, "Expected a numeric id"))
+    s.parse()
+        .map_err(|_| Reply::error(400, "Expected a numeric id"))
 }
 
 fn page_params(req: &Req) -> (i64, i64) {
@@ -21,7 +22,9 @@ fn page_params(req: &Req) -> (i64, i64) {
 }
 
 fn paged(items: Value, total: i64, page: i64, size: i64) -> Reply {
-    Reply::json(&json!({"items": items, "total": total, "page": page, "size": size, "pages": (total + size - 1) / size}))
+    Reply::json(
+        &json!({"items": items, "total": total, "page": page, "size": size, "pages": (total + size - 1) / size}),
+    )
 }
 
 fn read_status(s: Option<&str>) -> ReadStatus {
@@ -53,7 +56,9 @@ pub fn visible_book(req: &Req, book_id: i64) -> Result<BookCard, Reply> {
 
 pub fn visible_series(req: &Req, series_id: i64) -> Result<Series, Reply> {
     let access = req.access()?;
-    let s = repo::series(&req.core.db, series_id).map_err(db_err)?.ok_or_else(Reply::not_found)?;
+    let s = repo::series(&req.core.db, series_id)
+        .map_err(db_err)?
+        .ok_or_else(Reply::not_found)?;
     if repo::series_visible(&req.core.db, &access, series_id) {
         Ok(s)
     } else {
@@ -62,17 +67,26 @@ pub fn visible_series(req: &Req, series_id: i64) -> Result<Series, Reply> {
 }
 
 pub fn page_reply(req: &Req, book: &Book, index: usize, force: Option<&str>) -> Handled {
-    let bytes = super::with_book_source(book.id, &book.path, |src| src.page(index)).map_err(|e| Reply::error(404, &e))?.map_err(|e| Reply::error(404, &e))?;
+    let bytes = super::with_book_source(book.id, &book.path, |src| src.page(index))
+        .map_err(|e| Reply::error(404, &e))?
+        .map_err(|e| Reply::error(404, &e))?;
     let (out, mime) = match force {
         Some("png") => {
             let img = crate::imaging::decode(&bytes).map_err(|e| Reply::error(415, &e))?;
-            (crate::imaging::encode_png(&img.to_rgba8()).map_err(db_err)?, "image/png")
+            (
+                crate::imaging::encode_png(&img.to_rgba8()).map_err(db_err)?,
+                "image/png",
+            )
         }
         Some("jpeg") => {
             let img = crate::imaging::decode(&bytes).map_err(|e| Reply::error(415, &e))?;
-            (crate::imaging::encode_jpeg(&img, 90).map_err(db_err)?, "image/jpeg")
+            (
+                crate::imaging::encode_jpeg(&img, 90).map_err(db_err)?,
+                "image/jpeg",
+            )
         }
-        _ => crate::imaging::browser_safe(bytes, req.accepts_webp()).map_err(|e| Reply::error(415, &e))?,
+        _ => crate::imaging::browser_safe(bytes, req.accepts_webp())
+            .map_err(|e| Reply::error(415, &e))?,
     };
     Ok(Reply::bytes(200, mime, out).with_header("Cache-Control", "private, max-age=86400"))
 }
@@ -81,19 +95,31 @@ pub fn thumb_reply(core: &Core, book_id: Option<i64>, series_id: Option<i64>) ->
     if let Some(sid) = series_id {
         let p = crate::imaging::series_thumb_path(&core.data_dir, sid);
         if p.exists() {
-            return Ok(Reply::file(&p, "image/jpeg", None).with_header("Cache-Control", "private, max-age=3600"));
+            return Ok(Reply::file(&p, "image/jpeg", None)
+                .with_header("Cache-Control", "private, max-age=3600"));
         }
     }
     let bid = book_id.ok_or_else(Reply::not_found)?;
     let p = crate::imaging::book_thumb_path(&core.data_dir, bid);
     if !p.exists() {
         let b = repo::book(&core.db, bid).ok_or_else(Reply::not_found)?;
-        if let (Some(lib), Ok(mut src)) = (repo::library(&core.db, b.library_id), crate::formats::open(Path::new(&b.path))) {
-            crate::scanner::make_book_thumbnail(core, &lib, bid, Path::new(&b.path), src.as_mut(), false);
+        if let (Some(lib), Ok(mut src)) = (
+            repo::library(&core.db, b.library_id),
+            crate::formats::open(Path::new(&b.path)),
+        ) {
+            crate::scanner::make_book_thumbnail(
+                core,
+                &lib,
+                bid,
+                Path::new(&b.path),
+                src.as_mut(),
+                false,
+            );
         }
     }
     if p.exists() {
-        Ok(Reply::file(&p, "image/jpeg", None).with_header("Cache-Control", "private, max-age=3600"))
+        Ok(Reply::file(&p, "image/jpeg", None)
+            .with_header("Cache-Control", "private, max-age=3600"))
     } else {
         Err(Reply::not_found())
     }
@@ -107,26 +133,42 @@ pub fn zip_download(core: &Core, name: &str, books: &[Book]) -> Handled {
     // Clean downloads older than an hour.
     if let Ok(rd) = std::fs::read_dir(&tmp) {
         for e in rd.flatten() {
-            if e.metadata().and_then(|m| m.modified()).map(|t| t.elapsed().unwrap_or_default().as_secs() > 3600).unwrap_or(false) {
+            if e.metadata()
+                .and_then(|m| m.modified())
+                .map(|t| t.elapsed().unwrap_or_default().as_secs() > 3600)
+                .unwrap_or(false)
+            {
                 let _ = std::fs::remove_file(e.path());
             }
         }
     }
     let safe = crate::naming::sanitize_path_component(name);
-    let path = tmp.join(format!("{}-{}.zip", safe, chrono::Utc::now().timestamp_millis()));
+    let path = tmp.join(format!(
+        "{}-{}.zip",
+        safe,
+        chrono::Utc::now().timestamp_millis()
+    ));
     {
         let f = std::fs::File::create(&path).map_err(db_err)?;
         let mut z = zip::ZipWriter::new(f);
-        let opt = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored).large_file(true);
+        let opt = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored)
+            .large_file(true);
         for b in books {
-            let Ok(mut src) = std::fs::File::open(&b.path) else { continue };
+            let Ok(mut src) = std::fs::File::open(&b.path) else {
+                continue;
+            };
             z.start_file(&b.file_name, opt).map_err(db_err)?;
             std::io::copy(&mut src, &mut z).map_err(db_err)?;
         }
         z.flush().map_err(db_err)?;
         z.finish().map_err(db_err)?;
     }
-    Ok(Reply::file(&path, "application/zip", Some(&format!("{safe}.zip"))))
+    Ok(Reply::file(
+        &path,
+        "application/zip",
+        Some(&format!("{safe}.zip")),
+    ))
 }
 
 fn user_json(u: &User) -> Value {
@@ -134,7 +176,11 @@ fn user_json(u: &User) -> Value {
 }
 
 /// One hide/allow rule for the admin screens, with a readable label and where it comes from.
-fn rule_json(db: &crate::db::Db, r: &groups::Rule, group_names: &std::collections::HashMap<i64, String>) -> Value {
+fn rule_json(
+    db: &crate::db::Db,
+    r: &groups::Rule,
+    group_names: &std::collections::HashMap<i64, String>,
+) -> Value {
     json!({
         "id": r.id,
         "effect": r.effect.key(),
@@ -148,25 +194,42 @@ fn rule_json(db: &crate::db::Db, r: &groups::Rule, group_names: &std::collection
 }
 
 fn group_names(db: &crate::db::Db) -> std::collections::HashMap<i64, String> {
-    groups::list_groups(db).into_iter().map(|g| (g.id, g.name)).collect()
+    groups::list_groups(db)
+        .into_iter()
+        .map(|g| (g.id, g.name))
+        .collect()
 }
 
 /// A user as the admin screens see them: their details plus every rule that applies to them.
 /// Only admins get this, since a rule's label names the hidden content.
-fn admin_user_json(db: &crate::db::Db, u: &User, names: &std::collections::HashMap<i64, String>) -> Value {
+fn admin_user_json(
+    db: &crate::db::Db,
+    u: &User,
+    names: &std::collections::HashMap<i64, String>,
+) -> Value {
     let mut v = user_json(u);
-    v["rules"] = json!(u.rules.iter().map(|r| rule_json(db, r, names)).collect::<Vec<_>>());
+    v["rules"] = json!(u
+        .rules
+        .iter()
+        .map(|r| rule_json(db, r, names))
+        .collect::<Vec<_>>());
     v
 }
 
-fn group_json(db: &crate::db::Db, g: &groups::Group, names: &std::collections::HashMap<i64, String>) -> Value {
+fn group_json(
+    db: &crate::db::Db,
+    g: &groups::Group,
+    names: &std::collections::HashMap<i64, String>,
+) -> Value {
     json!({"id": g.id, "name": g.name, "description": g.description, "member_ids": g.member_ids, "rules": g.rules.iter().map(|r| rule_json(db, r, names)).collect::<Vec<_>>()})
 }
 
 /// Reads `{effect, field, value}` from a request body.
 fn rule_body(b: &Value) -> Result<(RuleEffect, RuleField, String), Reply> {
-    let effect = RuleEffect::parse(b["effect"].as_str().unwrap_or("")).ok_or_else(|| bad("effect must be \"hide\" or \"allow\""))?;
-    let field = RuleField::parse(b["field"].as_str().unwrap_or("")).ok_or_else(|| bad("Unknown field; see GET /api/v2/access/options"))?;
+    let effect = RuleEffect::parse(b["effect"].as_str().unwrap_or(""))
+        .ok_or_else(|| bad("effect must be \"hide\" or \"allow\""))?;
+    let field = RuleField::parse(b["field"].as_str().unwrap_or(""))
+        .ok_or_else(|| bad("Unknown field; see GET /api/v2/access/options"))?;
     let value = match &b["value"] {
         Value::String(s) => s.clone(),
         Value::Number(n) => n.to_string(),
@@ -176,7 +239,8 @@ fn rule_body(b: &Value) -> Result<(RuleEffect, RuleField, String), Reply> {
 }
 
 fn ids(v: &Value) -> Option<Vec<i64>> {
-    v.as_array().map(|a| a.iter().filter_map(|x| x.as_i64()).collect())
+    v.as_array()
+        .map(|a| a.iter().filter_map(|x| x.as_i64()).collect())
 }
 
 fn jobs_json(core: &Core) -> Value {
@@ -195,17 +259,35 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         // ------------------------------------------------ auth
         ("POST", ["login"]) => {
             let b = req.json()?;
-            let (u, p) = (s_str(&b, "username").unwrap_or_default(), s_str(&b, "password").unwrap_or_default());
+            let (u, p) = (
+                s_str(&b, "username").unwrap_or_default(),
+                s_str(&b, "password").unwrap_or_default(),
+            );
             let remember = b["remember"].as_bool().unwrap_or(false);
-            let user = auth::login(db, &u, &p).ok_or_else(|| Reply::error(401, "Wrong username or password"))?;
+            let user = auth::login(db, &u, &p)
+                .ok_or_else(|| Reply::error(401, "Wrong username or password"))?;
             let st = core.settings();
-            let token = auth::create_session(db, user.id, remember, st.session_days, st.remember_me_days);
-            let max_age = if remember { format!("; Max-Age={}", st.remember_me_days as u64 * 86400) } else { String::new() };
-            Ok(Reply::json(&json!({"token": token, "user": user_json(&user)})).with_header("Set-Cookie", &format!("cc_session={token}; Path=/; HttpOnly; SameSite=Lax{max_age}")))
+            let token =
+                auth::create_session(db, user.id, remember, st.session_days, st.remember_me_days);
+            let max_age = if remember {
+                format!("; Max-Age={}", st.remember_me_days as u64 * 86400)
+            } else {
+                String::new()
+            };
+            Ok(
+                Reply::json(&json!({"token": token, "user": user_json(&user)})).with_header(
+                    "Set-Cookie",
+                    &format!("cc_session={token}; Path=/; HttpOnly; SameSite=Lax{max_age}"),
+                ),
+            )
         }
         ("POST", ["logout"]) => {
             // Browsers sign out with the session cookie; apps send the same token as a Bearer header.
-            let bearer = req.headers.get("authorization").and_then(|a| a.strip_prefix("Bearer ")).map(|t| t.trim().to_string());
+            let bearer = req
+                .headers
+                .get("authorization")
+                .and_then(|a| a.strip_prefix("Bearer "))
+                .map(|t| t.trim().to_string());
             if let Some(t) = super::cookie(&req.headers, "cc_session").or(bearer) {
                 auth::end_session(db, &t);
             }
@@ -220,8 +302,15 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("POST", ["me", "api-keys"]) => {
             let u = req.user()?;
             let b = req.json()?;
-            let key = auth::create_api_key(db, u.id, &s_str(&b, "name").unwrap_or_else(|| "API key".into())).map_err(bad)?;
-            Ok(Reply::json(&json!({"key": key, "note": "Copy this key now; it can't be shown again"})))
+            let key = auth::create_api_key(
+                db,
+                u.id,
+                &s_str(&b, "name").unwrap_or_else(|| "API key".into()),
+            )
+            .map_err(bad)?;
+            Ok(Reply::json(
+                &json!({"key": key, "note": "Copy this key now; it can't be shown again"}),
+            ))
         }
         ("DELETE", ["me", "api-keys", kid]) => {
             let u = req.user()?;
@@ -241,8 +330,17 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("POST", ["libraries"]) => {
             req.admin()?;
             let b = req.json()?;
-            let settings: LibrarySettings = b.get("settings").and_then(|s| serde_json::from_value(s.clone()).ok()).unwrap_or_default();
-            let lid = repo::create_library(db, &s_str(&b, "name").unwrap_or_default(), &s_str(&b, "root_path").unwrap_or_default(), &settings).map_err(bad)?;
+            let settings: LibrarySettings = b
+                .get("settings")
+                .and_then(|s| serde_json::from_value(s.clone()).ok())
+                .unwrap_or_default();
+            let lid = repo::create_library(
+                db,
+                &s_str(&b, "name").unwrap_or_default(),
+                &s_str(&b, "root_path").unwrap_or_default(),
+                &settings,
+            )
+            .map_err(bad)?;
             crate::tasks::scan_library(core, lid);
             Ok(Reply::json_with(201, &json!({"id": lid})))
         }
@@ -274,12 +372,18 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("POST", ["libraries", lid, "isbn"]) => {
             req.admin()?;
-            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::isbn_scan(core, id(lid)?)})))
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": crate::tasks::isbn_scan(core, id(lid)?)}),
+            ))
         }
         ("POST", ["libraries", lid, "match"]) => {
             req.admin()?;
             let want = req.q("want_missing") == Some("true");
-            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::match_library(core, id(lid)?, want)})))
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": crate::tasks::match_library(core, id(lid)?, want)}),
+            ))
         }
 
         // ------------------------------------------------ series
@@ -308,8 +412,14 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                     _ => SeriesSort::Name,
                 },
             };
-            let (items, total) = repo::list_series(db, &access, &f, page * size, size).map_err(db_err)?;
-            Ok(paged(serde_json::to_value(items).unwrap(), total, page, size))
+            let (items, total) =
+                repo::list_series(db, &access, &f, page * size, size).map_err(db_err)?;
+            Ok(paged(
+                serde_json::to_value(items).unwrap(),
+                total,
+                page,
+                size,
+            ))
         }
         ("GET", ["series", sid]) => {
             let s = visible_series(req, id(sid)?)?;
@@ -317,7 +427,9 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("PATCH", ["series", sid]) => {
             req.admin()?;
-            let mut s = repo::series(db, id(sid)?).map_err(db_err)?.ok_or_else(Reply::not_found)?;
+            let mut s = repo::series(db, id(sid)?)
+                .map_err(db_err)?
+                .ok_or_else(Reply::not_found)?;
             let b = req.json()?;
             let mut v = serde_json::to_value(&s).unwrap();
             if let (Some(obj), Some(patch)) = (v.as_object_mut(), b.as_object()) {
@@ -337,7 +449,8 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             }
             crate::metadata::save_series_metadata(db, &s).map_err(db_err)?;
             if s.cover_book_id != old_cover {
-                let _ = std::fs::remove_file(crate::imaging::series_thumb_path(&core.data_dir, s.id));
+                let _ =
+                    std::fs::remove_file(crate::imaging::series_thumb_path(&core.data_dir, s.id));
                 crate::db::bump_version();
             }
             Ok(Reply::json(&serde_json::to_value(s).unwrap()))
@@ -346,8 +459,24 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let access = req.access()?;
             let sid = id(sid)?;
             visible_series(req, sid)?;
-            let (items, total) = repo::list_books(db, &access, &BookFilter { series_id: Some(sid), read_status: read_status(req.q("read_status")), ..Default::default() }, 0, 100000).map_err(db_err)?;
-            Ok(paged(serde_json::to_value(items).unwrap(), total, 0, total.max(1)))
+            let (items, total) = repo::list_books(
+                db,
+                &access,
+                &BookFilter {
+                    series_id: Some(sid),
+                    read_status: read_status(req.q("read_status")),
+                    ..Default::default()
+                },
+                0,
+                100000,
+            )
+            .map_err(db_err)?;
+            Ok(paged(
+                serde_json::to_value(items).unwrap(),
+                total,
+                0,
+                total.max(1),
+            ))
         }
         ("GET", ["series", sid, "thumbnail"]) => {
             let s = visible_series(req, id(sid)?)?;
@@ -356,12 +485,20 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                 // The series picture is made from its cover book. When rules hide that book,
                 // show the first book the user can see instead.
                 let visible = repo::visible_books_in_series(db, &access, s.id).map_err(db_err)?;
-                let cover = s.cover_book_id.or_else(|| repo::books_in_series(db, s.id).ok().and_then(|b| b.first().map(|b| b.id)));
+                let cover = s.cover_book_id.or_else(|| {
+                    repo::books_in_series(db, s.id)
+                        .ok()
+                        .and_then(|b| b.first().map(|b| b.id))
+                });
                 if cover.is_some_and(|c| !visible.iter().any(|b| b.id == c)) {
                     return thumb_reply(core, visible.first().map(|b| b.id), None);
                 }
             }
-            let cover = s.cover_book_id.or_else(|| repo::books_in_series(db, s.id).ok().and_then(|b| b.first().map(|b| b.id)));
+            let cover = s.cover_book_id.or_else(|| {
+                repo::books_in_series(db, s.id)
+                    .ok()
+                    .and_then(|b| b.first().map(|b| b.id))
+            });
             thumb_reply(core, cover, Some(s.id))
         }
         ("GET", ["series", sid, "download"]) => {
@@ -376,9 +513,14 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("GET", ["series", sid, "issues"]) => {
             let s = visible_series(req, id(sid)?)?;
-            Ok(Reply::json(&serde_json::to_value(repo::issues_for_series(db, s.id)).unwrap()))
+            Ok(Reply::json(
+                &serde_json::to_value(repo::issues_for_series(db, s.id)).unwrap(),
+            ))
         }
-        ("POST", ["series", sid, action @ ("watch" | "unwatch" | "pause" | "resume" | "refresh")]) => {
+        (
+            "POST",
+            ["series", sid, action @ ("watch" | "unwatch" | "pause" | "resume" | "refresh")],
+        ) => {
             req.admin()?;
             let sid = id(sid)?;
             let sql = match *action {
@@ -400,7 +542,9 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("POST", ["series", sid, "series-json"]) => {
             req.admin()?;
             crate::maintenance::require_file_changes(core).map_err(bad)?;
-            let s = repo::series(db, id(sid)?).map_err(db_err)?.ok_or_else(Reply::not_found)?;
+            let s = repo::series(db, id(sid)?)
+                .map_err(db_err)?
+                .ok_or_else(Reply::not_found)?;
             crate::metadata::seriesjson::write(Path::new(&s.folder_path), &s).map_err(bad)?;
             Ok(Reply::ok())
         }
@@ -409,7 +553,10 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let s = visible_series(req, id(sid)?)?;
             let ids = repo::collections_of_series(db, s.id);
             // Counted like GET /collections: only the series this person can see.
-            let rows: Vec<Collection> = repo::collections_for(db, &req.access()?).into_iter().filter(|c| ids.contains(&c.id)).collect();
+            let rows: Vec<Collection> = repo::collections_for(db, &req.access()?)
+                .into_iter()
+                .filter(|c| ids.contains(&c.id))
+                .collect();
             Ok(Reply::json(&serde_json::to_value(rows).unwrap()))
         }
         ("POST", ["series", sid, "gcd"]) => {
@@ -417,16 +564,29 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             if !core.settings().gcd_enabled {
                 return Err(bad("Turn on comics.org lookups in Settings first"));
             }
-            let sid = repo::series(db, id(sid)?).map_err(db_err)?.ok_or_else(Reply::not_found)?.id;
+            let sid = repo::series(db, id(sid)?)
+                .map_err(db_err)?
+                .ok_or_else(Reply::not_found)?
+                .id;
             let c = crate::tasks::core_arc(core);
-            let job = core.jobs.submit(format!("gcd:{sid}"), "Metadata", "Look up comics.org", crate::jobs::Priority::High, move |_| crate::metadata::gcd::fill_series(&c, sid));
+            let job = core.jobs.submit(
+                format!("gcd:{sid}"),
+                "Metadata",
+                "Look up comics.org",
+                crate::jobs::Priority::High,
+                move |_| crate::metadata::gcd::fill_series(&c, sid),
+            );
             Ok(Reply::json_with(202, &json!({"job_id": job})))
         }
         ("POST", ["series", sid, "rollup"]) => {
             req.admin()?;
-            let s = repo::series(db, id(sid)?).map_err(db_err)?.ok_or_else(Reply::not_found)?;
+            let s = repo::series(db, id(sid)?)
+                .map_err(db_err)?
+                .ok_or_else(Reply::not_found)?;
             crate::metadata::roll_up_series(db, s.id, true).map_err(db_err)?;
-            Ok(Reply::json(&json!({"message": "Copied book details up to the series"})))
+            Ok(Reply::json(
+                &json!({"message": "Copied book details up to the series"}),
+            ))
         }
         ("POST", ["series", sid, "tag"]) => {
             req.admin()?;
@@ -434,22 +594,41 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                 return Err(bad("Add ?confirm=true: this writes ComicInfo.xml into every CBZ/CBR file of the series"));
             }
             crate::maintenance::require_file_changes(core).map_err(bad)?;
-            let s = repo::series(db, id(sid)?).map_err(db_err)?.ok_or_else(Reply::not_found)?;
-            let ids: Vec<i64> = repo::books_in_series(db, s.id).map_err(db_err)?.into_iter().filter(|b| matches!(b.format.as_str(), "cbz" | "cbr")).map(|b| b.id).collect();
+            let s = repo::series(db, id(sid)?)
+                .map_err(db_err)?
+                .ok_or_else(Reply::not_found)?;
+            let ids: Vec<i64> = repo::books_in_series(db, s.id)
+                .map_err(db_err)?
+                .into_iter()
+                .filter(|b| matches!(b.format.as_str(), "cbz" | "cbr"))
+                .map(|b| b.id)
+                .collect();
             if ids.is_empty() {
                 return Err(bad("This series has no CBZ or CBR files to tag"));
             }
-            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::meta_tag(core, ids)})))
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": crate::tasks::meta_tag(core, ids)}),
+            ))
         }
         ("POST", ["series", sid, "thumbnails"]) => {
             req.admin()?;
-            let s = repo::series(db, id(sid)?).map_err(db_err)?.ok_or_else(Reply::not_found)?;
-            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::regenerate_thumbnails(core, Some(s.id))})))
+            let s = repo::series(db, id(sid)?)
+                .map_err(db_err)?
+                .ok_or_else(Reply::not_found)?;
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": crate::tasks::regenerate_thumbnails(core, Some(s.id))}),
+            ))
         }
         ("POST", ["series", sid, "files"]) => {
             req.admin()?;
-            let s = repo::series(db, id(sid)?).map_err(db_err)?.ok_or_else(Reply::not_found)?;
-            Ok(Reply::json(&json!({"message": upload_into_series(req, s.id)?})))
+            let s = repo::series(db, id(sid)?)
+                .map_err(db_err)?
+                .ok_or_else(Reply::not_found)?;
+            Ok(Reply::json(
+                &json!({"message": upload_into_series(req, s.id)?}),
+            ))
         }
 
         // ------------------------------------------------ books
@@ -470,10 +649,18 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                     _ => BookSort::Number,
                 },
             };
-            let (items, total) = repo::list_books(db, &access, &f, page * size, size).map_err(db_err)?;
-            Ok(paged(serde_json::to_value(items).unwrap(), total, page, size))
+            let (items, total) =
+                repo::list_books(db, &access, &f, page * size, size).map_err(db_err)?;
+            Ok(paged(
+                serde_json::to_value(items).unwrap(),
+                total,
+                page,
+                size,
+            ))
         }
-        ("GET", ["books", bid]) => Ok(Reply::json(&serde_json::to_value(visible_book(req, id(bid)?)?).unwrap())),
+        ("GET", ["books", bid]) => Ok(Reply::json(
+            &serde_json::to_value(visible_book(req, id(bid)?)?).unwrap(),
+        )),
         ("PATCH", ["books", bid]) => {
             req.admin()?;
             let b = repo::book(db, id(bid)?).ok_or_else(Reply::not_found)?;
@@ -481,7 +668,18 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let mut v = serde_json::to_value(&b).unwrap();
             if let (Some(obj), Some(p)) = (v.as_object_mut(), patch.as_object()) {
                 for (k, val) in p {
-                    if !matches!(k.as_str(), "id" | "series_id" | "library_id" | "path" | "file_name" | "format" | "size" | "mtime" | "file_hash" | "page_count") {
+                    if !matches!(
+                        k.as_str(),
+                        "id" | "series_id"
+                            | "library_id"
+                            | "path"
+                            | "file_name"
+                            | "format"
+                            | "size"
+                            | "mtime"
+                            | "file_hash"
+                            | "page_count"
+                    ) {
                         obj.insert(k.clone(), val.clone());
                     }
                 }
@@ -493,13 +691,25 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("DELETE", ["books", bid]) => {
             req.admin()?;
             if req.q("confirm") != Some("true") {
-                return Err(Reply::error(400, "Add ?confirm=true to delete the file (it goes to the trash bin)"));
+                return Err(Reply::error(
+                    400,
+                    "Add ?confirm=true to delete the file (it goes to the trash bin)",
+                ));
             }
-            Ok(Reply::json(&json!({"message": crate::maintenance::delete_book(core, id(bid)?).map_err(bad)?})))
+            Ok(Reply::json(
+                &json!({"message": crate::maintenance::delete_book(core, id(bid)?).map_err(bad)?}),
+            ))
         }
         ("GET", ["books", bid, "pages"]) => {
             let card = visible_book(req, id(bid)?)?;
-            let pages = super::with_book_source(card.book.id, &card.book.path, |src| src.pages().iter().enumerate().map(|(i, p)| json!({"number": i, "name": p.name, "size": p.size})).collect::<Vec<_>>()).map_err(|e| Reply::error(404, &e))?;
+            let pages = super::with_book_source(card.book.id, &card.book.path, |src| {
+                src.pages()
+                    .iter()
+                    .enumerate()
+                    .map(|(i, p)| json!({"number": i, "name": p.name, "size": p.size}))
+                    .collect::<Vec<_>>()
+            })
+            .map_err(|e| Reply::error(404, &e))?;
             Ok(Reply::json(&json!(pages)))
         }
         ("GET", ["books", bid, "pages", n]) => {
@@ -512,20 +722,37 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("GET", ["books", bid, "file"]) => {
             let card = visible_book(req, id(bid)?)?;
-            Ok(Reply::file(Path::new(&card.book.path), super::mime_for_format(&card.book.format), Some(&card.book.file_name)))
+            Ok(Reply::file(
+                Path::new(&card.book.path),
+                super::mime_for_format(&card.book.format),
+                Some(&card.book.file_name),
+            ))
         }
         ("GET", ["books", bid, "progress"]) => {
             let u = req.user()?;
             let card = visible_book(req, id(bid)?)?;
-            Ok(Reply::json(&serde_json::to_value(repo::progress(db, u.id, card.book.id)).unwrap()))
+            Ok(Reply::json(
+                &serde_json::to_value(repo::progress(db, u.id, card.book.id)).unwrap(),
+            ))
         }
         ("PUT", ["books", bid, "progress"]) => {
             let u = req.user()?;
             let card = visible_book(req, id(bid)?)?;
             let b = req.json()?;
             let page = b["page"].as_i64().unwrap_or(0);
-            let completed = b["completed"].as_bool().unwrap_or(card.book.page_count > 0 && page >= card.book.page_count - 1);
-            repo::set_progress(db, u.id, card.book.id, page, completed, b["locator"].as_str().unwrap_or(""), b["device"].as_str().unwrap_or("api")).map_err(db_err)?;
+            let completed = b["completed"]
+                .as_bool()
+                .unwrap_or(card.book.page_count > 0 && page >= card.book.page_count - 1);
+            repo::set_progress(
+                db,
+                u.id,
+                card.book.id,
+                page,
+                completed,
+                b["locator"].as_str().unwrap_or(""),
+                b["device"].as_str().unwrap_or("api"),
+            )
+            .map_err(db_err)?;
             Ok(Reply::ok())
         }
         ("DELETE", ["books", bid, "progress"]) => {
@@ -535,13 +762,19 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("GET", ["books", bid, "epub", "chapters"]) => {
             let card = visible_book(req, id(bid)?)?;
-            let n = super::with_book_source(card.book.id, &card.book.path, |src| src.as_epub().map(|e| e.chapter_count()).unwrap_or(0)).map_err(bad)?;
+            let n = super::with_book_source(card.book.id, &card.book.path, |src| {
+                src.as_epub().map(|e| e.chapter_count()).unwrap_or(0)
+            })
+            .map_err(bad)?;
             Ok(Reply::json(&json!({"chapters": n})))
         }
         ("GET", ["books", bid, "epub", "chapters", n]) => {
             let card = visible_book(req, id(bid)?)?;
             let n: usize = n.parse().map_err(bad)?;
-            let blocks = super::with_book_source(card.book.id, &card.book.path, |src| src.as_epub().map(|e| e.chapter(n)).unwrap_or_default()).map_err(bad)?;
+            let blocks = super::with_book_source(card.book.id, &card.book.path, |src| {
+                src.as_epub().map(|e| e.chapter(n)).unwrap_or_default()
+            })
+            .map_err(bad)?;
             let out: Vec<Value> = blocks
                 .into_iter()
                 .map(|b| match b {
@@ -556,7 +789,11 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("GET", ["books", bid, "epub", "resource"]) => {
             let card = visible_book(req, id(bid)?)?;
             let p = req.q("path").unwrap_or("").to_string();
-            let bytes = super::with_book_source(card.book.id, &card.book.path, |src| src.as_epub().and_then(|e| e.read(&p))).map_err(bad)?.ok_or_else(Reply::not_found)?;
+            let bytes = super::with_book_source(card.book.id, &card.book.path, |src| {
+                src.as_epub().and_then(|e| e.read(&p))
+            })
+            .map_err(bad)?
+            .ok_or_else(Reply::not_found)?;
             let (b, mime) = crate::imaging::browser_safe(bytes, req.accepts_webp()).map_err(bad)?;
             Ok(Reply::bytes(200, mime, b))
         }
@@ -569,20 +806,47 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("POST", ["books", bid, "tag"]) => {
             req.admin()?;
-            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::meta_tag(core, vec![id(bid)?])})))
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": crate::tasks::meta_tag(core, vec![id(bid)?])}),
+            ))
         }
         ("POST", ["books", bid, "convert"]) => {
             req.admin()?;
-            Ok(Reply::json(&json!({"message": crate::maintenance::convert_book_to_cbz(core, id(bid)?).map_err(bad)?})))
+            Ok(Reply::json(
+                &json!({"message": crate::maintenance::convert_book_to_cbz(core, id(bid)?).map_err(bad)?}),
+            ))
         }
 
         // ------------------------------------------------ search, shelves, facets
         ("GET", ["search"]) => {
             let access = req.access()?;
             let q = req.q("q").unwrap_or("").to_string();
-            let (series, st) = repo::list_series(db, &access, &SeriesFilter { query: q.clone(), ..Default::default() }, 0, 20).map_err(db_err)?;
-            let (books, bt) = repo::list_books(db, &access, &BookFilter { query: q, ..Default::default() }, 0, 40).map_err(db_err)?;
-            Ok(Reply::json(&json!({"series": series, "series_total": st, "books": books, "books_total": bt})))
+            let (series, st) = repo::list_series(
+                db,
+                &access,
+                &SeriesFilter {
+                    query: q.clone(),
+                    ..Default::default()
+                },
+                0,
+                20,
+            )
+            .map_err(db_err)?;
+            let (books, bt) = repo::list_books(
+                db,
+                &access,
+                &BookFilter {
+                    query: q,
+                    ..Default::default()
+                },
+                0,
+                40,
+            )
+            .map_err(db_err)?;
+            Ok(Reply::json(
+                &json!({"series": series, "series_total": st, "books": books, "books_total": bt}),
+            ))
         }
         ("GET", ["shelves"]) => {
             let access = req.access()?;
@@ -596,7 +860,9 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         // ------------------------------------------------ customizable Home page
         ("GET", ["home"]) => {
             let u = req.user()?;
-            Ok(Reply::json(&json!({"layout": crate::home::load(db, u.id), "catalog": crate::home::catalog(u.is_admin)})))
+            Ok(Reply::json(
+                &json!({"layout": crate::home::load(db, u.id), "catalog": crate::home::catalog(u.is_admin)}),
+            ))
         }
         ("PUT", ["home"]) => {
             let u = req.user()?;
@@ -608,33 +874,45 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("DELETE", ["home"]) => {
             let u = req.user()?;
             crate::home::reset(db, u.id).map_err(bad)?;
-            Ok(Reply::json(&json!({"layout": crate::home::Layout::default()})))
+            Ok(Reply::json(
+                &json!({"layout": crate::home::Layout::default()}),
+            ))
         }
         ("GET", ["home", "widgets", kind]) => {
             let access = req.access()?;
             let kind = crate::home::Kind::from_id(kind).ok_or_else(Reply::not_found)?;
             let target = req.q("target").and_then(|t| t.parse().ok());
-            Ok(Reply::json(&crate::home::widget_json(core, &access, kind, target)))
+            Ok(Reply::json(&crate::home::widget_json(
+                core, &access, kind, target,
+            )))
         }
         ("GET", ["home", "widgets", kind, "targets"]) => {
             let access = req.access()?;
             let kind = crate::home::Kind::from_id(kind).ok_or_else(Reply::not_found)?;
-            let v: Vec<Value> = crate::home::targets(db, &access, kind).into_iter().map(|(id, name, count)| json!({"id": id, "name": name, "count": count})).collect();
+            let v: Vec<Value> = crate::home::targets(db, &access, kind)
+                .into_iter()
+                .map(|(id, name, count)| json!({"id": id, "name": name, "count": count}))
+                .collect();
             Ok(Reply::json(&json!(v)))
         }
         ("GET", ["facets"]) => {
             let f = repo::facets(db, &req.access()?);
-            Ok(Reply::json(&json!({"publishers": f.publishers, "genres": f.genres, "tags": f.tags, "languages": f.languages, "authors": f.authors})))
+            Ok(Reply::json(
+                &json!({"publishers": f.publishers, "genres": f.genres, "tags": f.tags, "languages": f.languages, "authors": f.authors}),
+            ))
         }
 
         // ------------------------------------------------ collections and read lists
-        ("GET", ["collections"]) => {
-            Ok(Reply::json(&serde_json::to_value(repo::collections_for(db, &req.access()?)).unwrap()))
-        }
+        ("GET", ["collections"]) => Ok(Reply::json(
+            &serde_json::to_value(repo::collections_for(db, &req.access()?)).unwrap(),
+        )),
         ("POST", ["collections"]) => {
             req.admin()?;
             let b = req.json()?;
-            Ok(Reply::json_with(201, &json!({"id": repo::create_collection(db, &s_str(&b, "name").unwrap_or_default()).map_err(bad)?})))
+            Ok(Reply::json_with(
+                201,
+                &json!({"id": repo::create_collection(db, &s_str(&b, "name").unwrap_or_default()).map_err(bad)?}),
+            ))
         }
         ("DELETE", ["collections", cid]) => {
             req.admin()?;
@@ -643,13 +921,35 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("GET", ["collections", cid, "series"]) => {
             let access = req.access()?;
-            let (items, total) = repo::list_series(db, &access, &SeriesFilter { collection_id: Some(id(cid)?), ..Default::default() }, 0, 10000).map_err(db_err)?;
-            Ok(paged(serde_json::to_value(items).unwrap(), total, 0, total.max(1)))
+            let (items, total) = repo::list_series(
+                db,
+                &access,
+                &SeriesFilter {
+                    collection_id: Some(id(cid)?),
+                    ..Default::default()
+                },
+                0,
+                10000,
+            )
+            .map_err(db_err)?;
+            Ok(paged(
+                serde_json::to_value(items).unwrap(),
+                total,
+                0,
+                total.max(1),
+            ))
         }
         ("POST", ["collections", cid, "series"]) => {
             req.admin()?;
             let b = req.json()?;
-            repo::add_to_collection(db, id(cid)?, b["series_id"].as_i64().ok_or_else(|| bad("series_id is required"))?).map_err(db_err)?;
+            repo::add_to_collection(
+                db,
+                id(cid)?,
+                b["series_id"]
+                    .as_i64()
+                    .ok_or_else(|| bad("series_id is required"))?,
+            )
+            .map_err(db_err)?;
             Ok(Reply::ok())
         }
         ("DELETE", ["collections", cid, "series", sid]) => {
@@ -657,13 +957,16 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             repo::remove_from_collection(db, id(cid)?, id(sid)?).map_err(db_err)?;
             Ok(Reply::ok())
         }
-        ("GET", ["readlists"]) => {
-            Ok(Reply::json(&serde_json::to_value(repo::readlists_for(db, &req.access()?)).unwrap()))
-        }
+        ("GET", ["readlists"]) => Ok(Reply::json(
+            &serde_json::to_value(repo::readlists_for(db, &req.access()?)).unwrap(),
+        )),
         ("POST", ["readlists"]) => {
             req.admin()?;
             let b = req.json()?;
-            Ok(Reply::json_with(201, &json!({"id": repo::create_readlist(db, &s_str(&b, "name").unwrap_or_default(), &s_str(&b, "summary").unwrap_or_default()).map_err(bad)?})))
+            Ok(Reply::json_with(
+                201,
+                &json!({"id": repo::create_readlist(db, &s_str(&b, "name").unwrap_or_default(), &s_str(&b, "summary").unwrap_or_default()).map_err(bad)?}),
+            ))
         }
         ("POST", ["readlists", "import-cbl"]) => {
             req.admin()?;
@@ -678,8 +981,23 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("GET", ["readlists", rid, "books"]) => {
             let access = req.access()?;
-            let (items, total) = repo::list_books(db, &access, &BookFilter { readlist_id: Some(id(rid)?), ..Default::default() }, 0, 10000).map_err(db_err)?;
-            Ok(paged(serde_json::to_value(items).unwrap(), total, 0, total.max(1)))
+            let (items, total) = repo::list_books(
+                db,
+                &access,
+                &BookFilter {
+                    readlist_id: Some(id(rid)?),
+                    ..Default::default()
+                },
+                0,
+                10000,
+            )
+            .map_err(db_err)?;
+            Ok(paged(
+                serde_json::to_value(items).unwrap(),
+                total,
+                0,
+                total.max(1),
+            ))
         }
         ("GET", ["readlists", rid, "entries"]) => {
             // Every issue of an imported .cbl list in order, owned or not. Books the user can't see count as missing.
@@ -690,15 +1008,31 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             }
             let mut items = crate::metadata::cbl::entries(db, rid);
             if !access.is_admin {
-                let (visible, _) = repo::list_books(db, &access, &BookFilter { readlist_id: Some(rid), ..Default::default() }, 0, 10000).map_err(db_err)?;
-                let visible: std::collections::HashSet<i64> = visible.iter().map(|b| b.book.id).collect();
+                let (visible, _) = repo::list_books(
+                    db,
+                    &access,
+                    &BookFilter {
+                        readlist_id: Some(rid),
+                        ..Default::default()
+                    },
+                    0,
+                    10000,
+                )
+                .map_err(db_err)?;
+                let visible: std::collections::HashSet<i64> =
+                    visible.iter().map(|b| b.book.id).collect();
                 for e in &mut items {
                     e.book_id = e.book_id.filter(|b| visible.contains(b));
                 }
             }
             let owned = items.iter().filter(|e| e.owned()).count();
-            let rows: Vec<Value> = items.iter().map(|e| json!({"entry": e, "label": e.label(), "owned": e.owned()})).collect();
-            Ok(Reply::json(&json!({"items": rows, "total": items.len(), "owned": owned})))
+            let rows: Vec<Value> = items
+                .iter()
+                .map(|e| json!({"entry": e, "label": e.label(), "owned": e.owned()}))
+                .collect();
+            Ok(Reply::json(
+                &json!({"items": rows, "total": items.len(), "owned": owned}),
+            ))
         }
         ("POST", ["readlists", rid, "entries", eid, "search"]) => {
             req.admin()?;
@@ -706,7 +1040,9 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             if crate::metadata::cbl::entry(db, eid).map(|(r, _)| r) != Some(id(rid)?) {
                 return Err(Reply::not_found());
             }
-            Ok(Reply::json(&json!({"results": crate::downloader::lists::search(core, eid).map_err(bad)?})))
+            Ok(Reply::json(
+                &json!({"results": crate::downloader::lists::search(core, eid).map_err(bad)?}),
+            ))
         }
         ("POST", ["readlists", rid, "entries", eid, "download"]) => {
             req.admin()?;
@@ -715,13 +1051,24 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                 return Err(Reply::not_found());
             }
             let b = req.json()?;
-            let index = b["index"].as_u64().ok_or_else(|| bad("index is required"))? as usize;
-            Ok(Reply::json(&json!({"message": crate::downloader::lists::download(core, eid, index).map_err(bad)?})))
+            let index = b["index"]
+                .as_u64()
+                .ok_or_else(|| bad("index is required"))? as usize;
+            Ok(Reply::json(
+                &json!({"message": crate::downloader::lists::download(core, eid, index).map_err(bad)?}),
+            ))
         }
         ("POST", ["readlists", rid, "books"]) => {
             req.admin()?;
             let b = req.json()?;
-            repo::add_to_readlist(db, id(rid)?, b["book_id"].as_i64().ok_or_else(|| bad("book_id is required"))?).map_err(db_err)?;
+            repo::add_to_readlist(
+                db,
+                id(rid)?,
+                b["book_id"]
+                    .as_i64()
+                    .ok_or_else(|| bad("book_id is required"))?,
+            )
+            .map_err(db_err)?;
             Ok(Reply::ok())
         }
         ("DELETE", ["readlists", rid, "books", bid]) => {
@@ -743,8 +1090,22 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("GET", ["readlists", rid, "download"]) => {
             let access = req.access()?;
             let rid = id(rid)?;
-            let name = repo::readlists_for(db, &access).into_iter().find(|r| r.id == rid).map(|r| r.name).ok_or_else(Reply::not_found)?;
-            let (items, _) = repo::list_books(db, &access, &BookFilter { readlist_id: Some(rid), ..Default::default() }, 0, 10000).map_err(db_err)?;
+            let name = repo::readlists_for(db, &access)
+                .into_iter()
+                .find(|r| r.id == rid)
+                .map(|r| r.name)
+                .ok_or_else(Reply::not_found)?;
+            let (items, _) = repo::list_books(
+                db,
+                &access,
+                &BookFilter {
+                    readlist_id: Some(rid),
+                    ..Default::default()
+                },
+                0,
+                10000,
+            )
+            .map_err(db_err)?;
             let books: Vec<Book> = items.into_iter().map(|c| c.book).collect();
             zip_download(core, &name, &books)
         }
@@ -752,7 +1113,11 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         // ------------------------------------------------ downloader (admins only)
         ("GET", ["wanted"]) => {
             req.admin()?;
-            let rows: Vec<Value> = repo::issues_with_status(db, req.q("status").unwrap_or("Wanted"), 1000).into_iter().map(|(i, s)| json!({"issue": i, "series_name": s})).collect();
+            let rows: Vec<Value> =
+                repo::issues_with_status(db, req.q("status").unwrap_or("Wanted"), 1000)
+                    .into_iter()
+                    .map(|(i, s)| json!({"issue": i, "series_name": s}))
+                    .collect();
             Ok(Reply::json(&json!(rows)))
         }
         ("PATCH", ["issues", iid]) => {
@@ -760,18 +1125,27 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let b = req.json()?;
             let st = s_str(&b, "status").ok_or_else(|| bad("status is required"))?;
             if !ISSUE_STATUSES.contains(&st.as_str()) {
-                return Err(bad(format!("status must be one of {}", ISSUE_STATUSES.join(", "))));
+                return Err(bad(format!(
+                    "status must be one of {}",
+                    ISSUE_STATUSES.join(", ")
+                )));
             }
             repo::set_issue_status(db, id(iid)?, &st).map_err(db_err)?;
             Ok(Reply::ok())
         }
         ("POST", ["issues", iid, "search"]) => {
             req.admin()?;
-            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::search_issue(core, id(iid)?)})))
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": crate::tasks::search_issue(core, id(iid)?)}),
+            ))
         }
         ("GET", ["history"]) => {
             req.admin()?;
-            let rows: Vec<Value> = repo::history(db, 500).into_iter().map(|h| json!({"at": h.at, "event": h.event, "message": h.message})).collect();
+            let rows: Vec<Value> = repo::history(db, 500)
+                .into_iter()
+                .map(|h| json!({"at": h.at, "event": h.event, "message": h.message}))
+                .collect();
             Ok(Reply::json(&json!(rows)))
         }
         ("GET", ["downloads"]) => {
@@ -780,14 +1154,22 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             // Downloads in the built-in torrent client carry their live progress.
             if let Some(list) = rows.as_array_mut() {
                 for r in list.iter_mut() {
-                    let reference = r.get("client_ref").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    let reference = r
+                        .get("client_ref")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
                     if let Some(o) = r.as_object_mut() {
                         o.remove("client_ref");
                         let builtin = crate::downloader::torrent::hash_of(&reference).is_some();
                         o.insert("builtin_torrent".into(), json!(builtin));
-                        if let Some(t) = crate::downloader::torrent::info_for_reference(&reference) {
+                        if let Some(t) = crate::downloader::torrent::info_for_reference(&reference)
+                        {
                             o.insert("progress".into(), json!(t.progress));
-                            o.insert("progress_text".into(), json!(crate::downloader::torrent::summary(&t)));
+                            o.insert(
+                                "progress_text".into(),
+                                json!(crate::downloader::torrent::summary(&t)),
+                            );
                             o.insert("torrent".into(), json!(t));
                         }
                     }
@@ -825,15 +1207,30 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("POST", ["torrents"]) => {
             req.admin()?;
             use crate::downloader::torrent::Source;
-            let is_file = req.header("content-type").map(|c| c.starts_with("application/x-bittorrent") || c.starts_with("application/octet-stream")).unwrap_or(false);
+            let is_file = req
+                .header("content-type")
+                .map(|c| {
+                    c.starts_with("application/x-bittorrent")
+                        || c.starts_with("application/octet-stream")
+                })
+                .unwrap_or(false);
             let (src, label) = if is_file {
                 if req.body.is_empty() {
                     return Err(bad("Send the .torrent file as the body"));
                 }
-                (Source::File(req.body.clone()), req.q("name").unwrap_or("").trim_end_matches(".torrent").to_string())
+                (
+                    Source::File(req.body.clone()),
+                    req.q("name")
+                        .unwrap_or("")
+                        .trim_end_matches(".torrent")
+                        .to_string(),
+                )
             } else {
                 let b = req.json()?;
-                let link = s_str(&b, "link").or_else(|| s_str(&b, "magnet")).or_else(|| s_str(&b, "url")).ok_or_else(|| bad("Send {\"link\": \"magnet:?xt=…\"} or a .torrent file"))?;
+                let link = s_str(&b, "link")
+                    .or_else(|| s_str(&b, "magnet"))
+                    .or_else(|| s_str(&b, "url"))
+                    .ok_or_else(|| bad("Send {\"link\": \"magnet:?xt=…\"} or a .torrent file"))?;
                 (Source::Link(link), String::new())
             };
             let (did, job) = crate::tasks::add_torrent(core, src, &label).map_err(bad)?;
@@ -847,7 +1244,10 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                 "resume" => crate::downloader::torrent::set_paused(core, did, false),
                 "remove" => {
                     let b = req.json()?;
-                    let delete_files = b.get("delete_files").and_then(|v| v.as_bool()).unwrap_or(false);
+                    let delete_files = b
+                        .get("delete_files")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
                     crate::downloader::torrent::remove_download(core, did, delete_files)
                 }
                 _ => return Err(Reply::not_found()),
@@ -871,20 +1271,37 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("PATCH", ["indexers", xid]) => {
             req.admin()?;
             let xid = id(xid)?;
-            let mut ix = crate::downloader::indexers::list(db).into_iter().find(|i| i.id == xid).ok_or_else(Reply::not_found)?;
+            let mut ix = crate::downloader::indexers::list(db)
+                .into_iter()
+                .find(|i| i.id == xid)
+                .ok_or_else(Reply::not_found)?;
             let b = req.json()?;
             let (old_url, old_kind) = (ix.url.clone(), ix.kind.clone());
-            if let Some(v) = s_str(&b, "name") { ix.name = v; }
-            if let Some(v) = s_str(&b, "kind") { ix.kind = v; }
-            if let Some(v) = s_str(&b, "url") { ix.url = v; }
-            if let Some(v) = s_str(&b, "categories") { ix.categories = v; }
+            if let Some(v) = s_str(&b, "name") {
+                ix.name = v;
+            }
+            if let Some(v) = s_str(&b, "kind") {
+                ix.kind = v;
+            }
+            if let Some(v) = s_str(&b, "url") {
+                ix.url = v;
+            }
+            if let Some(v) = s_str(&b, "categories") {
+                ix.categories = v;
+            }
             // A saved key is never sent to a new address: changing the address or type needs the key again.
             if ix.url != old_url || ix.kind != old_kind {
                 ix.api_key.clear();
             }
-            if let Some(v) = s_str(&b, "api_key").filter(|v| !v.is_empty()) { ix.api_key = v; }
-            if let Some(v) = b["priority"].as_i64() { ix.priority = v; }
-            if let Some(v) = b["enabled"].as_bool() { ix.enabled = v; }
+            if let Some(v) = s_str(&b, "api_key").filter(|v| !v.is_empty()) {
+                ix.api_key = v;
+            }
+            if let Some(v) = b["priority"].as_i64() {
+                ix.priority = v;
+            }
+            if let Some(v) = b["enabled"].as_bool() {
+                ix.enabled = v;
+            }
             crate::downloader::indexers::save(db, &ix).map_err(bad)?;
             Ok(Reply::ok())
         }
@@ -894,7 +1311,10 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let mut ix = ix;
             ix.id = 0;
             ix.api_key = s_str(&req.json()?, "api_key").unwrap_or_default();
-            Ok(Reply::json_with(201, &json!({"id": crate::downloader::indexers::save(db, &ix).map_err(bad)?})))
+            Ok(Reply::json_with(
+                201,
+                &json!({"id": crate::downloader::indexers::save(db, &ix).map_err(bad)?}),
+            ))
         }
         ("DELETE", ["indexers", xid]) => {
             req.admin()?;
@@ -904,12 +1324,20 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("POST", ["indexers", xid, "test"]) => {
             req.admin()?;
             let xid = id(xid)?;
-            let ix = crate::downloader::indexers::list(db).into_iter().find(|i| i.id == xid).ok_or_else(Reply::not_found)?;
-            Ok(Reply::json(&json!({"message": crate::downloader::indexers::test(&ix).map_err(bad)?})))
+            let ix = crate::downloader::indexers::list(db)
+                .into_iter()
+                .find(|i| i.id == xid)
+                .ok_or_else(Reply::not_found)?;
+            Ok(Reply::json(
+                &json!({"message": crate::downloader::indexers::test(&ix).map_err(bad)?}),
+            ))
         }
         ("POST", ["indexers", "sync-prowlarr"]) => {
             req.admin()?;
-            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::prowlarr_sync(core)})))
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": crate::tasks::prowlarr_sync(core)}),
+            ))
         }
         ("GET", ["clients"]) => {
             req.admin()?;
@@ -928,10 +1356,20 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("PATCH", ["clients", cid]) => {
             req.admin()?;
             let cid = id(cid)?;
-            let mut cl = crate::downloader::clients::list(db).into_iter().find(|c| c.id == cid).ok_or_else(Reply::not_found)?;
+            let mut cl = crate::downloader::clients::list(db)
+                .into_iter()
+                .find(|c| c.id == cid)
+                .ok_or_else(Reply::not_found)?;
             let b = req.json()?;
             let (old_url, old_kind) = (cl.url.clone(), cl.kind.clone());
-            for (k, slot) in [("name", &mut cl.name), ("kind", &mut cl.kind), ("url", &mut cl.url), ("username", &mut cl.username), ("category", &mut cl.category), ("directory", &mut cl.directory)] {
+            for (k, slot) in [
+                ("name", &mut cl.name),
+                ("kind", &mut cl.kind),
+                ("url", &mut cl.url),
+                ("username", &mut cl.username),
+                ("category", &mut cl.category),
+                ("directory", &mut cl.directory),
+            ] {
                 if let Some(v) = s_str(&b, k) {
                     *slot = v;
                 }
@@ -949,8 +1387,12 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                     _ => {}
                 }
             }
-            if let Some(v) = b["priority"].as_i64() { cl.priority = v; }
-            if let Some(v) = b["enabled"].as_bool() { cl.enabled = v; }
+            if let Some(v) = b["priority"].as_i64() {
+                cl.priority = v;
+            }
+            if let Some(v) = b["enabled"].as_bool() {
+                cl.enabled = v;
+            }
             crate::downloader::clients::save(db, &cl).map_err(bad)?;
             Ok(Reply::ok())
         }
@@ -961,7 +1403,10 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             cl.id = 0;
             cl.password = s_str(&body, "password").unwrap_or_default();
             cl.api_key = s_str(&body, "api_key").unwrap_or_default();
-            Ok(Reply::json_with(201, &json!({"id": crate::downloader::clients::save(db, &cl).map_err(bad)?})))
+            Ok(Reply::json_with(
+                201,
+                &json!({"id": crate::downloader::clients::save(db, &cl).map_err(bad)?}),
+            ))
         }
         ("DELETE", ["clients", cid]) => {
             req.admin()?;
@@ -971,26 +1416,43 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("POST", ["clients", cid, "test"]) => {
             req.admin()?;
             let cid = id(cid)?;
-            let cl = crate::downloader::clients::list(db).into_iter().find(|c| c.id == cid).ok_or_else(Reply::not_found)?;
-            Ok(Reply::json(&json!({"message": crate::downloader::clients::test(&cl).map_err(bad)?})))
+            let cl = crate::downloader::clients::list(db)
+                .into_iter()
+                .find(|c| c.id == cid)
+                .ok_or_else(Reply::not_found)?;
+            Ok(Reply::json(
+                &json!({"message": crate::downloader::clients::test(&cl).map_err(bad)?}),
+            ))
         }
         ("GET", ["pull-list"]) => {
             req.admin()?;
-            let week = req.q("week").and_then(|w| chrono::NaiveDate::parse_from_str(w, "%Y-%m-%d").ok()).unwrap_or_else(|| chrono::Local::now().date_naive());
+            let week = req
+                .q("week")
+                .and_then(|w| chrono::NaiveDate::parse_from_str(w, "%Y-%m-%d").ok())
+                .unwrap_or_else(|| chrono::Local::now().date_naive());
             let rows: Vec<Value> = crate::downloader::watch::pull_list(core, week)
                 .into_iter()
                 .map(|r| json!({"id": r.id, "series_name": r.series_name, "number": r.number, "store_date": r.store_date, "comicvine_issue_id": r.cv_issue, "comicvine_volume_id": r.cv_volume, "series_id": r.series_id, "issue_status": r.issue_status, "issue_id": r.issue_id}))
                 .collect();
-            Ok(Reply::json(&json!({"week": crate::downloader::watch::week_start(week).to_string(), "releases": rows})))
+            Ok(Reply::json(
+                &json!({"week": crate::downloader::watch::week_start(week).to_string(), "releases": rows}),
+            ))
         }
         ("POST", ["pull-list", "refresh"]) => {
             req.admin()?;
-            let week = req.q("week").and_then(|w| chrono::NaiveDate::parse_from_str(w, "%Y-%m-%d").ok()).unwrap_or_else(|| chrono::Local::now().date_naive());
-            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::pull_list(core, week)})))
+            let week = req
+                .q("week")
+                .and_then(|w| chrono::NaiveDate::parse_from_str(w, "%Y-%m-%d").ok())
+                .unwrap_or_else(|| chrono::Local::now().date_naive());
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": crate::tasks::pull_list(core, week)}),
+            ))
         }
         ("GET", ["comicvine", "search"]) => {
             req.admin()?;
-            let cv = crate::metadata::comicvine::ComicVine::from_settings(db, &core.settings()).map_err(bad)?;
+            let cv = crate::metadata::comicvine::ComicVine::from_settings(db, &core.settings())
+                .map_err(bad)?;
             let vols = cv.search_volumes(req.q("q").unwrap_or("")).map_err(bad)?;
             let rows: Vec<Value> = vols.iter().map(|v| json!({"id": v.id, "name": v.name, "start_year": v.start_year, "publisher": v.publisher, "count_of_issues": v.count_of_issues, "image": v.image_url})).collect();
             Ok(Reply::json(&json!(rows)))
@@ -999,14 +1461,21 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             req.admin()?;
             let b = req.json()?;
             let cvid = s_str(&b, "comicvine_id").ok_or_else(|| bad("comicvine_id is required"))?;
-            let cv = crate::metadata::comicvine::ComicVine::from_settings(db, &core.settings()).map_err(bad)?;
+            let cv = crate::metadata::comicvine::ComicVine::from_settings(db, &core.settings())
+                .map_err(bad)?;
             let vol = cv.volume(&cvid).map_err(bad)?;
             let want = match b["want"].as_str() {
                 Some("all") => crate::downloader::watch::WantMode::AllMissing,
                 Some("future") => crate::downloader::watch::WantMode::FutureOnly,
                 _ => crate::downloader::watch::WantMode::Keep,
             };
-            let sid = crate::downloader::watch::watch_volume(core, &vol, b["type"].as_str().unwrap_or("ongoing"), want).map_err(bad)?;
+            let sid = crate::downloader::watch::watch_volume(
+                core,
+                &vol,
+                b["type"].as_str().unwrap_or("ongoing"),
+                want,
+            )
+            .map_err(bad)?;
             Ok(Reply::json_with(201, &json!({"series_id": sid})))
         }
         ("GET", ["arcs"]) => {
@@ -1017,7 +1486,13 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("POST", ["arcs"]) => {
             req.admin()?;
             let b = req.json()?;
-            let aid = crate::downloader::watch::create_arc(core, &s_str(&b, "name").unwrap_or_else(|| "New arc".into()), &s_str(&b, "publisher").unwrap_or_default(), s_str(&b, "comicvine_id").as_deref()).map_err(bad)?;
+            let aid = crate::downloader::watch::create_arc(
+                core,
+                &s_str(&b, "name").unwrap_or_else(|| "New arc".into()),
+                &s_str(&b, "publisher").unwrap_or_default(),
+                s_str(&b, "comicvine_id").as_deref(),
+            )
+            .map_err(bad)?;
             if b.get("comicvine_id").is_some() {
                 crate::tasks::refresh_arc(core, aid);
             }
@@ -1030,24 +1505,52 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("POST", ["arcs", aid, "refresh"]) => {
             req.admin()?;
-            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::refresh_arc(core, id(aid)?)})))
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": crate::tasks::refresh_arc(core, id(aid)?)}),
+            ))
         }
         ("PATCH", ["arcs", aid]) => {
             req.admin()?;
             let aid = id(aid)?;
-            let exists: bool = db.with(|c| c.query_row("SELECT COUNT(*) FROM story_arcs WHERE id=?1", [aid], |r| r.get::<_, i64>(0))).map(|n| n > 0).map_err(db_err)?;
+            let exists: bool = db
+                .with(|c| {
+                    c.query_row("SELECT COUNT(*) FROM story_arcs WHERE id=?1", [aid], |r| {
+                        r.get::<_, i64>(0)
+                    })
+                })
+                .map(|n| n > 0)
+                .map_err(db_err)?;
             if !exists {
                 return Err(Reply::not_found());
             }
             let b = req.json()?;
             if let Some(v) = s_str(&b, "name").filter(|v| !v.trim().is_empty()) {
-                db.with(|c| c.execute("UPDATE story_arcs SET name=?2 WHERE id=?1", rusqlite::params![aid, v.trim()])).map_err(db_err)?;
+                db.with(|c| {
+                    c.execute(
+                        "UPDATE story_arcs SET name=?2 WHERE id=?1",
+                        rusqlite::params![aid, v.trim()],
+                    )
+                })
+                .map_err(db_err)?;
             }
             if let Some(v) = b["use_arc_folder"].as_bool() {
-                db.with(|c| c.execute("UPDATE story_arcs SET use_arc_folder=?2 WHERE id=?1", rusqlite::params![aid, v])).map_err(db_err)?;
+                db.with(|c| {
+                    c.execute(
+                        "UPDATE story_arcs SET use_arc_folder=?2 WHERE id=?1",
+                        rusqlite::params![aid, v],
+                    )
+                })
+                .map_err(db_err)?;
             }
             if let Some(v) = b["want_missing"].as_bool() {
-                db.with(|c| c.execute("UPDATE story_arcs SET want_missing=?2 WHERE id=?1", rusqlite::params![aid, v])).map_err(db_err)?;
+                db.with(|c| {
+                    c.execute(
+                        "UPDATE story_arcs SET want_missing=?2 WHERE id=?1",
+                        rusqlite::params![aid, v],
+                    )
+                })
+                .map_err(db_err)?;
                 crate::downloader::watch::link_arc(core, aid).map_err(db_err)?;
             }
             crate::db::bump_version();
@@ -1056,31 +1559,51 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("DELETE", ["arcs", aid]) => {
             req.admin()?;
             let aid = id(aid)?;
-            db.with(|c| c.execute("DELETE FROM story_arcs WHERE id=?1", [aid])).map_err(db_err)?;
+            db.with(|c| c.execute("DELETE FROM story_arcs WHERE id=?1", [aid]))
+                .map_err(db_err)?;
             crate::db::bump_version();
             Ok(Reply::ok())
         }
         ("POST", ["arcs", aid, "readlist"]) => {
             req.admin()?;
             let rl = crate::downloader::watch::arc_to_readlist(core, id(aid)?).map_err(bad)?;
-            Ok(Reply::json_with(201, &json!({"id": rl, "message": "Created a read list in arc order"})))
+            Ok(Reply::json_with(
+                201,
+                &json!({"id": rl, "message": "Created a read list in arc order"}),
+            ))
         }
         ("POST", ["watchlist", "refresh"]) => {
             req.admin()?;
-            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::refresh_watchlist(core)})))
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": crate::tasks::refresh_watchlist(core)}),
+            ))
         }
         ("POST", ["rss-check"]) => {
             req.admin()?;
-            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::rss_check(core)})))
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": crate::tasks::rss_check(core)}),
+            ))
         }
         ("POST", ["downloads", "poll"]) => {
             req.admin()?;
-            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::poll_downloads(core)})))
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": crate::tasks::poll_downloads(core)}),
+            ))
         }
         ("POST", ["downloads", did, "fail"]) => {
             req.admin()?;
             let did = id(did)?;
-            let exists: bool = db.with(|c| c.query_row("SELECT COUNT(*) FROM downloads WHERE id=?1", [did], |r| r.get::<_, i64>(0))).map(|n| n > 0).map_err(db_err)?;
+            let exists: bool = db
+                .with(|c| {
+                    c.query_row("SELECT COUNT(*) FROM downloads WHERE id=?1", [did], |r| {
+                        r.get::<_, i64>(0)
+                    })
+                })
+                .map(|n| n > 0)
+                .map_err(db_err)?;
             if !exists {
                 return Err(Reply::not_found());
             }
@@ -1091,11 +1614,17 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             req.admin()?;
             let b = req.json()?;
             let p = s_str(&b, "path").ok_or_else(|| bad("path is required"))?;
-            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::post_process(core, PathBuf::from(p))})))
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": crate::tasks::post_process(core, PathBuf::from(p))}),
+            ))
         }
         ("POST", ["search-wanted"]) => {
             req.admin()?;
-            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::search_wanted(core)})))
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": crate::tasks::search_wanted(core)}),
+            ))
         }
 
         // ------------------------------------------------ stats
@@ -1103,11 +1632,15 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let access = req.access()?;
             if access.is_admin {
                 let s = repo::stats(db);
-                return Ok(Reply::json(&json!({"libraries": s.libraries, "series": s.series, "books": s.books, "pages": s.pages, "bytes": s.bytes, "watched": s.watched, "wanted": s.wanted})));
+                return Ok(Reply::json(
+                    &json!({"libraries": s.libraries, "series": s.series, "books": s.books, "pages": s.pages, "bytes": s.bytes, "watched": s.watched, "wanted": s.wanted}),
+                ));
             }
             // Other users see counts of what they can open, nothing about the rest.
-            let (_, series) = repo::list_series(db, &access, &SeriesFilter::default(), 0, 1).map_err(db_err)?;
-            let (_, books) = repo::list_books(db, &access, &BookFilter::default(), 0, 1).map_err(db_err)?;
+            let (_, series) =
+                repo::list_series(db, &access, &SeriesFilter::default(), 0, 1).map_err(db_err)?;
+            let (_, books) =
+                repo::list_books(db, &access, &BookFilter::default(), 0, 1).map_err(db_err)?;
             Ok(Reply::json(&json!({"series": series, "books": books})))
         }
 
@@ -1126,12 +1659,21 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("GET", ["users"]) => {
             req.admin()?;
             let names = group_names(db);
-            Ok(Reply::json(&json!(auth::list_users(db).iter().map(|u| admin_user_json(db, u, &names)).collect::<Vec<_>>())))
+            Ok(Reply::json(&json!(auth::list_users(db)
+                .iter()
+                .map(|u| admin_user_json(db, u, &names))
+                .collect::<Vec<_>>())))
         }
         ("POST", ["users"]) => {
             req.admin()?;
             let b = req.json()?;
-            let uid = auth::create_user(db, &s_str(&b, "username").unwrap_or_default(), &s_str(&b, "password").unwrap_or_default(), b["is_admin"].as_bool().unwrap_or(false)).map_err(bad)?;
+            let uid = auth::create_user(
+                db,
+                &s_str(&b, "username").unwrap_or_default(),
+                &s_str(&b, "password").unwrap_or_default(),
+                b["is_admin"].as_bool().unwrap_or(false),
+            )
+            .map_err(bad)?;
             Ok(Reply::json_with(201, &json!({"id": uid})))
         }
         ("PATCH", ["users", uid]) => {
@@ -1176,8 +1718,15 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("POST", ["users", uid, "api-keys"]) => {
             req.admin()?;
             let b = req.json()?;
-            let key = auth::create_api_key(db, id(uid)?, &s_str(&b, "name").unwrap_or_else(|| "API key".into())).map_err(bad)?;
-            Ok(Reply::json(&json!({"key": key, "note": "Copy this key now; it can't be shown again"})))
+            let key = auth::create_api_key(
+                db,
+                id(uid)?,
+                &s_str(&b, "name").unwrap_or_else(|| "API key".into()),
+            )
+            .map_err(bad)?;
+            Ok(Reply::json(
+                &json!({"key": key, "note": "Copy this key now; it can't be shown again"}),
+            ))
         }
         ("DELETE", ["users", uid, "api-keys", kid]) => {
             req.admin()?;
@@ -1195,7 +1744,8 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("POST", ["users", uid, "rules"]) => {
             req.admin()?;
             let (effect, field, value) = rule_body(&req.json()?)?;
-            let rid = groups::add_rule(db, Owner::User(id(uid)?), effect, field, &value).map_err(bad)?;
+            let rid =
+                groups::add_rule(db, Owner::User(id(uid)?), effect, field, &value).map_err(bad)?;
             Ok(Reply::json_with(201, &json!({"id": rid})))
         }
         ("DELETE", ["users", uid, "rules", rid]) => {
@@ -1211,21 +1761,33 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             req.admin()?;
             let u = auth::get_user(db, id(uid)?).ok_or_else(Reply::not_found)?;
             let access = auth::Access::for_user(&u);
-            let (_, series) = repo::list_series(db, &access, &SeriesFilter::default(), 0, 1).map_err(db_err)?;
-            let (_, books) = repo::list_books(db, &access, &BookFilter::default(), 0, 1).map_err(db_err)?;
-            Ok(Reply::json(&json!({"series": series, "books": books, "is_admin": u.is_admin})))
+            let (_, series) =
+                repo::list_series(db, &access, &SeriesFilter::default(), 0, 1).map_err(db_err)?;
+            let (_, books) =
+                repo::list_books(db, &access, &BookFilter::default(), 0, 1).map_err(db_err)?;
+            Ok(Reply::json(
+                &json!({"series": series, "books": books, "is_admin": u.is_admin}),
+            ))
         }
 
         // ------------------------------------------------ groups and hide/allow rules (admins only)
         ("GET", ["groups"]) => {
             req.admin()?;
             let names = group_names(db);
-            Ok(Reply::json(&json!(groups::list_groups(db).iter().map(|g| group_json(db, g, &names)).collect::<Vec<_>>())))
+            Ok(Reply::json(&json!(groups::list_groups(db)
+                .iter()
+                .map(|g| group_json(db, g, &names))
+                .collect::<Vec<_>>())))
         }
         ("POST", ["groups"]) => {
             req.admin()?;
             let b = req.json()?;
-            let gid = groups::create_group(db, &s_str(&b, "name").unwrap_or_default(), &s_str(&b, "description").unwrap_or_default()).map_err(bad)?;
+            let gid = groups::create_group(
+                db,
+                &s_str(&b, "name").unwrap_or_default(),
+                &s_str(&b, "description").unwrap_or_default(),
+            )
+            .map_err(bad)?;
             if let Some(m) = ids(&b["member_ids"]) {
                 groups::set_members(db, gid, &m).map_err(db_err)?;
             }
@@ -1241,7 +1803,13 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let g = groups::get_group(db, id(gid)?).ok_or_else(Reply::not_found)?;
             let b = req.json()?;
             if b.get("name").is_some() || b.get("description").is_some() {
-                groups::update_group(db, g.id, &s_str(&b, "name").unwrap_or(g.name.clone()), &s_str(&b, "description").unwrap_or(g.description.clone())).map_err(bad)?;
+                groups::update_group(
+                    db,
+                    g.id,
+                    &s_str(&b, "name").unwrap_or(g.name.clone()),
+                    &s_str(&b, "description").unwrap_or(g.description.clone()),
+                )
+                .map_err(bad)?;
             }
             if let Some(m) = ids(&b["member_ids"]) {
                 groups::set_members(db, g.id, &m).map_err(db_err)?;
@@ -1256,7 +1824,8 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("POST", ["groups", gid, "rules"]) => {
             req.admin()?;
             let (effect, field, value) = rule_body(&req.json()?)?;
-            let rid = groups::add_rule(db, Owner::Group(id(gid)?), effect, field, &value).map_err(bad)?;
+            let rid =
+                groups::add_rule(db, Owner::Group(id(gid)?), effect, field, &value).map_err(bad)?;
             Ok(Reply::json_with(201, &json!({"id": rid})))
         }
         ("DELETE", ["groups", gid, "rules", rid]) => {
@@ -1274,7 +1843,9 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                 .iter()
                 .map(|f| json!({"key": f.key(), "label": f.label(), "kind": f.value_kind(), "can_allow": f.can(RuleEffect::Allow), "whole_series": f.is_series_level()}))
                 .collect();
-            Ok(Reply::json(&json!({"fields": fields, "choices": groups::choices(db)})))
+            Ok(Reply::json(
+                &json!({"fields": fields, "choices": groups::choices(db)}),
+            ))
         }
 
         // ------------------------------------------------ settings
@@ -1300,7 +1871,8 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             }
             let st: crate::settings::AppSettings = serde_json::from_value(v).map_err(bad)?;
             let old = core.settings();
-            let startup_changed = (old.start_at_login, old.start_in_tray) != (st.start_at_login, st.start_in_tray);
+            let startup_changed =
+                (old.start_at_login, old.start_in_tray) != (st.start_at_login, st.start_in_tray);
             core.save_settings(st).map_err(db_err)?;
             if startup_changed {
                 if let Err(e) = crate::sync_autostart(core) {
@@ -1330,9 +1902,14 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("PATCH", ["notifications", nid]) => {
             req.admin()?;
             let nid = id(nid)?;
-            let mut n = crate::notify::list(core).into_iter().find(|n| n.id == nid).ok_or_else(Reply::not_found)?;
+            let mut n = crate::notify::list(core)
+                .into_iter()
+                .find(|n| n.id == nid)
+                .ok_or_else(Reply::not_found)?;
             let b = req.json()?;
-            if let Some(v) = s_str(&b, "name") { n.name = v; }
+            if let Some(v) = s_str(&b, "name") {
+                n.name = v;
+            }
             if let Some(v) = s_str(&b, "kind") {
                 if !crate::notify::KINDS.iter().any(|k| k.0 == v) {
                     return Err(bad("Unknown notification type"));
@@ -1355,12 +1932,19 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             }
             if let Some(cfg) = b["config"].as_object() {
                 // If a public destination (server address, host, chat...) changes, saved secrets must be sent again.
-                let destination_changed = cfg.iter().any(|(k, v)| crate::notify::is_public_field(&n.kind, k) && n.config.get(k) != Some(v));
+                let destination_changed = cfg.iter().any(|(k, v)| {
+                    crate::notify::is_public_field(&n.kind, k) && n.config.get(k) != Some(v)
+                });
                 if destination_changed {
-                    n.config.retain(|k, _| crate::notify::is_public_field(&n.kind, k));
+                    n.config
+                        .retain(|k, _| crate::notify::is_public_field(&n.kind, k));
                 }
                 for (k, v) in cfg {
-                    if !crate::notify::is_known_field(&n.kind, k) || v.as_str().map(|s| s.is_empty() || s == "[set]").unwrap_or(false) {
+                    if !crate::notify::is_known_field(&n.kind, k)
+                        || v.as_str()
+                            .map(|s| s.is_empty() || s == "[set]")
+                            .unwrap_or(false)
+                    {
                         continue;
                     }
                     n.config.insert(k.clone(), v.clone());
@@ -1377,8 +1961,12 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             }
             n.id = 0;
             let kind = n.kind.clone();
-            n.config.retain(|k, _| crate::notify::is_known_field(&kind, k));
-            Ok(Reply::json_with(201, &json!({"id": crate::notify::save(core, &n).map_err(bad)?})))
+            n.config
+                .retain(|k, _| crate::notify::is_known_field(&kind, k));
+            Ok(Reply::json_with(
+                201,
+                &json!({"id": crate::notify::save(core, &n).map_err(bad)?}),
+            ))
         }
         ("DELETE", ["notifications", nid]) => {
             req.admin()?;
@@ -1388,8 +1976,16 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         ("POST", ["notifications", nid, "test"]) => {
             req.admin()?;
             let nid = id(nid)?;
-            let n = crate::notify::list(core).into_iter().find(|n| n.id == nid).ok_or_else(Reply::not_found)?;
-            crate::notify::deliver(&n, crate::notify::Event::Test, "This is a test notification from ComicsCache").map_err(bad)?;
+            let n = crate::notify::list(core)
+                .into_iter()
+                .find(|n| n.id == nid)
+                .ok_or_else(Reply::not_found)?;
+            crate::notify::deliver(
+                &n,
+                crate::notify::Event::Test,
+                "This is a test notification from ComicsCache",
+            )
+            .map_err(bad)?;
             Ok(Reply::ok())
         }
 
@@ -1398,28 +1994,42 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             req.admin()?;
             let p = crate::maintenance::default_backup_path(core);
             std::fs::create_dir_all(p.parent().unwrap()).map_err(db_err)?;
-            Ok(Reply::json(&json!({"message": crate::maintenance::backup_database(core, &p).map_err(db_err)?})))
+            Ok(Reply::json(
+                &json!({"message": crate::maintenance::backup_database(core, &p).map_err(db_err)?}),
+            ))
         }
         ("GET", ["maintenance", "backup"]) => {
             req.admin()?;
             let p = core.data_dir.join("tmp").join("download-backup.db");
             std::fs::create_dir_all(p.parent().unwrap()).map_err(db_err)?;
             crate::maintenance::backup_database(core, &p).map_err(db_err)?;
-            Ok(Reply::file(&p, "application/vnd.sqlite3", Some("comicscache-backup.db")))
+            Ok(Reply::file(
+                &p,
+                "application/vnd.sqlite3",
+                Some("comicscache-backup.db"),
+            ))
         }
         ("GET", ["maintenance", "export"]) => {
             req.admin()?;
             let p = core.data_dir.join("tmp").join("export.json");
             std::fs::create_dir_all(p.parent().unwrap()).map_err(db_err)?;
             crate::maintenance::export_json(core, &p).map_err(db_err)?;
-            Ok(Reply::file(&p, "application/json", Some("comicscache-export.json")))
+            Ok(Reply::file(
+                &p,
+                "application/json",
+                Some("comicscache-export.json"),
+            ))
         }
         ("GET", ["maintenance", "diagnostics"]) => {
             req.admin()?;
             let p = core.data_dir.join("tmp").join("diagnostics.zip");
             std::fs::create_dir_all(p.parent().unwrap()).map_err(db_err)?;
             crate::maintenance::diagnostic_bundle(core, &p).map_err(db_err)?;
-            Ok(Reply::file(&p, "application/zip", Some("comicscache-diagnostics.zip")))
+            Ok(Reply::file(
+                &p,
+                "application/zip",
+                Some("comicscache-diagnostics.zip"),
+            ))
         }
         ("GET", ["maintenance", "system"]) => {
             req.admin()?;
@@ -1445,10 +2055,16 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                 "hash-pages" => crate::tasks::hash_pages(core),
                 "convert-cbr" | "fix-extensions" => {
                     if req.q("confirm") != Some("true") {
-                        return Err(bad("Add ?confirm=true: this changes files in your libraries"));
+                        return Err(bad(
+                            "Add ?confirm=true: this changes files in your libraries",
+                        ));
                     }
                     crate::maintenance::require_file_changes(core).map_err(bad)?;
-                    if *what == "convert-cbr" { crate::tasks::convert_cbr(core, None) } else { crate::tasks::fix_extensions(core, None) }
+                    if *what == "convert-cbr" {
+                        crate::tasks::convert_cbr(core, None)
+                    } else {
+                        crate::tasks::fix_extensions(core, None)
+                    }
                 }
                 "reindex" => {
                     crate::repo::rebuild_index(db).map_err(db_err)?;
@@ -1456,7 +2072,10 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                 }
                 _ => return Err(Reply::not_found()),
             };
-            Ok(Reply::json_with(202, &json!({"job_id": job, "message": if job.is_some() { "Started; follow it under Jobs" } else { "Already running" }})))
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": job, "message": if job.is_some() { "Started; follow it under Jobs" } else { "Already running" }}),
+            ))
         }
         ("GET", ["maintenance", "trash"]) => {
             req.admin()?;
@@ -1465,14 +2084,18 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("POST", ["maintenance", "trash", tid, "restore"]) => {
             req.admin()?;
-            Ok(Reply::json(&json!({"message": crate::maintenance::restore(core, id(tid)?).map_err(bad)?})))
+            Ok(Reply::json(
+                &json!({"message": crate::maintenance::restore(core, id(tid)?).map_err(bad)?}),
+            ))
         }
         ("POST", ["maintenance", "trash", "empty"]) => {
             req.admin()?;
             if req.q("confirm") != Some("true") {
                 return Err(bad("Add ?confirm=true to permanently delete trashed files"));
             }
-            Ok(Reply::json(&json!({"message": crate::maintenance::empty_trash(core).map_err(bad)?})))
+            Ok(Reply::json(
+                &json!({"message": crate::maintenance::empty_trash(core).map_err(bad)?}),
+            ))
         }
         ("GET", ["maintenance", "logs"]) => {
             req.admin()?;
@@ -1482,15 +2105,22 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("GET", ["maintenance", "missing"]) => {
             req.admin()?;
-            let rows: Vec<Value> = crate::maintenance::missing_books(core).into_iter().map(|(id, path)| json!({"id": id, "path": path})).collect();
+            let rows: Vec<Value> = crate::maintenance::missing_books(core)
+                .into_iter()
+                .map(|(id, path)| json!({"id": id, "path": path}))
+                .collect();
             Ok(Reply::json(&json!(rows)))
         }
         ("POST", ["maintenance", "import"]) => {
             req.admin()?;
-            serde_json::from_slice::<Value>(&req.body).map_err(|_| bad("Send a ComicsCache JSON export as the body"))?;
+            serde_json::from_slice::<Value>(&req.body)
+                .map_err(|_| bad("Send a ComicsCache JSON export as the body"))?;
             let tmp = core.data_dir.join("tmp");
             std::fs::create_dir_all(&tmp).map_err(db_err)?;
-            let p = tmp.join(format!("import-{}.json", chrono::Utc::now().timestamp_millis()));
+            let p = tmp.join(format!(
+                "import-{}.json",
+                chrono::Utc::now().timestamp_millis()
+            ));
             std::fs::write(&p, &req.body).map_err(db_err)?;
             let r = crate::maintenance::import_json(core, &p);
             let _ = std::fs::remove_file(&p);
@@ -1507,12 +2137,18 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             }
             let dir = core.data_dir.join("backups");
             // Only plain file names from the backups folder (no folders, drive letters or hidden files).
-            let ok_name = name.ends_with(".db") && !name.starts_with('.') && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b));
+            let ok_name = name.ends_with(".db")
+                && !name.starts_with('.')
+                && name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b));
             let p = dir.join(name);
             if !ok_name || !p.is_file() {
                 return Err(Reply::not_found());
             }
-            Ok(Reply::json(&json!({"message": crate::maintenance::stage_restore(core, &p).map_err(bad)?})))
+            Ok(Reply::json(
+                &json!({"message": crate::maintenance::stage_restore(core, &p).map_err(bad)?}),
+            ))
         }
         ("POST", ["maintenance", "duplicates", "files"]) => {
             req.admin()?;
@@ -1528,7 +2164,10 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
         }
         ("GET", ["maintenance", "duplicates", "files"]) => {
             req.admin()?;
-            let v = std::fs::read(core.data_dir.join("duplicate-files.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).unwrap_or_else(|| json!({"finished_at": null, "groups": []}));
+            let v = std::fs::read(core.data_dir.join("duplicate-files.json"))
+                .ok()
+                .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+                .unwrap_or_else(|| json!({"finished_at": null, "groups": []}));
             Ok(Reply::json(&v))
         }
         ("GET", ["maintenance", "duplicates", "pages"]) => {
@@ -1543,10 +2182,15 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                 return Err(bad("Expected a page hash"));
             }
             if req.q("confirm") != Some("true") {
-                return Err(bad("Add ?confirm=true: this removes the page from every book that has it"));
+                return Err(bad(
+                    "Add ?confirm=true: this removes the page from every book that has it",
+                ));
             }
             crate::maintenance::require_file_changes(core).map_err(bad)?;
-            Ok(Reply::json_with(202, &json!({"job_id": crate::tasks::remove_duplicate_page(core, hash.to_ascii_lowercase())})))
+            Ok(Reply::json_with(
+                202,
+                &json!({"job_id": crate::tasks::remove_duplicate_page(core, hash.to_ascii_lowercase())}),
+            ))
         }
         _ => Err(Reply::not_found()),
     }
@@ -1588,20 +2232,36 @@ const UPLOAD_TYPES: &[&str] = &["cbz", "cbr", "zip", "rar", "pdf", "epub", "mobi
 /// renamed by the file-name template unless ?rename=false. Nothing in the library is overwritten.
 fn upload_into_series(req: &Req, series_id: i64) -> Result<String, Reply> {
     let core = req.core;
-    let name = req.q("name").map(|n| n.rsplit(['/', '\\']).next().unwrap_or("").to_string()).unwrap_or_default();
-    let ext = Path::new(&name).extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).unwrap_or_default();
+    let name = req
+        .q("name")
+        .map(|n| n.rsplit(['/', '\\']).next().unwrap_or("").to_string())
+        .unwrap_or_default();
+    let ext = Path::new(&name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .unwrap_or_default();
     if name.is_empty() || name.starts_with('.') || !UPLOAD_TYPES.contains(&ext.as_str()) {
-        return Err(bad(format!("?name= must be a file name ending in .{}", UPLOAD_TYPES.join(", ."))));
+        return Err(bad(format!(
+            "?name= must be a file name ending in .{}",
+            UPLOAD_TYPES.join(", .")
+        )));
     }
     if req.body.is_empty() {
         return Err(bad("Send the file as the request body"));
     }
     // The server reads at most 64 MB of a body; a larger upload would arrive cut short.
-    let declared = req.header("content-length").and_then(|v| v.trim().parse::<usize>().ok());
-    if declared.map(|n| n != req.body.len()).unwrap_or(false) || req.body.len() >= 64 * 1024 * 1024 {
+    let declared = req
+        .header("content-length")
+        .and_then(|v| v.trim().parse::<usize>().ok());
+    if declared.map(|n| n != req.body.len()).unwrap_or(false) || req.body.len() >= 64 * 1024 * 1024
+    {
         return Err(Reply::error(413, "That file is larger than the 64 MB upload limit; copy it into the series folder instead"));
     }
-    let dir = core.data_dir.join("tmp").join(format!("upload-{}", chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
+    let dir = core.data_dir.join("tmp").join(format!(
+        "upload-{}",
+        chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+    ));
     std::fs::create_dir_all(&dir).map_err(db_err)?;
     let tmp = dir.join(crate::naming::sanitize_path_component(&name));
     let result = (|| {
@@ -1609,7 +2269,13 @@ fn upload_into_series(req: &Req, series_id: i64) -> Result<String, Reply> {
         if crate::formats::sniff(&tmp).is_none() {
             return Err("That file isn't a comic or book ComicsCache can read".to_string());
         }
-        crate::downloader::postprocess::import_into_series(core, &[tmp.clone()], series_id, req.q("rename") != Some("false"), true)
+        crate::downloader::postprocess::import_into_series(
+            core,
+            &[tmp.clone()],
+            series_id,
+            req.q("rename") != Some("false"),
+            true,
+        )
     })();
     let _ = std::fs::remove_dir_all(&dir);
     result.map_err(bad)

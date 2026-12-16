@@ -39,7 +39,9 @@ pub fn quit(ctx: &egui::Context, core: &crate::ctx::CoreRef) {
 #[cfg(windows)]
 mod platform {
     use std::sync::atomic::{AtomicIsize, Ordering};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, SW_HIDE, SW_RESTORE, SW_SHOW};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, SW_HIDE, SW_RESTORE, SW_SHOW,
+    };
 
     /// The main window's handle, saved when the window is created.
     static HWND: AtomicIsize = AtomicIsize::new(0);
@@ -81,12 +83,16 @@ mod platform {
 
     pub fn is_visible() -> bool {
         // SAFETY: as above.
-        hwnd().map(|h| unsafe { IsWindowVisible(h) } != 0).unwrap_or(true)
+        hwnd()
+            .map(|h| unsafe { IsWindowVisible(h) } != 0)
+            .unwrap_or(true)
     }
 
     /// The icon: the ComicsCache badge, built into the program.
     fn icon() -> Option<tray_icon::Icon> {
-        let img = image::load_from_memory(include_bytes!("../../assets/tray-icon.png")).ok()?.into_rgba8();
+        let img = image::load_from_memory(include_bytes!("../../assets/tray-icon.png"))
+            .ok()?
+            .into_rgba8();
         let (w, h) = img.dimensions();
         tray_icon::Icon::from_rgba(img.into_raw(), w, h).ok()
     }
@@ -103,7 +109,13 @@ mod platform {
         let open = MenuItem::with_id("open", t("tray.open"), true, None);
         let quit = MenuItem::with_id("quit", t("tray.quit"), true, None);
         let menu = Menu::with_items(&[&open, &PredefinedMenuItem::separator(), &quit]).ok()?;
-        let icon = match TrayIconBuilder::new().with_tooltip("ComicsCache").with_icon(icon()?).with_menu(Box::new(menu)).with_menu_on_left_click(false).build() {
+        let icon = match TrayIconBuilder::new()
+            .with_tooltip("ComicsCache")
+            .with_icon(icon()?)
+            .with_menu(Box::new(menu))
+            .with_menu_on_left_click(false)
+            .build()
+        {
             Ok(i) => i,
             Err(e) => {
                 log::warn!(target: "comicscache::ui", "Couldn't add the tray icon: {e}");
@@ -112,7 +124,15 @@ mod platform {
         };
         let c = ctx.clone();
         TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| match e {
-            TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } | TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } => show(&c),
+            TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            }
+            | TrayIconEvent::DoubleClick {
+                button: MouseButton::Left,
+                ..
+            } => show(&c),
             _ => {}
         }));
         let (c, core) = (ctx.clone(), core.clone());
@@ -135,7 +155,10 @@ mod platform {
     pub fn remember_window(_cc: &eframe::CreationContext) {}
 
     pub fn show(ctx: &egui::Context) {
-        ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd_to(
+            egui::ViewportId::ROOT,
+            egui::ViewportCommand::Minimized(false),
+        );
         ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
         ctx.request_repaint();
     }
