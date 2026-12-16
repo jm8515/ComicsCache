@@ -33,25 +33,13 @@ pub const CHROME_TEXT: &str = "paper-50";
 pub const RENAMED: [(&str, &str); 1] = [("carnival", "hardboiled")];
 
 pub fn theme_id(id: &str) -> &'static str {
-    let id = RENAMED
-        .iter()
-        .find(|r| r.0 == id)
-        .map(|r| r.1)
-        .unwrap_or(id);
-    THEMES
-        .iter()
-        .find(|t| t.0 == id)
-        .map(|t| t.0)
-        .unwrap_or("light")
+    let id = RENAMED.iter().find(|r| r.0 == id).map(|r| r.1).unwrap_or(id);
+    THEMES.iter().find(|t| t.0 == id).map(|t| t.0).unwrap_or("light")
 }
 
 pub fn is_dark(id: &str) -> bool {
     let id = theme_id(id);
-    THEMES
-        .iter()
-        .find(|t| t.0 == id)
-        .map(|t| t.2)
-        .unwrap_or(false)
+    THEMES.iter().find(|t| t.0 == id).map(|t| t.2).unwrap_or(false)
 }
 
 /// Every token for one theme, with `var(...)` references resolved.
@@ -77,21 +65,17 @@ pub fn tokens(theme: &str) -> HashMap<String, String> {
     }
     raw.extend(themed);
     let keys: Vec<String> = raw.keys().cloned().collect();
-    keys.into_iter()
-        .map(|k| {
-            let v = resolve(&raw, &raw[&k], 0);
-            (k, v)
-        })
-        .collect()
+    keys.into_iter().map(|k| {
+        let v = resolve(&raw, &raw[&k], 0);
+        (k, v)
+    }).collect()
 }
 
 fn blocks(css: &str) -> Vec<(&str, &str)> {
     let mut out = Vec::new();
     let mut rest = css;
     while let Some(open) = rest.find('{') {
-        let Some(close) = rest[open..].find('}') else {
-            break;
-        };
+        let Some(close) = rest[open..].find('}') else { break };
         let selector = rest[..open].rsplit("*/").next().unwrap_or("").trim();
         out.push((selector, &rest[open + 1..open + close]));
         rest = &rest[open + close + 1..];
@@ -110,10 +94,7 @@ fn resolve(map: &HashMap<String, String>, value: &str, depth: u8) -> String {
         let after = &rest[i + 6..];
         let end = after.find(')').unwrap_or(after.len());
         let inner = &after[..end];
-        let (name, fallback) = inner
-            .split_once(',')
-            .map(|(a, b)| (a.trim(), Some(b.trim())))
-            .unwrap_or((inner.trim(), None));
+        let (name, fallback) = inner.split_once(',').map(|(a, b)| (a.trim(), Some(b.trim()))).unwrap_or((inner.trim(), None));
         match map.get(name) {
             Some(v) => out.push_str(&resolve(map, v, depth + 1)),
             None => out.push_str(fallback.unwrap_or("")),
@@ -131,38 +112,20 @@ pub fn parse_color(v: &str) -> Option<[u8; 4]> {
         let h = |s: &str| u8::from_str_radix(s, 16).ok();
         return match hex.len() {
             3 => {
-                let c: Vec<u8> = hex
-                    .chars()
-                    .filter_map(|c| u8::from_str_radix(&c.to_string(), 16).ok())
-                    .map(|x| x * 17)
-                    .collect();
+                let c: Vec<u8> = hex.chars().filter_map(|c| u8::from_str_radix(&c.to_string(), 16).ok()).map(|x| x * 17).collect();
                 (c.len() == 3).then(|| [c[0], c[1], c[2], 255])
             }
             6 => Some([h(&hex[0..2])?, h(&hex[2..4])?, h(&hex[4..6])?, 255]),
-            8 => Some([
-                h(&hex[0..2])?,
-                h(&hex[2..4])?,
-                h(&hex[4..6])?,
-                h(&hex[6..8])?,
-            ]),
+            8 => Some([h(&hex[0..2])?, h(&hex[2..4])?, h(&hex[4..6])?, h(&hex[6..8])?]),
             _ => None,
         };
     }
-    let inner = v
-        .strip_prefix("rgba(")
-        .or_else(|| v.strip_prefix("rgb("))?
-        .trim_end_matches(')');
-    let parts: Vec<f32> = inner
-        .split(',')
-        .filter_map(|p| p.trim().parse().ok())
-        .collect();
+    let inner = v.strip_prefix("rgba(").or_else(|| v.strip_prefix("rgb("))?.trim_end_matches(')');
+    let parts: Vec<f32> = inner.split(',').filter_map(|p| p.trim().parse().ok()).collect();
     if parts.len() < 3 {
         return None;
     }
-    let a = parts
-        .get(3)
-        .map(|a| (a * 255.0).round() as u8)
-        .unwrap_or(255);
+    let a = parts.get(3).map(|a| (a * 255.0).round() as u8).unwrap_or(255);
     Some([parts[0] as u8, parts[1] as u8, parts[2] as u8, a])
 }
 
@@ -179,11 +142,7 @@ pub fn parse_shadow(v: &str) -> Option<(f32, f32, [u8; 4])> {
     let mut rest = first.trim();
     while !rest.is_empty() {
         if rest.starts_with('#') || rest.starts_with("rgb") {
-            let end = if rest.starts_with("rgb") {
-                rest.find(')').map(|i| i + 1).unwrap_or(rest.len())
-            } else {
-                rest.find(' ').unwrap_or(rest.len())
-            };
+            let end = if rest.starts_with("rgb") { rest.find(')').map(|i| i + 1).unwrap_or(rest.len()) } else { rest.find(' ').unwrap_or(rest.len()) };
             colour = parse_color(&rest[..end]);
             rest = rest[end..].trim_start();
         } else {
@@ -205,20 +164,8 @@ mod tests {
     fn every_theme_resolves_core_roles() {
         for (id, _, _) in THEMES {
             let t = tokens(id);
-            for role in [
-                "md-sys-color-primary",
-                "md-sys-color-on-primary",
-                "md-sys-color-surface",
-                "md-sys-color-on-surface",
-                "surface-card",
-                "border-ink",
-                "text-muted",
-                "accent-secondary",
-                "reader-bg",
-            ] {
-                let v = t
-                    .get(role)
-                    .unwrap_or_else(|| panic!("{id}: missing {role}"));
+            for role in ["md-sys-color-primary", "md-sys-color-on-primary", "md-sys-color-surface", "md-sys-color-on-surface", "surface-card", "border-ink", "text-muted", "accent-secondary", "reader-bg"] {
+                let v = t.get(role).unwrap_or_else(|| panic!("{id}: missing {role}"));
                 assert!(parse_color(v).is_some(), "{id}: {role} = {v}");
             }
             assert!(parse_shadow(&t["shadow-pop"]).is_some(), "{id}: shadow-pop");
@@ -229,11 +176,7 @@ mod tests {
     fn luminance(c: [u8; 4]) -> f64 {
         let ch = |v: u8| {
             let v = v as f64 / 255.0;
-            if v <= 0.03928 {
-                v / 12.92
-            } else {
-                ((v + 0.055) / 1.055).powf(2.4)
-            }
+            if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
         };
         0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2])
     }
@@ -250,12 +193,7 @@ mod tests {
             let chrome = parse_color(&t["surface-chrome"]).unwrap();
             let text = parse_color(&t[CHROME_TEXT]).unwrap();
             let ratio = contrast(chrome, text);
-            assert!(
-                ratio >= 4.5,
-                "{id}: sidebar text {} on {} is only {ratio:.1}:1",
-                t[CHROME_TEXT],
-                t["surface-chrome"]
-            );
+            assert!(ratio >= 4.5, "{id}: sidebar text {} on {} is only {ratio:.1}:1", t[CHROME_TEXT], t["surface-chrome"]);
         }
     }
 
@@ -263,10 +201,7 @@ mod tests {
     fn text_on_every_role_passes_aa_in_every_theme() {
         let pairs = [
             ("md-sys-color-on-primary", "md-sys-color-primary"),
-            (
-                "md-sys-color-on-secondary-container",
-                "md-sys-color-secondary-container",
-            ),
+            ("md-sys-color-on-secondary-container", "md-sys-color-secondary-container"),
             ("md-sys-color-on-tertiary", "md-sys-color-tertiary"),
             ("text-on-accent", "accent-primary"),
             ("text-on-yellow", "accent-secondary"),
@@ -278,12 +213,7 @@ mod tests {
             let t = tokens(id);
             for (fg, bg) in pairs {
                 let ratio = contrast(parse_color(&t[fg]).unwrap(), parse_color(&t[bg]).unwrap());
-                assert!(
-                    ratio >= 4.5,
-                    "{id}: {fg} {} on {bg} {} is only {ratio:.1}:1",
-                    t[fg],
-                    t[bg]
-                );
+                assert!(ratio >= 4.5, "{id}: {fg} {} on {bg} {} is only {ratio:.1}:1", t[fg], t[bg]);
             }
         }
     }
@@ -294,34 +224,18 @@ mod tests {
         let mut seen = std::collections::HashSet::new();
         for (id, _, _) in THEMES {
             let t = tokens(id);
-            let key = (
-                t["md-sys-color-primary"].to_uppercase(),
-                t["md-sys-color-secondary-container"].to_uppercase(),
-            );
+            let key = (t["md-sys-color-primary"].to_uppercase(), t["md-sys-color-secondary-container"].to_uppercase());
             assert!(seen.insert(key), "{id} repeats another theme's colours");
         }
-        assert_eq!(
-            THEMES.len(),
-            crate::design::THEMES
-                .iter()
-                .map(|t| t.0)
-                .collect::<std::collections::HashSet<_>>()
-                .len()
-        );
+        assert_eq!(THEMES.len(), crate::design::THEMES.iter().map(|t| t.0).collect::<std::collections::HashSet<_>>().len());
     }
 
     #[test]
     fn themes_differ_and_parse_colours() {
-        assert_ne!(
-            tokens("light")["md-sys-color-surface"],
-            tokens("dark")["md-sys-color-surface"]
-        );
+        assert_ne!(tokens("light")["md-sys-color-surface"], tokens("dark")["md-sys-color-surface"]);
         assert_eq!(parse_color("#D92B24"), Some([0xd9, 0x2b, 0x24, 255]));
         assert_eq!(parse_color("rgba(18,18,18,.72)"), Some([18, 18, 18, 184]));
-        assert_eq!(
-            parse_shadow("4px 4px 0 #121212"),
-            Some((4.0, 4.0, [0x12, 0x12, 0x12, 255]))
-        );
+        assert_eq!(parse_shadow("4px 4px 0 #121212"), Some((4.0, 4.0, [0x12, 0x12, 0x12, 255])));
         assert_eq!(theme_id("nope"), "light");
         // Carnival was replaced by Hardboiled; people who picked it move over.
         assert_eq!(theme_id("carnival"), "hardboiled");

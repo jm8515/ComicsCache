@@ -11,9 +11,7 @@
 //! from the active theme (`pal()`), so all 8 themes restyle them.
 
 use super::widgets::{pal, Palette};
-use egui::{
-    Color32, CornerRadius, Response, Sense, Stroke, StrokeKind, Ui, Vec2, Widget, WidgetInfo,
-};
+use egui::{Color32, CornerRadius, Response, Sense, Stroke, StrokeKind, Ui, Vec2, Widget, WidgetInfo};
 
 /// ComiDex button variants. Use one `Primary` per view (the main thing to do there).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,24 +51,8 @@ pub struct Metrics {
 
 pub fn metrics(size: Size) -> Metrics {
     match size {
-        Size::Md => Metrics {
-            height: 34.0,
-            pad_x: 16.0,
-            font: 15.0,
-            light: false,
-            shadow: 4.0,
-            lift: 2.0,
-            press: 3.0,
-        },
-        Size::Sm => Metrics {
-            height: 26.0,
-            pad_x: 10.0,
-            font: 12.5,
-            light: true,
-            shadow: 2.0,
-            lift: 1.0,
-            press: 1.5,
-        },
+        Size::Md => Metrics { height: 34.0, pad_x: 16.0, font: 15.0, light: false, shadow: 4.0, lift: 2.0, press: 3.0 },
+        Size::Sm => Metrics { height: 26.0, pad_x: 10.0, font: 12.5, light: true, shadow: 2.0, lift: 1.0, press: 1.5 },
     }
 }
 
@@ -113,14 +95,7 @@ pub struct DexButton {
 
 impl DexButton {
     pub fn new(variant: Variant, text: impl Into<String>) -> Self {
-        DexButton {
-            text: text.into(),
-            variant,
-            size: Size::Md,
-            min_width: 0.0,
-            square: false,
-            text_color: None,
-        }
+        DexButton { text: text.into(), variant, size: Size::Md, min_width: 0.0, square: false, text_color: None }
     }
     pub fn primary(text: impl Into<String>) -> Self {
         Self::new(Variant::Primary, text)
@@ -139,10 +114,7 @@ impl DexButton {
     }
     /// A square button holding one symbol (the design system's `IconButton`).
     pub fn icon(variant: Variant, symbol: impl Into<String>) -> Self {
-        DexButton {
-            square: true,
-            ..Self::new(variant, symbol)
-        }
+        DexButton { square: true, ..Self::new(variant, symbol) }
     }
     pub fn small(mut self) -> Self {
         self.size = Size::Sm;
@@ -168,11 +140,7 @@ impl Widget for DexButton {
         let p = pal();
         let m = metrics(self.size);
         let flat = self.variant == Variant::Ghost;
-        let border = if self.size == Size::Sm {
-            p.border_thin
-        } else {
-            p.border
-        };
+        let border = if self.size == Size::Sm { p.border_thin } else { p.border };
         let (fill, mut fg) = colors(self.variant);
         if let Some(c) = self.text_color {
             fg = c;
@@ -184,27 +152,11 @@ impl Widget for DexButton {
             (crate::ui::widgets::display_font(m.font), DISPLAY_TRACKING)
         };
         let mut job = egui::text::LayoutJob::default();
-        job.append(
-            &label,
-            0.0,
-            egui::TextFormat {
-                font_id: font,
-                color: fg,
-                extra_letter_spacing: m.font * tracking,
-                ..Default::default()
-            },
-        );
+        job.append(&label, 0.0, egui::TextFormat { font_id: font, color: fg, extra_letter_spacing: m.font * tracking, ..Default::default() });
         let galley = ui.fonts_mut(|f| f.layout_job(job));
-        let width = if self.square {
-            m.height
-        } else {
-            (galley.size().x + m.pad_x * 2.0).max(self.min_width)
-        };
+        let width = if self.square { m.height } else { (galley.size().x + m.pad_x * 2.0).max(self.min_width) };
         let shadow_room = if flat { 0.0 } else { m.shadow };
-        let (outer, resp) = ui.allocate_exact_size(
-            Vec2::new(width + shadow_room, m.height + shadow_room),
-            Sense::click(),
-        );
+        let (outer, resp) = ui.allocate_exact_size(Vec2::new(width + shadow_room, m.height + shadow_room), Sense::click());
         resp.widget_info(|| WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &self.text));
         if !ui.is_rect_visible(outer) {
             return resp;
@@ -229,27 +181,13 @@ impl Widget for DexButton {
         if shadow > 0.0 {
             painter.rect_filled(rect.translate(Vec2::splat(shadow)), radius, p.shadow);
         }
-        let fill = if flat && hovered {
-            fg.gamma_multiply(0.14)
-        } else {
-            fade(fill)
-        };
+        let fill = if flat && hovered { fg.gamma_multiply(0.14) } else { fade(fill) };
         painter.rect_filled(rect, radius, fill);
         if !flat {
-            painter.rect_stroke(
-                rect,
-                radius,
-                Stroke::new(border, fade(p.line)),
-                StrokeKind::Inside,
-            );
+            painter.rect_stroke(rect, radius, Stroke::new(border, fade(p.line)), StrokeKind::Inside);
         }
         if resp.has_focus() {
-            painter.rect_stroke(
-                rect.expand(3.0),
-                radius,
-                Stroke::new(2.0, p.info),
-                StrokeKind::Outside,
-            );
+            painter.rect_stroke(rect.expand(3.0), radius, Stroke::new(2.0, p.info), StrokeKind::Outside);
         }
         let pos = rect.center() - galley.size() / 2.0;
         let color = fade(fg);
@@ -282,10 +220,7 @@ mod tests {
     fn small_buttons_are_lighter_than_page_buttons() {
         let (sm, md) = (metrics(Size::Sm), metrics(Size::Md));
         assert!(sm.height < md.height && sm.font < md.font);
-        assert!(
-            sm.light && !md.light,
-            "only small buttons use the lighter label face"
-        );
+        assert!(sm.light && !md.light, "only small buttons use the lighter label face");
         assert_eq!(md.shadow, 4.0, "shadow-pop");
         assert_eq!(sm.shadow, 2.0, "shadow-pop-sm");
     }
@@ -294,12 +229,7 @@ mod tests {
     fn every_variant_has_theme_colours_in_every_theme() {
         for (id, _, _) in crate::design::THEMES {
             let p = Palette::from_theme(id);
-            for v in [
-                Variant::Primary,
-                Variant::Secondary,
-                Variant::Outline,
-                Variant::Ink,
-            ] {
+            for v in [Variant::Primary, Variant::Secondary, Variant::Outline, Variant::Ink] {
                 let (fill, fg) = colors_in(&p, v);
                 assert_ne!(fill, Color32::MAGENTA, "{id}: {v:?} fill missing");
                 assert_ne!(fg, Color32::MAGENTA, "{id}: {v:?} text missing");

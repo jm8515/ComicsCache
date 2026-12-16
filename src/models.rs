@@ -35,10 +35,7 @@ impl Default for LibrarySettings {
             scan_on_startup: true,
             scan_interval_minutes: 60,
             exclude_patterns: vec!["#recycle".into(), "@eaDir".into(), ".*".into()],
-            file_types: ["cbz", "zip", "cbr", "rar", "pdf", "epub", "mobi"]
-                .iter()
-                .map(|s| s.to_string())
-                .collect(),
+            file_types: ["cbz", "zip", "cbr", "rar", "pdf", "epub", "mobi"].iter().map(|s| s.to_string()).collect(),
             oneshots_folder: "_oneshots".into(),
             force_directory_mtime: false,
             empty_trash_after_scan: false,
@@ -333,15 +330,7 @@ impl Issue {
     }
 }
 
-pub const ISSUE_STATUSES: [&str; 7] = [
-    "Wanted",
-    "Snatched",
-    "Downloaded",
-    "Archived",
-    "Skipped",
-    "Failed",
-    "Ignored",
-];
+pub const ISSUE_STATUSES: [&str; 7] = ["Wanted", "Snatched", "Downloaded", "Archived", "Skipped", "Failed", "Ignored"];
 
 pub fn split_list(s: &str) -> Vec<String> {
     s.split([',', ';'])
@@ -351,11 +340,7 @@ pub fn split_list(s: &str) -> Vec<String> {
 }
 
 pub fn join_list(v: &[String]) -> String {
-    v.iter()
-        .map(|x| x.trim())
-        .filter(|x| !x.is_empty())
-        .collect::<Vec<_>>()
-        .join(", ")
+    v.iter().map(|x| x.trim()).filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ")
 }
 
 /// Age rating names as used in ComicInfo.xml mapped to a minimum age.

@@ -76,11 +76,7 @@ impl log::Log for Logger {
         if let Ok(mut f) = self.file.lock() {
             if let Some(file) = f.as_mut() {
                 let _ = writeln!(file, "{json}");
-                if file
-                    .metadata()
-                    .map(|m| m.len() > MAX_BYTES)
-                    .unwrap_or(false)
-                {
+                if file.metadata().map(|m| m.len() > MAX_BYTES).unwrap_or(false) {
                     *f = None;
                     rotate(&self.dir);
                     *f = open_log(&self.dir);
@@ -107,30 +103,19 @@ impl log::Log for Logger {
 }
 
 fn open_log(dir: &Path) -> Option<File> {
-    OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(dir.join("comicscache.log"))
-        .ok()
+    OpenOptions::new().create(true).append(true).open(dir.join("comicscache.log")).ok()
 }
 
 fn rotate(dir: &Path) {
     for i in (1..3).rev() {
-        let _ = std::fs::rename(
-            dir.join(format!("comicscache.{i}.log")),
-            dir.join(format!("comicscache.{}.log", i + 1)),
-        );
+        let _ = std::fs::rename(dir.join(format!("comicscache.{i}.log")), dir.join(format!("comicscache.{}.log", i + 1)));
     }
     let _ = std::fs::rename(dir.join("comicscache.log"), dir.join("comicscache.1.log"));
 }
 
 pub fn init(log_dir: &Path) {
     let _ = std::fs::create_dir_all(log_dir);
-    let logger = Logger {
-        dir: log_dir.to_path_buf(),
-        file: Mutex::new(open_log(log_dir)),
-        tail: Mutex::new(VecDeque::new()),
-    };
+    let logger = Logger { dir: log_dir.to_path_buf(), file: Mutex::new(open_log(log_dir)), tail: Mutex::new(VecDeque::new()) };
     if LOGGER.set(logger).is_ok() {
         let _ = log::set_logger(LOGGER.get().unwrap());
         log::set_max_level(log::LevelFilter::Debug);
@@ -138,10 +123,7 @@ pub fn init(log_dir: &Path) {
 }
 
 pub fn tail() -> Vec<LogLine> {
-    LOGGER
-        .get()
-        .map(|l| l.tail.lock().unwrap().iter().cloned().collect())
-        .unwrap_or_default()
+    LOGGER.get().map(|l| l.tail.lock().unwrap().iter().cloned().collect()).unwrap_or_default()
 }
 
 pub fn log_dir() -> Option<PathBuf> {

@@ -26,10 +26,7 @@ pub fn env_var(name: &str) -> Option<String> {
 
 /// Like [`env_var`], for paths.
 pub fn env_var_os(name: &str) -> Option<OsString> {
-    pick(
-        std::env::var_os(format!("{ENV_PREFIX}{name}")),
-        std::env::var_os(format!("{OLD_ENV_PREFIX}{name}")),
-    )
+    pick(std::env::var_os(format!("{ENV_PREFIX}{name}")), std::env::var_os(format!("{OLD_ENV_PREFIX}{name}")))
 }
 
 fn pick(new: Option<OsString>, old: Option<OsString>) -> Option<OsString> {
@@ -56,10 +53,7 @@ pub fn migrate_data_dir(dir: &Path) -> Option<String> {
         }
     }
     if let Err(e) = std::fs::rename(&old_db, dir.join(DB_FILE)) {
-        return Some(format!(
-            "Couldn't rename {} to {DB_FILE}: {e}",
-            old_db.display()
-        ));
+        return Some(format!("Couldn't rename {} to {DB_FILE}: {e}", old_db.display()));
     }
     let logs = dir.join("logs");
     for i in ["", ".1", ".2", ".3", ".4", ".5"] {
@@ -116,10 +110,7 @@ mod tests {
         assert_eq!(std::fs::read(d.join("comicscache.db")).unwrap(), b"db");
         assert_eq!(std::fs::read(d.join("comicscache.db-wal")).unwrap(), b"wal");
         assert!(!d.join("comiccollect.db").exists());
-        assert_eq!(
-            std::fs::read(d.join("logs/comicscache.1.log")).unwrap(),
-            b"log1"
-        );
+        assert_eq!(std::fs::read(d.join("logs/comicscache.1.log")).unwrap(), b"log1");
         assert!(migrate_data_dir(d).is_none(), "second start does nothing");
     }
 

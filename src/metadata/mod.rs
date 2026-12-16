@@ -40,9 +40,7 @@ pub fn save_series_metadata(db: &Db, s: &Series) -> DbResult<()> {
 /// Rolls book metadata up into the series: publisher, year, age rating, genres, tags and summary
 /// come from the books when the series itself is empty (or always, when `overwrite`).
 pub fn roll_up_series(db: &Db, series_id: i64, overwrite: bool) -> DbResult<()> {
-    let Some(mut s) = crate::repo::series(db, series_id)? else {
-        return Ok(());
-    };
+    let Some(mut s) = crate::repo::series(db, series_id)? else { return Ok(()) };
     if s.locked && !overwrite {
         return Ok(());
     }
@@ -51,13 +49,7 @@ pub fn roll_up_series(db: &Db, series_id: i64, overwrite: bool) -> DbResult<()> 
         return Ok(());
     }
     let first = &books[0];
-    let pick = |cur: &String, new: &str| {
-        if cur.is_empty() || overwrite {
-            new.to_string()
-        } else {
-            cur.clone()
-        }
-    };
+    let pick = |cur: &String, new: &str| if cur.is_empty() || overwrite { new.to_string() } else { cur.clone() };
     let most_common = |f: &dyn Fn(&Book) -> String| -> String {
         let mut counts: std::collections::HashMap<String, usize> = Default::default();
         for b in &books {
@@ -66,19 +58,11 @@ pub fn roll_up_series(db: &Db, series_id: i64, overwrite: bool) -> DbResult<()> 
                 *counts.entry(v).or_default() += 1;
             }
         }
-        counts
-            .into_iter()
-            .max_by_key(|x| x.1)
-            .map(|x| x.0)
-            .unwrap_or_default()
+        counts.into_iter().max_by_key(|x| x.1).map(|x| x.0).unwrap_or_default()
     };
     s.publisher = pick(&s.publisher, &most_common(&|b| b.publisher.clone()));
     if s.year.is_none() || overwrite {
-        s.year = books
-            .iter()
-            .filter_map(|b| b.release_date.get(..4).and_then(|y| y.parse().ok()))
-            .min()
-            .or(s.year);
+        s.year = books.iter().filter_map(|b| b.release_date.get(..4).and_then(|y| y.parse().ok())).min().or(s.year);
     }
     if s.summary.is_empty() || overwrite {
         if !first.summary.is_empty() {
@@ -86,11 +70,7 @@ pub fn roll_up_series(db: &Db, series_id: i64, overwrite: bool) -> DbResult<()> 
         }
     }
     if s.age_rating.is_none() || overwrite {
-        s.age_rating = books
-            .iter()
-            .filter_map(|b| b.age_rating)
-            .max()
-            .or(s.age_rating);
+        s.age_rating = books.iter().filter_map(|b| b.age_rating).max().or(s.age_rating);
     }
     let union = |f: &dyn Fn(&Book) -> String| {
         let mut v: Vec<String> = Vec::new();

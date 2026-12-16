@@ -19,9 +19,7 @@ pub fn mime_of(bytes: &[u8]) -> &'static str {
 
 pub fn decode(bytes: &[u8]) -> Result<DynamicImage, String> {
     image::load_from_memory(bytes).map_err(|e| match mime_of(bytes) {
-        "image/avif" | "image/jxl" => {
-            format!("This page is {} which can't be shown yet", mime_of(bytes))
-        }
+        "image/avif" | "image/jxl" => format!("This page is {} which can't be shown yet", mime_of(bytes)),
         _ => format!("Couldn't decode image: {e}"),
     })
 }
@@ -36,8 +34,7 @@ pub fn encode_jpeg(img: &DynamicImage, quality: u8) -> Result<Vec<u8>, String> {
 
 pub fn encode_png(img: &image::RgbaImage) -> Result<Vec<u8>, String> {
     let mut out = Cursor::new(Vec::new());
-    img.write_to(&mut out, ImageFormat::Png)
-        .map_err(|e| e.to_string())?;
+    img.write_to(&mut out, ImageFormat::Png).map_err(|e| e.to_string())?;
     Ok(out.into_inner())
 }
 
@@ -76,15 +73,11 @@ pub fn thumb_dir(data_dir: &Path) -> PathBuf {
 
 /// Thumbnails live in shards so no single folder gets huge.
 pub fn book_thumb_path(data_dir: &Path, book_id: i64) -> PathBuf {
-    thumb_dir(data_dir)
-        .join(format!("{:03}", book_id % 1000))
-        .join(format!("b{book_id}.jpg"))
+    thumb_dir(data_dir).join(format!("{:03}", book_id % 1000)).join(format!("b{book_id}.jpg"))
 }
 
 pub fn series_thumb_path(data_dir: &Path, series_id: i64) -> PathBuf {
-    thumb_dir(data_dir)
-        .join("series")
-        .join(format!("s{series_id}.jpg"))
+    thumb_dir(data_dir).join("series").join(format!("s{series_id}.jpg"))
 }
 
 /// Draws a simple generated cover (gradient + panel shapes), used for sample books.
@@ -104,14 +97,7 @@ pub fn generated_page(w: u32, h: u32, hue: f32, seed: u32, cover: bool) -> image
     if cover {
         // Title band and a big emblem.
         fill(&mut img, w / 12, h / 14, w - w / 6, h / 7, white);
-        fill(
-            &mut img,
-            w / 12 + 6,
-            h / 14 + 6,
-            (w - w / 6).saturating_sub(12),
-            (h / 7).saturating_sub(12),
-            ink,
-        );
+        fill(&mut img, w / 12 + 6, h / 14 + 6, (w - w / 6).saturating_sub(12), (h / 7).saturating_sub(12), ink);
         let cx = w / 2;
         let cy = h * 3 / 5;
         let rad = w / 4 + (seed % 5) * w / 60;
@@ -143,14 +129,7 @@ pub fn generated_page(w: u32, h: u32, hue: f32, seed: u32, cover: bool) -> image
                 let x = m + c * (pw + m);
                 fill(&mut img, x, y, pw, ph, ink);
                 let (pr, pg, pb) = hsv((hue + 0.07 * (r + c) as f32) % 1.0, 0.45, 0.9);
-                fill(
-                    &mut img,
-                    x + 3,
-                    y + 3,
-                    pw.saturating_sub(6),
-                    ph.saturating_sub(6),
-                    image::Rgba([pr, pg, pb, 255]),
-                );
+                fill(&mut img, x + 3, y + 3, pw.saturating_sub(6), ph.saturating_sub(6), image::Rgba([pr, pg, pb, 255]));
                 fill(&mut img, x + pw / 8, y + ph / 8, pw / 3, ph / 5, white);
             }
         }
@@ -195,9 +174,7 @@ mod tests {
     fn webp_is_converted_when_not_accepted() {
         let img = generated_page(40, 60, 0.3, 1, true);
         let mut webp = Cursor::new(Vec::new());
-        DynamicImage::ImageRgba8(img)
-            .write_to(&mut webp, ImageFormat::WebP)
-            .unwrap();
+        DynamicImage::ImageRgba8(img).write_to(&mut webp, ImageFormat::WebP).unwrap();
         let webp = webp.into_inner();
         assert_eq!(mime_of(&webp), "image/webp");
         let (_, m) = browser_safe(webp.clone(), true).unwrap();

@@ -31,9 +31,7 @@ pub struct Db {
 
 impl Db {
     pub fn open(path: &Path) -> DbResult<Db> {
-        let db = Db {
-            path: path.to_path_buf(),
-        };
+        let db = Db { path: path.to_path_buf() };
         db.with(|c| migrate(c))?;
         Ok(db)
     }
@@ -90,10 +88,7 @@ impl Db {
 
     pub fn setting(&self, key: &str) -> Option<String> {
         self.with(|c| {
-            c.query_row("SELECT value FROM settings WHERE key=?1", [key], |r| {
-                r.get(0)
-            })
-            .optional()
+            c.query_row("SELECT value FROM settings WHERE key=?1", [key], |r| r.get(0)).optional()
         })
         .ok()
         .flatten()
@@ -443,34 +438,21 @@ pub fn migrate(c: &Connection) -> DbResult<()> {
     if v < 3 {
         // v3: MOBI support. Libraries that still use the old default file list start picking up
         // .mobi files; a library with its own hand-picked list is left alone.
-        let old_default: std::collections::BTreeSet<&str> =
-            ["cbz", "zip", "cbr", "rar", "pdf", "epub"]
-                .into_iter()
-                .collect();
+        let old_default: std::collections::BTreeSet<&str> = ["cbz", "zip", "cbr", "rar", "pdf", "epub"].into_iter().collect();
         let rows: Vec<(i64, String)> = {
             let mut st = c.prepare("SELECT id, settings_json FROM libraries")?;
-            let r = st
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-                .collect::<Result<Vec<_>, _>>()?;
+            let r = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<Vec<_>, _>>()?;
             r
         };
         for (id, json) in rows {
-            let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&json) else {
-                continue;
-            };
-            let Some(list) = v.get("file_types").and_then(|x| x.as_array()) else {
-                continue;
-            };
-            let have: std::collections::BTreeSet<&str> =
-                list.iter().filter_map(|x| x.as_str()).collect();
+            let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&json) else { continue };
+            let Some(list) = v.get("file_types").and_then(|x| x.as_array()) else { continue };
+            let have: std::collections::BTreeSet<&str> = list.iter().filter_map(|x| x.as_str()).collect();
             if have == old_default {
                 let mut list = list.clone();
                 list.push(serde_json::Value::from("mobi"));
                 v["file_types"] = serde_json::Value::Array(list);
-                c.execute(
-                    "UPDATE libraries SET settings_json=?2 WHERE id=?1",
-                    rusqlite::params![id, v.to_string()],
-                )?;
+                c.execute("UPDATE libraries SET settings_json=?2 WHERE id=?1", rusqlite::params![id, v.to_string()])?;
             }
         }
         c.execute_batch("PRAGMA user_version=3")?;
@@ -505,13 +487,7 @@ pub fn migrate(c: &Connection) -> DbResult<()> {
 
 /// Adds a column unless the table already has it, so the change can run on every start.
 fn add_column(c: &Connection, table: &str, column: &str, decl: &str) -> DbResult<()> {
-    let has: bool = c
-        .query_row(
-            &format!("SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name=?1"),
-            [column],
-            |r| r.get::<_, i64>(0),
-        )
-        .map(|n| n > 0)?;
+    let has: bool = c.query_row(&format!("SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name=?1"), [column], |r| r.get::<_, i64>(0)).map(|n| n > 0)?;
     if !has {
         c.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {decl}"))?;
     }
@@ -535,9 +511,7 @@ mod tests {
     fn migrates_and_reopens() {
         let dir = tempfile::tempdir().unwrap();
         let db = Db::open_temp(dir.path()).unwrap();
-        let v: i64 = db
-            .with(|c| c.query_row("PRAGMA user_version", [], |r| r.get(0)))
-            .unwrap();
+        let v: i64 = db.with(|c| c.query_row("PRAGMA user_version", [], |r| r.get(0))).unwrap();
         assert_eq!(v, SCHEMA_VERSION);
         db.set_setting("a", "1").unwrap();
         db.set_setting("a", "2").unwrap();

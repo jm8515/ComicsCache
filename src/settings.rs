@@ -198,17 +198,11 @@ const OLD_UPDATE_URLS: [&str; 2] = [
     "https://api.github.com/repos/jm8515/ComicCollect/releases/latest",
 ];
 
-const SECRET_FIELDS: [&str; 3] = [
-    "comicvine_api_key",
-    "oidc_client_secret",
-    "prowlarr_api_key",
-];
+const SECRET_FIELDS: [&str; 3] = ["comicvine_api_key", "oidc_client_secret", "prowlarr_api_key"];
 
 impl AppSettings {
     pub fn load(db: &Db) -> AppSettings {
-        let Some(raw) = db.setting("app") else {
-            return AppSettings::default();
-        };
+        let Some(raw) = db.setting("app") else { return AppSettings::default() };
         let mut v: serde_json::Value = serde_json::from_str(&raw).unwrap_or_default();
         for f in SECRET_FIELDS {
             if let Some(s) = v.get(f).and_then(|x| x.as_str()) {
@@ -233,19 +227,14 @@ impl AppSettings {
                 v[f] = serde_json::Value::String(enc);
             }
         }
-        db.set_setting("app", &v.to_string())
-            .map_err(|e| e.to_string())
+        db.set_setting("app", &v.to_string()).map_err(|e| e.to_string())
     }
 
     /// A copy safe to show or export: all secrets replaced with a marker.
     pub fn sanitized(&self) -> serde_json::Value {
         let mut v = serde_json::to_value(self).unwrap_or_default();
         for f in SECRET_FIELDS {
-            if v.get(f)
-                .and_then(|x| x.as_str())
-                .map(|s| !s.is_empty())
-                .unwrap_or(false)
-            {
+            if v.get(f).and_then(|x| x.as_str()).map(|s| !s.is_empty()).unwrap_or(false) {
                 v[f] = serde_json::Value::String("[set]".into());
             }
         }
@@ -266,26 +255,14 @@ mod tests {
         for old in OLD_UPDATE_URLS {
             s.update_url = old.into();
             s.save(&db).unwrap();
-            assert_eq!(
-                AppSettings::load(&db).update_url,
-                UPDATE_URL,
-                "the old default {old} moves to the new one"
-            );
+            assert_eq!(AppSettings::load(&db).update_url, UPDATE_URL, "the old default {old} moves to the new one");
         }
         s.update_url = "https://example.com/my-feed".into();
         s.save(&db).unwrap();
-        assert_eq!(
-            AppSettings::load(&db).update_url,
-            "https://example.com/my-feed",
-            "a typed address stays"
-        );
+        assert_eq!(AppSettings::load(&db).update_url, "https://example.com/my-feed", "a typed address stays");
         s.update_url = String::new();
         s.save(&db).unwrap();
-        assert_eq!(
-            AppSettings::load(&db).update_url,
-            "",
-            "an empty field keeps checks off"
-        );
+        assert_eq!(AppSettings::load(&db).update_url, "", "an empty field keeps checks off");
     }
 
     #[test]
@@ -311,15 +288,10 @@ mod tests {
     fn a_saved_carnival_theme_moves_to_hardboiled() {
         let dir = tempfile::tempdir().unwrap();
         let db = Db::open_temp(dir.path()).unwrap();
-        db.set_setting("app", r#"{"ui_theme": "carnival"}"#)
-            .unwrap();
+        db.set_setting("app", r#"{"ui_theme": "carnival"}"#).unwrap();
         assert_eq!(AppSettings::load(&db).ui_theme, "hardboiled");
         db.set_setting("app", r#"{"ui_theme": "snikt"}"#).unwrap();
-        assert_eq!(
-            AppSettings::load(&db).ui_theme,
-            "snikt",
-            "a current theme stays"
-        );
+        assert_eq!(AppSettings::load(&db).ui_theme, "snikt", "a current theme stays");
     }
 
     #[test]

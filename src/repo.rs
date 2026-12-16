@@ -11,37 +11,18 @@ use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
 
 pub fn libraries(db: &Db) -> Vec<Library> {
     db.with(|c| {
-        let mut st = c.prepare(&format!(
-            "SELECT {} FROM libraries ORDER BY name",
-            Library::COLS
-        ))?;
-        let v = st
-            .query_map([], Library::from_row)?
-            .collect::<Result<_, _>>()?;
+        let mut st = c.prepare(&format!("SELECT {} FROM libraries ORDER BY name", Library::COLS))?;
+        let v = st.query_map([], Library::from_row)?.collect::<Result<_, _>>()?;
         Ok(v)
     })
     .unwrap_or_default()
 }
 
 pub fn library(db: &Db, id: i64) -> Option<Library> {
-    db.with(|c| {
-        c.query_row(
-            &format!("SELECT {} FROM libraries WHERE id=?1", Library::COLS),
-            [id],
-            Library::from_row,
-        )
-        .optional()
-    })
-    .ok()
-    .flatten()
+    db.with(|c| c.query_row(&format!("SELECT {} FROM libraries WHERE id=?1", Library::COLS), [id], Library::from_row).optional()).ok().flatten()
 }
 
-pub fn create_library(
-    db: &Db,
-    name: &str,
-    root: &str,
-    settings: &LibrarySettings,
-) -> Result<i64, String> {
+pub fn create_library(db: &Db, name: &str, root: &str, settings: &LibrarySettings) -> Result<i64, String> {
     if name.trim().is_empty() {
         return Err("Give the library a name".into());
     }
@@ -61,12 +42,7 @@ pub fn create_library(
 
 pub fn update_library(db: &Db, lib: &Library) -> DbResult<()> {
     let js = serde_json::to_string(&lib.settings).unwrap();
-    db.with(|c| {
-        c.execute(
-            "UPDATE libraries SET name=?2,root_path=?3,settings_json=?4 WHERE id=?1",
-            params![lib.id, lib.name, lib.root_path, js],
-        )
-    })?;
+    db.with(|c| c.execute("UPDATE libraries SET name=?2,root_path=?3,settings_json=?4 WHERE id=?1", params![lib.id, lib.name, lib.root_path, js]))?;
     bump_version();
     Ok(())
 }
@@ -89,27 +65,11 @@ pub fn delete_library(db: &Db, id: i64) -> DbResult<()> {
 // ------------------------------------------------------------------ series and books
 
 pub fn series(db: &Db, id: i64) -> DbResult<Option<Series>> {
-    db.with(|c| {
-        c.query_row(
-            &format!("SELECT {} FROM series s WHERE s.id=?1", Series::COLS),
-            [id],
-            Series::from_row,
-        )
-        .optional()
-    })
+    db.with(|c| c.query_row(&format!("SELECT {} FROM series s WHERE s.id=?1", Series::COLS), [id], Series::from_row).optional())
 }
 
 pub fn book(db: &Db, id: i64) -> Option<Book> {
-    db.with(|c| {
-        c.query_row(
-            &format!("SELECT {} FROM books b WHERE b.id=?1", Book::COLS),
-            [id],
-            Book::from_row,
-        )
-        .optional()
-    })
-    .ok()
-    .flatten()
+    db.with(|c| c.query_row(&format!("SELECT {} FROM books b WHERE b.id=?1", Book::COLS), [id], Book::from_row).optional()).ok().flatten()
 }
 
 pub fn books_in_series(db: &Db, series_id: i64) -> DbResult<Vec<Book>> {
@@ -136,18 +96,9 @@ pub fn visible_books_in_series(db: &Db, access: &Access, series_id: i64) -> DbRe
 
 /// True when the user may see the series (it passes their limits and rules).
 pub fn series_visible(db: &Db, access: &Access, series_id: i64) -> bool {
-    db.with(|c| {
-        c.query_row(
-            &format!(
-                "SELECT COUNT(*) FROM series s WHERE s.id=?1 AND {}",
-                access.series_sql()
-            ),
-            [series_id],
-            |r| r.get::<_, i64>(0),
-        )
-    })
-    .map(|n| n > 0)
-    .unwrap_or(false)
+    db.with(|c| c.query_row(&format!("SELECT COUNT(*) FROM series s WHERE s.id=?1 AND {}", access.series_sql()), [series_id], |r| r.get::<_, i64>(0)))
+        .map(|n| n > 0)
+        .unwrap_or(false)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -191,13 +142,7 @@ fn like(s: &str) -> String {
     format!("%{}%", s.trim())
 }
 
-pub fn list_series(
-    db: &Db,
-    access: &Access,
-    f: &SeriesFilter,
-    offset: i64,
-    limit: i64,
-) -> DbResult<(Vec<SeriesCard>, i64)> {
+pub fn list_series(db: &Db, access: &Access, f: &SeriesFilter, offset: i64, limit: i64) -> DbResult<(Vec<SeriesCard>, i64)> {
     let mut wh = vec![access.series_sql()];
     let mut p: Vec<SqlValue> = vec![SqlValue::Integer(access.user_id)];
     if !f.include_missing {
@@ -221,10 +166,7 @@ pub fn list_series(
     }
     for (field, val) in [("s.genres", &f.genre), ("s.tags", &f.tag)] {
         if !val.is_empty() {
-            wh.push(format!(
-                "(', ' || {field} || ',') LIKE ?{} COLLATE NOCASE",
-                p.len() + 1
-            ));
+            wh.push(format!("(', ' || {field} || ',') LIKE ?{} COLLATE NOCASE", p.len() + 1));
             p.push(format!("%, {},%", val.trim()).into());
         }
     }
@@ -238,10 +180,7 @@ pub fn list_series(
         p.push(f.language.clone().into());
     }
     if let Some(a) = f.age_rating_max {
-        wh.push(format!(
-            "(s.age_rating IS NULL OR s.age_rating <= ?{})",
-            p.len() + 1
-        ));
+        wh.push(format!("(s.age_rating IS NULL OR s.age_rating <= ?{})", p.len() + 1));
         p.push(a.into());
     }
     if !f.series_type.is_empty() {
@@ -252,10 +191,7 @@ pub fn list_series(
         wh.push("s.monitored = 1".into());
     }
     if let Some(cid) = f.collection_id {
-        wh.push(format!(
-            "s.id IN (SELECT series_id FROM collection_series WHERE collection_id = ?{})",
-            p.len() + 1
-        ));
+        wh.push(format!("s.id IN (SELECT series_id FROM collection_series WHERE collection_id = ?{})", p.len() + 1));
         p.push(cid.into());
     }
     let read_expr = "(SELECT COUNT(*) FROM read_progress rp JOIN books rb ON rb.id=rp.book_id WHERE rb.series_id=s.id AND rb.deleted_at IS NULL AND rp.user_id=?1 AND rp.completed=1)";
@@ -264,9 +200,7 @@ pub fn list_series(
         ReadStatus::Any => {}
         ReadStatus::Unread => wh.push(format!("{started_expr} = 0")),
         ReadStatus::Read => wh.push(format!("s.book_count > 0 AND {read_expr} >= s.book_count")),
-        ReadStatus::InProgress => {
-            wh.push(format!("{started_expr} > 0 AND {read_expr} < s.book_count"))
-        }
+        ReadStatus::InProgress => wh.push(format!("{started_expr} > 0 AND {read_expr} < s.book_count")),
     }
     let order = match f.sort {
         SeriesSort::Name => "s.sort_name COLLATE NOCASE, s.year",
@@ -329,24 +263,7 @@ fn book_card(r: &rusqlite::Row) -> rusqlite::Result<BookCard> {
     Ok(BookCard {
         book: Book::from_row(r)?,
         series_name: r.get(n)?,
-        progress: page.map(|page| Progress {
-            page,
-            completed: r
-                .get::<_, Option<bool>>(n + 2)
-                .ok()
-                .flatten()
-                .unwrap_or(false),
-            locator: r
-                .get::<_, Option<String>>(n + 3)
-                .ok()
-                .flatten()
-                .unwrap_or_default(),
-            updated_at: r
-                .get::<_, Option<String>>(n + 4)
-                .ok()
-                .flatten()
-                .unwrap_or_default(),
-        }),
+        progress: page.map(|page| Progress { page, completed: r.get::<_, Option<bool>>(n + 2).ok().flatten().unwrap_or(false), locator: r.get::<_, Option<String>>(n + 3).ok().flatten().unwrap_or_default(), updated_at: r.get::<_, Option<String>>(n + 4).ok().flatten().unwrap_or_default() }),
     })
 }
 
@@ -354,13 +271,7 @@ fn book_select() -> String {
     format!("SELECT {}, s.name, p.page, p.completed, p.locator, p.updated_at FROM books b JOIN series s ON s.id=b.series_id LEFT JOIN read_progress p ON p.book_id=b.id AND p.user_id=?1", Book::COLS)
 }
 
-pub fn list_books(
-    db: &Db,
-    access: &Access,
-    f: &BookFilter,
-    offset: i64,
-    limit: i64,
-) -> DbResult<(Vec<BookCard>, i64)> {
+pub fn list_books(db: &Db, access: &Access, f: &BookFilter, offset: i64, limit: i64) -> DbResult<(Vec<BookCard>, i64)> {
     let mut wh = vec![access.book_sql()];
     let mut p: Vec<SqlValue> = vec![SqlValue::Integer(access.user_id)];
     if let Some(s) = f.series_id {
@@ -373,18 +284,12 @@ pub fn list_books(
     }
     let mut join = String::new();
     if let Some(rl) = f.readlist_id {
-        join = format!(
-            " JOIN readlist_books rlb ON rlb.book_id=b.id AND rlb.readlist_id = ?{}",
-            p.len() + 1
-        );
+        join = format!(" JOIN readlist_books rlb ON rlb.book_id=b.id AND rlb.readlist_id = ?{}", p.len() + 1);
         p.push(rl.into());
     }
     let q = fts_query(&f.query);
     if !q.is_empty() {
-        wh.push(format!(
-            "b.id IN (SELECT entity_id FROM search_fts WHERE search_fts MATCH ?{} AND entity='b')",
-            p.len() + 1
-        ));
+        wh.push(format!("b.id IN (SELECT entity_id FROM search_fts WHERE search_fts MATCH ?{} AND entity='b')", p.len() + 1));
         p.push(q.into());
     }
     if !f.format.is_empty() {
@@ -401,19 +306,14 @@ pub fn list_books(
         "rlb.position, b.id"
     } else {
         match f.sort {
-            BookSort::Number => {
-                "s.sort_name COLLATE NOCASE, b.is_annual, b.number_sort, b.file_name"
-            }
+            BookSort::Number => "s.sort_name COLLATE NOCASE, b.is_annual, b.number_sort, b.file_name",
             BookSort::RecentlyAdded => "b.created_at DESC, b.id DESC",
             BookSort::Title => "b.title COLLATE NOCASE, b.file_name",
             BookSort::ReleaseDate => "b.release_date DESC",
         }
     };
     let where_sql = wh.join(" AND ");
-    let base = book_select().replace(
-        "FROM books b JOIN series s ON s.id=b.series_id",
-        &format!("FROM books b JOIN series s ON s.id=b.series_id{join}"),
-    );
+    let base = book_select().replace("FROM books b JOIN series s ON s.id=b.series_id", &format!("FROM books b JOIN series s ON s.id=b.series_id{join}"));
     db.with(|c| {
         let total: i64 = c.query_row(
             &format!("SELECT COUNT(*) FROM books b JOIN series s ON s.id=b.series_id{join} LEFT JOIN read_progress p ON p.book_id=b.id AND p.user_id=?1 WHERE {where_sql}"),
@@ -427,29 +327,16 @@ pub fn list_books(
 }
 
 pub fn book_card_by_id(db: &Db, access: &Access, id: i64) -> Option<BookCard> {
-    db.with(|c| {
-        c.query_row(
-            &format!("{} WHERE b.id=?2 AND {}", book_select(), access.book_sql()),
-            params![access.user_id, id],
-            book_card,
-        )
-        .optional()
-    })
-    .ok()
-    .flatten()
+    db.with(|c| c.query_row(&format!("{} WHERE b.id=?2 AND {}", book_select(), access.book_sql()), params![access.user_id, id], book_card).optional())
+        .ok()
+        .flatten()
 }
 
 /// Books started but not finished, most recent first.
 pub fn keep_reading(db: &Db, access: &Access, limit: i64) -> Vec<BookCard> {
     db.with(|c| {
-        let mut st = c.prepare(&format!(
-            "{} WHERE {} AND p.completed=0 AND p.page>0 ORDER BY p.updated_at DESC LIMIT {limit}",
-            book_select(),
-            access.book_sql()
-        ))?;
-        let v = st
-            .query_map([access.user_id], book_card)?
-            .collect::<Result<_, _>>()?;
+        let mut st = c.prepare(&format!("{} WHERE {} AND p.completed=0 AND p.page>0 ORDER BY p.updated_at DESC LIMIT {limit}", book_select(), access.book_sql()))?;
+        let v = st.query_map([access.user_id], book_card)?.collect::<Result<_, _>>()?;
         Ok(v)
     })
     .unwrap_or_default()
@@ -467,87 +354,29 @@ pub fn on_deck(db: &Db, access: &Access, limit: i64) -> Vec<BookCard> {
     );
     db.with(|c| {
         let mut st = c.prepare(&sql)?;
-        let v = st
-            .query_map([access.user_id], book_card)?
-            .collect::<Result<_, _>>()?;
+        let v = st.query_map([access.user_id], book_card)?.collect::<Result<_, _>>()?;
         Ok(v)
     })
     .unwrap_or_default()
 }
 
 pub fn recently_added_books(db: &Db, access: &Access, limit: i64) -> Vec<BookCard> {
-    list_books(
-        db,
-        access,
-        &BookFilter {
-            sort: BookSort::RecentlyAdded,
-            ..Default::default()
-        },
-        0,
-        limit,
-    )
-    .map(|x| x.0)
-    .unwrap_or_default()
+    list_books(db, access, &BookFilter { sort: BookSort::RecentlyAdded, ..Default::default() }, 0, limit).map(|x| x.0).unwrap_or_default()
 }
 
 pub fn recently_added_series(db: &Db, access: &Access, limit: i64) -> Vec<SeriesCard> {
-    list_series(
-        db,
-        access,
-        &SeriesFilter {
-            sort: SeriesSort::RecentlyAdded,
-            ..Default::default()
-        },
-        0,
-        limit,
-    )
-    .map(|x| x.0)
-    .unwrap_or_default()
+    list_series(db, access, &SeriesFilter { sort: SeriesSort::RecentlyAdded, ..Default::default() }, 0, limit).map(|x| x.0).unwrap_or_default()
 }
 
 /// The book to open next in a series: in-progress first, then the first unread.
 pub fn next_book_in_series(db: &Db, access: &Access, series_id: i64) -> Option<BookCard> {
-    let (books, _) = list_books(
-        db,
-        access,
-        &BookFilter {
-            series_id: Some(series_id),
-            ..Default::default()
-        },
-        0,
-        100000,
-    )
-    .ok()?;
-    books
-        .iter()
-        .find(|b| {
-            b.progress
-                .as_ref()
-                .map(|p| !p.completed && p.page > 0)
-                .unwrap_or(false)
-        })
-        .or_else(|| {
-            books
-                .iter()
-                .find(|b| !b.progress.as_ref().map(|p| p.completed).unwrap_or(false))
-        })
-        .or(books.first())
-        .cloned()
+    let (books, _) = list_books(db, access, &BookFilter { series_id: Some(series_id), ..Default::default() }, 0, 100000).ok()?;
+    books.iter().find(|b| b.progress.as_ref().map(|p| !p.completed && p.page > 0).unwrap_or(false)).or_else(|| books.iter().find(|b| !b.progress.as_ref().map(|p| p.completed).unwrap_or(false))).or(books.first()).cloned()
 }
 
 /// Neighbouring books in the same series (for "next book" in the reader).
 pub fn adjacent_book(db: &Db, access: &Access, book: &Book, forward: bool) -> Option<Book> {
-    let (books, _) = list_books(
-        db,
-        access,
-        &BookFilter {
-            series_id: Some(book.series_id),
-            ..Default::default()
-        },
-        0,
-        100000,
-    )
-    .ok()?;
+    let (books, _) = list_books(db, access, &BookFilter { series_id: Some(book.series_id), ..Default::default() }, 0, 100000).ok()?;
     let i = books.iter().position(|b| b.book.id == book.id)?;
     let j = if forward { i + 1 } else { i.checked_sub(1)? };
     books.get(j).map(|b| b.book.clone())
@@ -566,15 +395,7 @@ pub fn progress(db: &Db, user_id: i64, book_id: i64) -> Option<Progress> {
     .flatten()
 }
 
-pub fn set_progress(
-    db: &Db,
-    user_id: i64,
-    book_id: i64,
-    page: i64,
-    completed: bool,
-    locator: &str,
-    device: &str,
-) -> DbResult<()> {
+pub fn set_progress(db: &Db, user_id: i64, book_id: i64, page: i64, completed: bool, locator: &str, device: &str) -> DbResult<()> {
     db.with(|c| {
         c.execute(
             "INSERT INTO read_progress(user_id,book_id,page,completed,locator,device,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7)
@@ -587,12 +408,7 @@ pub fn set_progress(
 }
 
 pub fn clear_progress(db: &Db, user_id: i64, book_id: i64) -> DbResult<()> {
-    db.with(|c| {
-        c.execute(
-            "DELETE FROM read_progress WHERE user_id=?1 AND book_id=?2",
-            [user_id, book_id],
-        )
-    })?;
+    db.with(|c| c.execute("DELETE FROM read_progress WHERE user_id=?1 AND book_id=?2", [user_id, book_id]))?;
     bump_version();
     Ok(())
 }
@@ -660,10 +476,7 @@ pub fn facets(db: &Db, access: &Access) -> Facets {
 // ------------------------------------------------------------------ full-text index
 
 fn index_series_c(c: &Connection, id: i64) -> DbResult<()> {
-    c.execute(
-        "DELETE FROM search_fts WHERE entity='s' AND entity_id=?1",
-        [id],
-    )?;
+    c.execute("DELETE FROM search_fts WHERE entity='s' AND entity_id=?1", [id])?;
     c.execute(
         "INSERT INTO search_fts(entity,entity_id,title,body) SELECT 's', id, name, publisher || ' ' || COALESCE(year,'') || ' ' || genres || ' ' || tags || ' ' || summary || ' ' || labels FROM series WHERE id=?1",
         [id],
@@ -672,10 +485,7 @@ fn index_series_c(c: &Connection, id: i64) -> DbResult<()> {
 }
 
 fn index_book_c(c: &Connection, id: i64) -> DbResult<()> {
-    c.execute(
-        "DELETE FROM search_fts WHERE entity='b' AND entity_id=?1",
-        [id],
-    )?;
+    c.execute("DELETE FROM search_fts WHERE entity='b' AND entity_id=?1", [id])?;
     c.execute(
         "INSERT INTO search_fts(entity,entity_id,title,body) SELECT 'b', b.id, s.name || ' ' || b.number || ' ' || b.title, b.writers || ' ' || b.artists || ' ' || b.summary || ' ' || b.tags || ' ' || b.genres || ' ' || b.isbn || ' ' || b.story_arc || ' ' || b.characters || ' ' || b.file_name FROM books b JOIN series s ON s.id=b.series_id WHERE b.id=?1 AND b.deleted_at IS NULL",
         [id],
@@ -732,16 +542,7 @@ pub fn collections_for(db: &Db, access: &Access) -> Vec<Collection> {
     );
     db.with(|c| {
         let mut st = c.prepare(&sql)?;
-        let v = st
-            .query_map([], |r| {
-                Ok(Collection {
-                    id: r.get(0)?,
-                    name: r.get(1)?,
-                    ordered: r.get(2)?,
-                    series_count: r.get(3)?,
-                })
-            })?
-            .collect::<Result<_, _>>()?;
+        let v = st.query_map([], |r| Ok(Collection { id: r.get(0)?, name: r.get(1)?, ordered: r.get(2)?, series_count: r.get(3)? }))?.collect::<Result<_, _>>()?;
         Ok(v)
     })
     .unwrap_or_default()
@@ -753,19 +554,10 @@ pub fn create_collection(db: &Db, name: &str) -> Result<i64, String> {
     }
     let id = db
         .with(|c| {
-            c.execute(
-                "INSERT INTO collections(name,created_at) VALUES(?1,?2)",
-                params![name.trim(), now()],
-            )?;
+            c.execute("INSERT INTO collections(name,created_at) VALUES(?1,?2)", params![name.trim(), now()])?;
             Ok(c.last_insert_rowid())
         })
-        .map_err(|e| {
-            if e.to_string().contains("UNIQUE") {
-                "A collection with that name already exists".to_string()
-            } else {
-                e.to_string()
-            }
-        })?;
+        .map_err(|e| if e.to_string().contains("UNIQUE") { "A collection with that name already exists".to_string() } else { e.to_string() })?;
     bump_version();
     Ok(id)
 }
@@ -782,12 +574,7 @@ pub fn add_to_collection(db: &Db, collection_id: i64, series_id: i64) -> DbResul
 }
 
 pub fn remove_from_collection(db: &Db, collection_id: i64, series_id: i64) -> DbResult<()> {
-    db.with(|c| {
-        c.execute(
-            "DELETE FROM collection_series WHERE collection_id=?1 AND series_id=?2",
-            [collection_id, series_id],
-        )
-    })?;
+    db.with(|c| c.execute("DELETE FROM collection_series WHERE collection_id=?1 AND series_id=?2", [collection_id, series_id]))?;
     bump_version();
     Ok(())
 }
@@ -799,12 +586,7 @@ pub fn delete_collection(db: &Db, id: i64) -> DbResult<()> {
 }
 
 pub fn rename_collection(db: &Db, id: i64, name: &str) -> DbResult<()> {
-    db.with(|c| {
-        c.execute(
-            "UPDATE collections SET name=?2 WHERE id=?1",
-            params![id, name.trim()],
-        )
-    })?;
+    db.with(|c| c.execute("UPDATE collections SET name=?2 WHERE id=?1", params![id, name.trim()]))?;
     bump_version();
     Ok(())
 }
@@ -812,9 +594,7 @@ pub fn rename_collection(db: &Db, id: i64, name: &str) -> DbResult<()> {
 pub fn collections_of_series(db: &Db, series_id: i64) -> Vec<i64> {
     db.with(|c| {
         let mut st = c.prepare("SELECT collection_id FROM collection_series WHERE series_id=?1")?;
-        let v = st
-            .query_map([series_id], |r| r.get(0))?
-            .collect::<Result<_, _>>()?;
+        let v = st.query_map([series_id], |r| r.get(0))?.collect::<Result<_, _>>()?;
         Ok(v)
     })
     .unwrap_or_default()
@@ -837,17 +617,8 @@ pub fn readlists_for(db: &Db, access: &Access) -> Vec<ReadList> {
     if access.is_admin {
         return readlists(db);
     }
-    let hidden: Vec<String> = access
-        .hide
-        .iter()
-        .filter(|r| r.field == crate::groups::RuleField::ReadList)
-        .map(|r| r.value.parse::<i64>().unwrap_or(-1).to_string())
-        .collect();
-    let not_hidden = if hidden.is_empty() {
-        String::new()
-    } else {
-        format!(" AND rl.id NOT IN ({})", hidden.join(","))
-    };
+    let hidden: Vec<String> = access.hide.iter().filter(|r| r.field == crate::groups::RuleField::ReadList).map(|r| r.value.parse::<i64>().unwrap_or(-1).to_string()).collect();
+    let not_hidden = if hidden.is_empty() { String::new() } else { format!(" AND rl.id NOT IN ({})", hidden.join(",")) };
     let sql = format!(
         "SELECT rl.id,rl.name,rl.summary,(SELECT COUNT(*) FROM readlist_books rb JOIN books b ON b.id=rb.book_id JOIN series s ON s.id=b.series_id WHERE rb.readlist_id=rl.id AND {}),(SELECT COUNT(*) FROM readlist_entries re WHERE re.readlist_id=rl.id) FROM readlists rl WHERE {}{not_hidden} ORDER BY rl.name COLLATE NOCASE",
         access.book_sql(),
@@ -855,17 +626,7 @@ pub fn readlists_for(db: &Db, access: &Access) -> Vec<ReadList> {
     );
     db.with(|c| {
         let mut st = c.prepare(&sql)?;
-        let v = st
-            .query_map([], |r| {
-                Ok(ReadList {
-                    id: r.get(0)?,
-                    name: r.get(1)?,
-                    summary: r.get(2)?,
-                    book_count: r.get(3)?,
-                    entry_count: r.get(4)?,
-                })
-            })?
-            .collect::<Result<_, _>>()?;
+        let v = st.query_map([], |r| Ok(ReadList { id: r.get(0)?, name: r.get(1)?, summary: r.get(2)?, book_count: r.get(3)?, entry_count: r.get(4)? }))?.collect::<Result<_, _>>()?;
         Ok(v)
     })
     .unwrap_or_default()
@@ -877,19 +638,10 @@ pub fn create_readlist(db: &Db, name: &str, summary: &str) -> Result<i64, String
     }
     let id = db
         .with(|c| {
-            c.execute(
-                "INSERT INTO readlists(name,summary,created_at) VALUES(?1,?2,?3)",
-                params![name.trim(), summary, now()],
-            )?;
+            c.execute("INSERT INTO readlists(name,summary,created_at) VALUES(?1,?2,?3)", params![name.trim(), summary, now()])?;
             Ok(c.last_insert_rowid())
         })
-        .map_err(|e| {
-            if e.to_string().contains("UNIQUE") {
-                "A read list with that name already exists".to_string()
-            } else {
-                e.to_string()
-            }
-        })?;
+        .map_err(|e| if e.to_string().contains("UNIQUE") { "A read list with that name already exists".to_string() } else { e.to_string() })?;
     bump_version();
     Ok(id)
 }
@@ -907,15 +659,9 @@ pub fn add_to_readlist(db: &Db, readlist_id: i64, book_id: i64) -> DbResult<()> 
 
 pub fn remove_from_readlist(db: &Db, readlist_id: i64, book_id: i64) -> DbResult<()> {
     db.with(|c| {
-        c.execute(
-            "DELETE FROM readlist_books WHERE readlist_id=?1 AND book_id=?2",
-            [readlist_id, book_id],
-        )?;
+        c.execute("DELETE FROM readlist_books WHERE readlist_id=?1 AND book_id=?2", [readlist_id, book_id])?;
         // An imported list drops the entry too, so the book doesn't link straight back in.
-        c.execute(
-            "DELETE FROM readlist_entries WHERE readlist_id=?1 AND book_id=?2",
-            [readlist_id, book_id],
-        )
+        c.execute("DELETE FROM readlist_entries WHERE readlist_id=?1 AND book_id=?2", [readlist_id, book_id])
     })?;
     bump_version();
     Ok(())
@@ -953,12 +699,8 @@ pub fn delete_readlist(db: &Db, id: i64) -> DbResult<()> {
 
 pub fn readlist_book_ids(db: &Db, id: i64) -> Vec<i64> {
     db.with(|c| {
-        let mut st = c.prepare(
-            "SELECT book_id FROM readlist_books WHERE readlist_id=?1 ORDER BY position, book_id",
-        )?;
-        let v = st
-            .query_map([id], |r| r.get(0))?
-            .collect::<Result<_, _>>()?;
+        let mut st = c.prepare("SELECT book_id FROM readlist_books WHERE readlist_id=?1 ORDER BY position, book_id")?;
+        let v = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
         Ok(v)
     })
     .unwrap_or_default()
@@ -968,13 +710,8 @@ pub fn readlist_book_ids(db: &Db, id: i64) -> Vec<i64> {
 
 pub fn issues_for_series(db: &Db, series_id: i64) -> Vec<Issue> {
     db.with(|c| {
-        let mut st = c.prepare(&format!(
-            "SELECT {} FROM issues i WHERE i.series_id=?1 ORDER BY i.is_annual, i.number_sort",
-            Issue::COLS
-        ))?;
-        let v = st
-            .query_map([series_id], Issue::from_row)?
-            .collect::<Result<_, _>>()?;
+        let mut st = c.prepare(&format!("SELECT {} FROM issues i WHERE i.series_id=?1 ORDER BY i.is_annual, i.number_sort", Issue::COLS))?;
+        let v = st.query_map([series_id], Issue::from_row)?.collect::<Result<_, _>>()?;
         Ok(v)
     })
     .unwrap_or_default()
@@ -990,29 +727,13 @@ pub fn issues_with_status(db: &Db, status: &str, limit: i64) -> Vec<(Issue, Stri
 }
 
 pub fn set_issue_status(db: &Db, issue_id: i64, status: &str) -> DbResult<()> {
-    db.with(|c| {
-        c.execute(
-            "UPDATE issues SET status=?2, updated_at=?3 WHERE id=?1",
-            params![issue_id, status, now()],
-        )
-    })?;
+    db.with(|c| c.execute("UPDATE issues SET status=?2, updated_at=?3 WHERE id=?1", params![issue_id, status, now()]))?;
     bump_version();
     Ok(())
 }
 
-pub fn add_history(
-    db: &Db,
-    event: &str,
-    series_id: Option<i64>,
-    issue_id: Option<i64>,
-    message: &str,
-) {
-    let _ = db.with(|c| {
-        c.execute(
-            "INSERT INTO history(at,event,series_id,issue_id,message) VALUES(?1,?2,?3,?4,?5)",
-            params![now(), event, series_id, issue_id, message],
-        )
-    });
+pub fn add_history(db: &Db, event: &str, series_id: Option<i64>, issue_id: Option<i64>, message: &str) {
+    let _ = db.with(|c| c.execute("INSERT INTO history(at,event,series_id,issue_id,message) VALUES(?1,?2,?3,?4,?5)", params![now(), event, series_id, issue_id, message]));
     bump_version();
 }
 
@@ -1025,18 +746,8 @@ pub struct HistoryRow {
 
 pub fn history(db: &Db, limit: i64) -> Vec<HistoryRow> {
     db.with(|c| {
-        let mut st = c.prepare(&format!(
-            "SELECT at,event,message FROM history ORDER BY id DESC LIMIT {limit}"
-        ))?;
-        let v = st
-            .query_map([], |r| {
-                Ok(HistoryRow {
-                    at: r.get(0)?,
-                    event: r.get(1)?,
-                    message: r.get(2)?,
-                })
-            })?
-            .collect::<Result<_, _>>()?;
+        let mut st = c.prepare(&format!("SELECT at,event,message FROM history ORDER BY id DESC LIMIT {limit}"))?;
+        let v = st.query_map([], |r| Ok(HistoryRow { at: r.get(0)?, event: r.get(1)?, message: r.get(2)? }))?.collect::<Result<_, _>>()?;
         Ok(v)
     })
     .unwrap_or_default()
@@ -1057,32 +768,12 @@ pub fn stats(db: &Db) -> Stats {
     db.with(|c| {
         Ok(Stats {
             libraries: c.query_row("SELECT COUNT(*) FROM libraries", [], |r| r.get(0))?,
-            series: c.query_row("SELECT COUNT(*) FROM series WHERE book_count>0", [], |r| {
-                r.get(0)
-            })?,
-            books: c.query_row(
-                "SELECT COUNT(*) FROM books WHERE deleted_at IS NULL",
-                [],
-                |r| r.get(0),
-            )?,
-            pages: c.query_row(
-                "SELECT COALESCE(SUM(page_count),0) FROM books WHERE deleted_at IS NULL",
-                [],
-                |r| r.get(0),
-            )?,
-            bytes: c.query_row(
-                "SELECT COALESCE(SUM(size),0) FROM books WHERE deleted_at IS NULL",
-                [],
-                |r| r.get(0),
-            )?,
-            watched: c.query_row("SELECT COUNT(*) FROM series WHERE monitored=1", [], |r| {
-                r.get(0)
-            })?,
-            wanted: c.query_row(
-                "SELECT COUNT(*) FROM issues WHERE status='Wanted'",
-                [],
-                |r| r.get(0),
-            )?,
+            series: c.query_row("SELECT COUNT(*) FROM series WHERE book_count>0", [], |r| r.get(0))?,
+            books: c.query_row("SELECT COUNT(*) FROM books WHERE deleted_at IS NULL", [], |r| r.get(0))?,
+            pages: c.query_row("SELECT COALESCE(SUM(page_count),0) FROM books WHERE deleted_at IS NULL", [], |r| r.get(0))?,
+            bytes: c.query_row("SELECT COALESCE(SUM(size),0) FROM books WHERE deleted_at IS NULL", [], |r| r.get(0))?,
+            watched: c.query_row("SELECT COUNT(*) FROM series WHERE monitored=1", [], |r| r.get(0))?,
+            wanted: c.query_row("SELECT COUNT(*) FROM issues WHERE status='Wanted'", [], |r| r.get(0))?,
         })
     })
     .unwrap_or_default()
@@ -1121,11 +812,7 @@ mod perf_tests {
         })
         .unwrap();
         rebuild_index(&db).unwrap();
-        let access = crate::auth::Access {
-            user_id: uid,
-            is_admin: true,
-            ..Default::default()
-        };
+        let access = crate::auth::Access { user_id: uid, is_admin: true, ..Default::default() };
         let time = |label: &str, f: &dyn Fn()| {
             let t = std::time::Instant::now();
             f();
@@ -1133,139 +820,28 @@ mod perf_tests {
             println!("{label}: {ms} ms");
             assert!(ms < 2500, "{label} took {ms} ms");
         };
-        time("series page", &|| {
-            assert_eq!(
-                list_series(&db, &access, &SeriesFilter::default(), 1200, 120)
-                    .unwrap()
-                    .1,
-                2500
-            )
-        });
-        time("filtered series", &|| {
-            assert!(
-                list_series(
-                    &db,
-                    &access,
-                    &SeriesFilter {
-                        genre: "Drama".into(),
-                        publisher: "Pub 3".into(),
-                        read_status: ReadStatus::Unread,
-                        ..Default::default()
-                    },
-                    0,
-                    120
-                )
-                .unwrap()
-                .1 > 0
-            )
-        });
-        time("full-text search", &|| {
-            assert!(
-                list_series(
-                    &db,
-                    &access,
-                    &SeriesFilter {
-                        query: "writer 42".into(),
-                        ..Default::default()
-                    },
-                    0,
-                    120
-                )
-                .unwrap()
-                .1 > 0
-            )
-        });
-        time("books page", &|| {
-            assert_eq!(
-                list_books(
-                    &db,
-                    &access,
-                    &BookFilter {
-                        sort: BookSort::RecentlyAdded,
-                        ..Default::default()
-                    },
-                    25000,
-                    120
-                )
-                .unwrap()
-                .1,
-                50000
-            )
-        });
-        time("keep reading", &|| {
-            assert_eq!(keep_reading(&db, &access, 20).len(), 20)
-        });
-        time("on deck", &|| {
-            assert_eq!(on_deck(&db, &access, 20).len(), 20)
-        });
-        time("facets", &|| {
-            assert_eq!(facets(&db, &access).publishers.len(), 40)
-        });
+        time("series page", &|| assert_eq!(list_series(&db, &access, &SeriesFilter::default(), 1200, 120).unwrap().1, 2500));
+        time("filtered series", &|| assert!(list_series(&db, &access, &SeriesFilter { genre: "Drama".into(), publisher: "Pub 3".into(), read_status: ReadStatus::Unread, ..Default::default() }, 0, 120).unwrap().1 > 0));
+        time("full-text search", &|| assert!(list_series(&db, &access, &SeriesFilter { query: "writer 42".into(), ..Default::default() }, 0, 120).unwrap().1 > 0));
+        time("books page", &|| assert_eq!(list_books(&db, &access, &BookFilter { sort: BookSort::RecentlyAdded, ..Default::default() }, 25000, 120).unwrap().1, 50000));
+        time("keep reading", &|| assert_eq!(keep_reading(&db, &access, 20).len(), 20));
+        time("on deck", &|| assert_eq!(on_deck(&db, &access, 20).len(), 20));
+        time("facets", &|| assert_eq!(facets(&db, &access).publishers.len(), 40));
 
         // The same pages for a user with hide and allow rules (the slowest kind: book-level checks).
         use crate::groups::{Rule, RuleEffect, RuleField};
         let kid = crate::auth::Access {
             user_id: uid,
-            hide: vec![
-                Rule::new(RuleEffect::Hide, RuleField::Genre, "drama"),
-                Rule::new(RuleEffect::Hide, RuleField::Author, "Writer 7"),
-                Rule::new(RuleEffect::Hide, RuleField::Format, "pdf"),
-            ],
-            allow: (0..20)
-                .map(|p| Rule::new(RuleEffect::Allow, RuleField::Publisher, &format!("Pub {p}")))
-                .collect(),
+            hide: vec![Rule::new(RuleEffect::Hide, RuleField::Genre, "drama"), Rule::new(RuleEffect::Hide, RuleField::Author, "Writer 7"), Rule::new(RuleEffect::Hide, RuleField::Format, "pdf")],
+            allow: (0..20).map(|p| Rule::new(RuleEffect::Allow, RuleField::Publisher, &format!("Pub {p}"))).collect(),
             ..Default::default()
         };
-        time("series page with rules", &|| {
-            assert!(
-                list_series(&db, &kid, &SeriesFilter::default(), 600, 120)
-                    .unwrap()
-                    .1
-                    > 600
-            )
-        });
-        time("filtered series with rules", &|| {
-            assert!(
-                list_series(
-                    &db,
-                    &kid,
-                    &SeriesFilter {
-                        genre: "Comedy".into(),
-                        read_status: ReadStatus::Unread,
-                        ..Default::default()
-                    },
-                    0,
-                    120
-                )
-                .unwrap()
-                .1 > 0
-            )
-        });
-        time("books page with rules", &|| {
-            assert!(
-                list_books(
-                    &db,
-                    &kid,
-                    &BookFilter {
-                        sort: BookSort::RecentlyAdded,
-                        ..Default::default()
-                    },
-                    10000,
-                    120
-                )
-                .unwrap()
-                .1 > 10000
-            )
-        });
-        time("keep reading with rules", &|| {
-            assert!(keep_reading(&db, &kid, 20).len() <= 20)
-        });
-        time("on deck with rules", &|| {
-            assert!(on_deck(&db, &kid, 20).len() <= 20)
-        });
-        time("facets with rules", &|| {
-            assert_eq!(facets(&db, &kid).publishers.len(), 20)
-        });
+        time("series page with rules", &|| assert!(list_series(&db, &kid, &SeriesFilter::default(), 600, 120).unwrap().1 > 600));
+        time("filtered series with rules", &|| assert!(list_series(&db, &kid, &SeriesFilter { genre: "Comedy".into(), read_status: ReadStatus::Unread, ..Default::default() }, 0, 120).unwrap().1 > 0));
+        time("books page with rules", &|| assert!(list_books(&db, &kid, &BookFilter { sort: BookSort::RecentlyAdded, ..Default::default() }, 10000, 120).unwrap().1 > 10000));
+        time("keep reading with rules", &|| assert!(keep_reading(&db, &kid, 20).len() <= 20));
+        time("on deck with rules", &|| assert!(on_deck(&db, &kid, 20).len() <= 20));
+        time("facets with rules", &|| assert_eq!(facets(&db, &kid).publishers.len(), 20));
     }
 }
 

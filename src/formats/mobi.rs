@@ -20,8 +20,7 @@ fn u16_at(b: &[u8], o: usize) -> Option<u16> {
 }
 
 fn u32_at(b: &[u8], o: usize) -> Option<u32> {
-    b.get(o..o + 4)
-        .map(|x| u32::from_be_bytes([x[0], x[1], x[2], x[3]]))
+    b.get(o..o + 4).map(|x| u32::from_be_bytes([x[0], x[1], x[2], x[3]]))
 }
 
 /// True when the file starts like a Mobipocket book (PalmDB type "BOOKMOBI" or plain PalmDOC "TEXtREAd").
@@ -40,11 +39,7 @@ fn records(data: &[u8]) -> Result<Vec<&[u8]>, String> {
     let mut out = Vec::with_capacity(n);
     for i in 0..n {
         let start = offsets[i];
-        let end = if i + 1 < n {
-            offsets[i + 1]
-        } else {
-            data.len()
-        };
+        let end = if i + 1 < n { offsets[i + 1] } else { data.len() };
         if start > end || end > data.len() {
             return Err("This MOBI file's records point outside the file".into());
         }
@@ -127,12 +122,7 @@ pub fn palmdoc_compress(input: &[u8]) -> Vec<u8> {
         } else {
             // Bytes 0x01–0x08 and 0x80+ go out as a literal run.
             let mut n = 0;
-            while n < 8
-                && i + n < input.len()
-                && (input[i + n] == 0
-                    || (0x01..=0x08).contains(&input[i + n])
-                    || input[i + n] >= 0x80)
-            {
+            while n < 8 && i + n < input.len() && (input[i + n] == 0 || (0x01..=0x08).contains(&input[i + n]) || input[i + n] >= 0x80) {
                 n += 1;
             }
             let n = n.max(1);
@@ -177,22 +167,9 @@ fn trailing_size(rec: &[u8], extra_flags: u16) -> usize {
 /// Windows-1252 to text (the bytes 0x80–0x9F differ from Latin-1).
 fn cp1252(bytes: &[u8]) -> String {
     const HIGH: [char; 32] = [
-        '\u{20AC}', '\u{81}', '\u{201A}', '\u{0192}', '\u{201E}', '\u{2026}', '\u{2020}',
-        '\u{2021}', '\u{02C6}', '\u{2030}', '\u{0160}', '\u{2039}', '\u{0152}', '\u{8D}',
-        '\u{017D}', '\u{8F}', '\u{90}', '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}', '\u{2022}',
-        '\u{2013}', '\u{2014}', '\u{02DC}', '\u{2122}', '\u{0161}', '\u{203A}', '\u{0153}',
-        '\u{9D}', '\u{017E}', '\u{0178}',
+        '\u{20AC}', '\u{81}', '\u{201A}', '\u{0192}', '\u{201E}', '\u{2026}', '\u{2020}', '\u{2021}', '\u{02C6}', '\u{2030}', '\u{0160}', '\u{2039}', '\u{0152}', '\u{8D}', '\u{017D}', '\u{8F}', '\u{90}', '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}', '\u{2022}', '\u{2013}', '\u{2014}', '\u{02DC}', '\u{2122}', '\u{0161}', '\u{203A}', '\u{0153}', '\u{9D}', '\u{017E}', '\u{0178}',
     ];
-    bytes
-        .iter()
-        .map(|&b| {
-            if (0x80..0xa0).contains(&b) {
-                HIGH[(b - 0x80) as usize]
-            } else {
-                b as char
-            }
-        })
-        .collect()
+    bytes.iter().map(|&b| if (0x80..0xa0).contains(&b) { HIGH[(b - 0x80) as usize] } else { b as char }).collect()
 }
 
 fn image_ext(b: &[u8]) -> Option<&'static str> {
@@ -233,14 +210,10 @@ pub fn parse(data: &[u8]) -> Result<MobiBook, String> {
         return Err("This MOBI book is DRM-protected, so it can't be opened".into());
     }
     if compression == 17480 {
-        return Err(
-            "This MOBI book uses Huffman compression, which ComicsCache can't read yet".into(),
-        );
+        return Err("This MOBI book uses Huffman compression, which ComicsCache can't read yet".into());
     }
     if compression != 1 && compression != 2 {
-        return Err(format!(
-            "This MOBI book uses an unknown compression ({compression})"
-        ));
+        return Err(format!("This MOBI book uses an unknown compression ({compression})"));
     }
 
     let mut meta = EpubMeta::default();
@@ -273,27 +246,18 @@ pub fn parse(data: &[u8]) -> Result<MobiBook, String> {
             let count = u32_at(r0, exth + 8).unwrap_or(0) as usize;
             let mut p = exth + 12;
             for _ in 0..count {
-                let (Some(kind), Some(len)) = (u32_at(r0, p), u32_at(r0, p + 4)) else {
-                    break;
-                };
+                let (Some(kind), Some(len)) = (u32_at(r0, p), u32_at(r0, p + 4)) else { break };
                 let len = len as usize;
                 if len < 8 {
                     break;
                 }
-                let Some(val) = r0.get(p + 8..p + len) else {
-                    break;
-                };
+                let Some(val) = r0.get(p + 8..p + len) else { break };
                 let text = || decode(val).trim().to_string();
                 match kind {
                     100 => meta.creators.push(text()),
                     101 => meta.publisher = text(),
                     103 => meta.description = text(),
-                    104 => {
-                        meta.isbn = text()
-                            .chars()
-                            .filter(|c| c.is_ascii_digit() || *c == 'X')
-                            .collect()
-                    }
+                    104 => meta.isbn = text().chars().filter(|c| c.is_ascii_digit() || *c == 'X').collect(),
                     105 => meta.subjects.push(text()),
                     106 => meta.date = text(),
                     201 if val.len() >= 4 => cover_offset = u32_at(val, 0).map(|v| v as usize),
@@ -321,11 +285,7 @@ pub fn parse(data: &[u8]) -> Result<MobiBook, String> {
             raw.extend_from_slice(body);
         }
     }
-    let html = if encoding == 65001 {
-        String::from_utf8_lossy(&raw).to_string()
-    } else {
-        cp1252(&raw)
-    };
+    let html = if encoding == 65001 { String::from_utf8_lossy(&raw).to_string() } else { cp1252(&raw) };
 
     // Images: from the first image record onwards; `recindex` counts from 1 at that record.
     let mut images = Vec::new();
@@ -336,16 +296,8 @@ pub fn parse(data: &[u8]) -> Result<MobiBook, String> {
             }
         }
     }
-    let cover_recindex = cover_offset
-        .map(|o| o + 1)
-        .filter(|ri| images.iter().any(|x| x.0 == *ri))
-        .or_else(|| images.first().map(|x| x.0));
-    Ok(MobiBook {
-        meta,
-        html,
-        images,
-        cover_recindex,
-    })
+    let cover_recindex = cover_offset.map(|o| o + 1).filter(|ri| images.iter().any(|x| x.0 == *ri)).or_else(|| images.first().map(|x| x.0));
+    Ok(MobiBook { meta, html, images, cover_recindex })
 }
 
 /// Cuts the book's HTML into chapters at page breaks, then cuts any very long chapter at a
@@ -366,17 +318,12 @@ pub fn split_chapters(html: &str) -> Vec<String> {
         while rest.len() > CHAPTER_TARGET * 2 {
             // '<' is ASCII, so wherever it's found is a safe place to cut the text.
             let bytes = rest.as_bytes();
-            let cut = (CHAPTER_TARGET..bytes.len() - 1)
-                .find(|&i| bytes[i] == b'<' && bytes[i + 1].to_ascii_lowercase() == b'p');
+            let cut = (CHAPTER_TARGET..bytes.len() - 1).find(|&i| bytes[i] == b'<' && bytes[i + 1].to_ascii_lowercase() == b'p');
             let Some(cut) = cut else { break };
             out.push(rest[..cut].to_string());
             rest = &rest[cut..];
         }
-        if super::epub::loose_html_blocks(rest, "")
-            .iter()
-            .next()
-            .is_some()
-        {
+        if super::epub::loose_html_blocks(rest, "").iter().next().is_some() {
             out.push(rest.to_string());
         }
     }
@@ -395,15 +342,9 @@ pub fn open(path: &Path) -> Result<Epub, String> {
 
 pub fn into_epub(book: MobiBook) -> Epub {
     let mut files: HashMap<String, Vec<u8>> = HashMap::new();
-    let names: HashMap<usize, String> = book
-        .images
-        .iter()
-        .map(|(ri, ext, _)| (*ri, format!("images/{ri:05}.{ext}")))
-        .collect();
+    let names: HashMap<usize, String> = book.images.iter().map(|(ri, ext, _)| (*ri, format!("images/{ri:05}.{ext}"))).collect();
     // <img recindex="00012"> points at image record 12; give it a real file path.
-    let img_re =
-        regex::Regex::new(r#"(?i)<img\b([^>]*?)\brecindex\s*=\s*["']?0*(\d+)["']?([^>]*)>"#)
-            .unwrap();
+    let img_re = regex::Regex::new(r#"(?i)<img\b([^>]*?)\brecindex\s*=\s*["']?0*(\d+)["']?([^>]*)>"#).unwrap();
     let html = img_re
         .replace_all(&book.html, |c: &regex::Captures| {
             let ri: usize = c[2].parse().unwrap_or(0);
@@ -416,14 +357,8 @@ pub fn into_epub(book: MobiBook) -> Epub {
     let mut spine = Vec::new();
     for (i, ch) in split_chapters(&html).into_iter().enumerate() {
         let name = format!("part{:04}.html", i + 1);
-        files.insert(
-            name.clone(),
-            format!("<html><body>{ch}</body></html>").into_bytes(),
-        );
-        spine.push(SpineItem {
-            href: name,
-            media_type: "application/xhtml+xml".into(),
-        });
+        files.insert(name.clone(), format!("<html><body>{ch}</body></html>").into_bytes());
+        spine.push(SpineItem { href: name, media_type: "application/xhtml+xml".into() });
     }
     let cover_href = book.cover_recindex.and_then(|ri| names.get(&ri).cloned());
     for (ri, _, bytes) in book.images {
@@ -433,25 +368,9 @@ pub fn into_epub(book: MobiBook) -> Epub {
 }
 
 /// Writes a small uncompressed-or-PalmDOC MOBI file (sample library and tests).
-pub fn write_sample_mobi(
-    path: &Path,
-    title: &str,
-    author: &str,
-    html: &str,
-    images: &[Vec<u8>],
-    compress: bool,
-) -> Result<(), String> {
+pub fn write_sample_mobi(path: &Path, title: &str, author: &str, html: &str, images: &[Vec<u8>], compress: bool) -> Result<(), String> {
     let text = html.as_bytes();
-    let mut text_records: Vec<Vec<u8>> = text
-        .chunks(4096)
-        .map(|c| {
-            if compress {
-                palmdoc_compress(c)
-            } else {
-                c.to_vec()
-            }
-        })
-        .collect();
+    let mut text_records: Vec<Vec<u8>> = text.chunks(4096).map(|c| if compress { palmdoc_compress(c) } else { c.to_vec() }).collect();
     if text_records.is_empty() {
         text_records.push(Vec::new());
     }
@@ -513,20 +432,14 @@ pub fn write_sample_mobi(
     recs.push(b"FLIS\0\0\0\x08".to_vec());
 
     let mut out = vec![0u8; 78 + recs.len() * 8 + 2];
-    let name: Vec<u8> = title
-        .bytes()
-        .filter(|b| b.is_ascii_alphanumeric() || *b == b' ')
-        .take(31)
-        .map(|b| if b == b' ' { b'_' } else { b })
-        .collect();
+    let name: Vec<u8> = title.bytes().filter(|b| b.is_ascii_alphanumeric() || *b == b' ').take(31).map(|b| if b == b' ' { b'_' } else { b }).collect();
     out[..name.len()].copy_from_slice(&name);
     out[60..68].copy_from_slice(b"BOOKMOBI");
     out[76..78].copy_from_slice(&(recs.len() as u16).to_be_bytes());
     let mut offset = out.len();
     for (i, r) in recs.iter().enumerate() {
         out[78 + i * 8..82 + i * 8].copy_from_slice(&(offset as u32).to_be_bytes());
-        out[82 + i * 8 + 1..82 + i * 8 + 4]
-            .copy_from_slice(&((i as u32 * 2) & 0xff_ffff).to_be_bytes()[1..]);
+        out[82 + i * 8 + 1..82 + i * 8 + 4].copy_from_slice(&((i as u32 * 2) & 0xff_ffff).to_be_bytes()[1..]);
         offset += r.len();
     }
     for r in recs {
@@ -542,13 +455,9 @@ mod tests {
 
     #[test]
     fn palmdoc_round_trip() {
-        let text =
-            "<p>Hello hello hello, world! Hello hello hello, world! \u{e9}t\u{e9}</p>".repeat(20);
+        let text = "<p>Hello hello hello, world! Hello hello hello, world! \u{e9}t\u{e9}</p>".repeat(20);
         let packed = palmdoc_compress(text.as_bytes());
-        assert!(
-            packed.len() < text.len(),
-            "back-references should shrink repeated text"
-        );
+        assert!(packed.len() < text.len(), "back-references should shrink repeated text");
         assert_eq!(palmdoc_decompress(&packed), text.as_bytes());
     }
 
@@ -556,10 +465,7 @@ mod tests {
     fn palmdoc_known_codes() {
         // literal 'a', space+'b' (0xE2), a 2-byte literal run, then copy 3 bytes from 5 back.
         let input = [b'a', 0xe2, 0x02, 0x01, b'c', 0x80, 0x28];
-        assert_eq!(
-            palmdoc_decompress(&input),
-            vec![b'a', b' ', b'b', 0x01, b'c', b'a', b' ', b'b']
-        );
+        assert_eq!(palmdoc_decompress(&input), vec![b'a', b' ', b'b', 0x01, b'c', b'a', b' ', b'b']);
     }
 
     #[test]
@@ -572,35 +478,18 @@ mod tests {
 
     #[test]
     fn windows_1252_text() {
-        assert_eq!(
-            cp1252(&[0x93, b'h', b'i', 0x94, 0xe9]),
-            "\u{201C}hi\u{201D}\u{e9}"
-        );
+        assert_eq!(cp1252(&[0x93, b'h', b'i', 0x94, 0xe9]), "\u{201C}hi\u{201D}\u{e9}");
     }
 
     #[test]
     fn reads_mobi_with_chapters_images_and_metadata() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("b.mobi");
-        let png = crate::imaging::encode_png(&image::RgbaImage::from_pixel(
-            4,
-            4,
-            image::Rgba([200, 10, 10, 255]),
-        ))
-        .unwrap();
-        let para =
-            "<p>It was a long night on the station, and nobody slept a wink at all.</p>".repeat(30);
+        let png = crate::imaging::encode_png(&image::RgbaImage::from_pixel(4, 4, image::Rgba([200, 10, 10, 255]))).unwrap();
+        let para = "<p>It was a long night on the station, and nobody slept a wink at all.</p>".repeat(30);
         let html = format!("<html><head><guide></guide></head><body><h1>One</h1>{para}<p><img recindex=\"00001\"></p><mbp:pagebreak/><h1>Two</h1><p>The end &amp; more.</p></body></html>");
         for compress in [false, true] {
-            write_sample_mobi(
-                &p,
-                "Night Shift",
-                "Ada Lune",
-                &html,
-                &[png.clone()],
-                compress,
-            )
-            .unwrap();
+            write_sample_mobi(&p, "Night Shift", "Ada Lune", &html, &[png.clone()], compress).unwrap();
             assert_eq!(crate::formats::sniff(&p), Some(Format::Mobi));
             let mut src = crate::formats::open(&p).unwrap();
             assert_eq!(src.format(), Format::Mobi);
@@ -615,9 +504,7 @@ mod tests {
             assert_eq!(ep.chapter_count(), 2);
             let one = ep.chapter(0);
             assert!(matches!(&one[0], Block::Heading(1, t) if t == "One"));
-            assert!(one
-                .iter()
-                .any(|b| matches!(b, Block::Image(p) if p == "images/00001.png")));
+            assert!(one.iter().any(|b| matches!(b, Block::Image(p) if p == "images/00001.png")));
             let two = ep.chapter(1);
             assert!(matches!(&two[1], Block::Para(t) if t == "The end & more."));
             assert_eq!(ep.read("images/00001.png").unwrap(), png);
@@ -638,10 +525,7 @@ mod tests {
 
     #[test]
     fn long_text_is_split() {
-        let html = format!(
-            "<body>{}</body>",
-            "<p>words words words words words</p>".repeat(5000)
-        );
+        let html = format!("<body>{}</body>", "<p>words words words words words</p>".repeat(5000));
         let parts = split_chapters(&html);
         assert!(parts.len() > 1);
         assert!(parts.iter().all(|p| p.len() < CHAPTER_TARGET * 3));

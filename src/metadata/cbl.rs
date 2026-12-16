@@ -26,16 +26,7 @@ pub struct Cbl {
 /// order mark; everything else is UTF-8 (with or without a mark).
 pub fn decode(bytes: &[u8]) -> String {
     let utf16 = |le: bool, b: &[u8]| -> String {
-        let units: Vec<u16> = b
-            .chunks_exact(2)
-            .map(|c| {
-                if le {
-                    u16::from_le_bytes([c[0], c[1]])
-                } else {
-                    u16::from_be_bytes([c[0], c[1]])
-                }
-            })
-            .collect();
+        let units: Vec<u16> = b.chunks_exact(2).map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect();
         String::from_utf16_lossy(&units)
     };
     match bytes {
@@ -44,9 +35,7 @@ pub fn decode(bytes: &[u8]) -> String {
         // UTF-16 without a mark: "<" followed by a zero byte (or the other way round).
         [b'<', 0, ..] => utf16(true, bytes),
         [0, b'<', ..] => utf16(false, bytes),
-        _ => String::from_utf8_lossy(bytes)
-            .trim_start_matches('\u{feff}')
-            .to_string(),
+        _ => String::from_utf8_lossy(bytes).trim_start_matches('\u{feff}').to_string(),
     }
 }
 
@@ -62,19 +51,8 @@ pub fn parse(xml: &str) -> Result<Cbl, String> {
     if !root.has_tag_name("ReadingList") {
         return Err("Not a ComicRack reading list".into());
     }
-    let name = root
-        .children()
-        .find(|n| n.has_tag_name("Name"))
-        .and_then(|n| n.text())
-        .unwrap_or("Imported list")
-        .trim()
-        .to_string();
-    let is_cv = |d: &roxmltree::Node| {
-        d.has_tag_name("Database")
-            && d.attribute("Name")
-                .map(|n| n.eq_ignore_ascii_case("cv") || n.eq_ignore_ascii_case("comicvine"))
-                .unwrap_or(false)
-    };
+    let name = root.children().find(|n| n.has_tag_name("Name")).and_then(|n| n.text()).unwrap_or("Imported list").trim().to_string();
+    let is_cv = |d: &roxmltree::Node| d.has_tag_name("Database") && d.attribute("Name").map(|n| n.eq_ignore_ascii_case("cv") || n.eq_ignore_ascii_case("comicvine")).unwrap_or(false);
     let entries = root
         .descendants()
         .filter(|n| n.has_tag_name("Book"))
@@ -83,12 +61,7 @@ pub fn parse(xml: &str) -> Result<Cbl, String> {
             number: b.attribute("Number").unwrap_or("").trim().to_string(),
             volume: b.attribute("Volume").unwrap_or("").trim().to_string(),
             year: b.attribute("Year").unwrap_or("").trim().to_string(),
-            comicvine_issue_id: b
-                .children()
-                .find(is_cv)
-                .and_then(|d| d.attribute("Issue"))
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty()),
+            comicvine_issue_id: b.children().find(is_cv).and_then(|d| d.attribute("Issue")).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
         })
         .filter(|e| !e.series.is_empty())
         .collect();
@@ -120,24 +93,12 @@ fn load_library(db: &Db) -> Library {
             Ok(v)
         })
         .unwrap_or_default();
-    let mut lib = Library {
-        by_key: Default::default(),
-        by_cv: Default::default(),
-    };
+    let mut lib = Library { by_key: Default::default(), by_cv: Default::default() };
     for (id, name, number_sort, series_year, release_date, is_annual, cv) in rows {
         if let Some(cv) = cv.filter(|c| !c.is_empty()) {
             lib.by_cv.insert(cv, id);
         }
-        lib.by_key
-            .entry(crate::naming::match_key(&name))
-            .or_default()
-            .push(Candidate {
-                id,
-                number_sort,
-                series_year,
-                release_date,
-                is_annual,
-            });
+        lib.by_key.entry(crate::naming::match_key(&name)).or_default().push(Candidate { id, number_sort, series_year, release_date, is_annual });
     }
     lib
 }
@@ -146,52 +107,23 @@ fn load_library(db: &Db) -> Library {
 /// "X Annual" entry also matches annuals filed under X), preferring the series that started in the
 /// entry's Volume year, then a book released in the entry's Year.
 fn match_entry(lib: &Library, e: &CblEntry) -> Option<i64> {
-    if let Some(id) = e
-        .comicvine_issue_id
-        .as_ref()
-        .and_then(|cv| lib.by_cv.get(cv))
-    {
+    if let Some(id) = e.comicvine_issue_id.as_ref().and_then(|cv| lib.by_cv.get(cv)) {
         return Some(*id);
     }
     let ns = crate::naming::number_sort(&e.number);
     let key = crate::naming::match_key(&e.series);
-    let mut cands: Vec<&Candidate> = lib
-        .by_key
-        .get(&key)
-        .map(|v| {
-            v.iter()
-                .filter(|c| (c.number_sort - ns).abs() < 1e-6)
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut cands: Vec<&Candidate> = lib.by_key.get(&key).map(|v| v.iter().filter(|c| (c.number_sort - ns).abs() < 1e-6).collect()).unwrap_or_default();
     if cands.is_empty() {
         if let Some(base) = key.strip_suffix("annual") {
-            cands = lib
-                .by_key
-                .get(base)
-                .map(|v| {
-                    v.iter()
-                        .filter(|c| c.is_annual && (c.number_sort - ns).abs() < 1e-6)
-                        .collect()
-                })
-                .unwrap_or_default();
+            cands = lib.by_key.get(base).map(|v| v.iter().filter(|c| c.is_annual && (c.number_sort - ns).abs() < 1e-6).collect()).unwrap_or_default();
         }
     } else if cands.iter().any(|c| !c.is_annual) {
         cands.retain(|c| !c.is_annual);
     }
     cands
         .iter()
-        .find(|c| {
-            !e.volume.is_empty()
-                && c.series_year
-                    .map(|y| y.to_string() == e.volume)
-                    .unwrap_or(false)
-        })
-        .or_else(|| {
-            cands
-                .iter()
-                .find(|c| !e.year.is_empty() && c.release_date.starts_with(&e.year))
-        })
+        .find(|c| !e.volume.is_empty() && c.series_year.map(|y| y.to_string() == e.volume).unwrap_or(false))
+        .or_else(|| cands.iter().find(|c| !e.year.is_empty() && c.release_date.starts_with(&e.year)))
         .or_else(|| cands.first())
         .map(|c| c.id)
 }
@@ -249,16 +181,8 @@ impl Entry {
     }
     /// "Batman (2016) #12" style label.
     pub fn label(&self) -> String {
-        let vol = if self.volume.is_empty() {
-            String::new()
-        } else {
-            format!(" ({})", self.volume)
-        };
-        let num = if self.number.is_empty() {
-            String::new()
-        } else {
-            format!(" #{}", self.number)
-        };
+        let vol = if self.volume.is_empty() { String::new() } else { format!(" ({})", self.volume) };
+        let num = if self.number.is_empty() { String::new() } else { format!(" #{}", self.number) };
         format!("{}{vol}{num}", self.series)
     }
 }
@@ -278,10 +202,7 @@ pub fn relink(db: &Db, readlist_id: i64) -> rusqlite::Result<usize> {
         return Ok(0);
     }
     let lib = load_library(db);
-    let found: Vec<(i64, i64, i64)> = missing
-        .iter()
-        .filter_map(|(id, pos, e)| match_entry(&lib, e).map(|b| (*id, *pos, b)))
-        .collect();
+    let found: Vec<(i64, i64, i64)> = missing.iter().filter_map(|(id, pos, e)| match_entry(&lib, e).map(|b| (*id, *pos, b))).collect();
     if found.is_empty() {
         return Ok(0);
     }
@@ -299,32 +220,15 @@ pub fn relink(db: &Db, readlist_id: i64) -> rusqlite::Result<usize> {
 const ENTRY_SELECT: &str = "SELECT e.readlist_id,e.id,e.position,e.series,e.number,e.volume,e.year,e.comicvine_issue_id,e.book_id,COALESCE(d.status,'') FROM readlist_entries e LEFT JOIN downloads d ON d.id=e.download_id";
 
 fn entry_from_row(r: &rusqlite::Row) -> rusqlite::Result<(i64, Entry)> {
-    Ok((
-        r.get(0)?,
-        Entry {
-            id: r.get(1)?,
-            position: r.get(2)?,
-            series: r.get(3)?,
-            number: r.get(4)?,
-            volume: r.get(5)?,
-            year: r.get(6)?,
-            comicvine_issue_id: r.get(7)?,
-            book_id: r.get(8)?,
-            status: r.get(9)?,
-        },
-    ))
+    Ok((r.get(0)?, Entry { id: r.get(1)?, position: r.get(2)?, series: r.get(3)?, number: r.get(4)?, volume: r.get(5)?, year: r.get(6)?, comicvine_issue_id: r.get(7)?, book_id: r.get(8)?, status: r.get(9)? }))
 }
 
 /// A list's entries in order (empty for lists that weren't imported from a .cbl file).
 pub fn entries(db: &Db, readlist_id: i64) -> Vec<Entry> {
     let _ = relink(db, readlist_id);
     db.with(|c| {
-        let mut st = c.prepare(&format!(
-            "{ENTRY_SELECT} WHERE e.readlist_id=?1 ORDER BY e.position, e.id"
-        ))?;
-        let v = st
-            .query_map([readlist_id], |r| Ok(entry_from_row(r)?.1))?
-            .collect::<Result<_, _>>()?;
+        let mut st = c.prepare(&format!("{ENTRY_SELECT} WHERE e.readlist_id=?1 ORDER BY e.position, e.id"))?;
+        let v = st.query_map([readlist_id], |r| Ok(entry_from_row(r)?.1))?.collect::<Result<_, _>>()?;
         Ok(v)
     })
     .unwrap_or_default()
@@ -332,26 +236,12 @@ pub fn entries(db: &Db, readlist_id: i64) -> Vec<Entry> {
 
 /// One entry and the read list it belongs to.
 pub fn entry(db: &Db, entry_id: i64) -> Option<(i64, Entry)> {
-    db.with(|c| {
-        c.query_row(
-            &format!("{ENTRY_SELECT} WHERE e.id=?1"),
-            [entry_id],
-            entry_from_row,
-        )
-        .optional()
-    })
-    .ok()
-    .flatten()
+    db.with(|c| c.query_row(&format!("{ENTRY_SELECT} WHERE e.id=?1"), [entry_id], entry_from_row).optional()).ok().flatten()
 }
 
 /// Remembers the download started for an entry, so the table can show how it's going.
 pub fn set_entry_download(db: &Db, entry_id: i64, download_id: i64) {
-    let _ = db.with(|c| {
-        c.execute(
-            "UPDATE readlist_entries SET download_id=?2 WHERE id=?1",
-            params![entry_id, download_id],
-        )
-    });
+    let _ = db.with(|c| c.execute("UPDATE readlist_entries SET download_id=?2 WHERE id=?1", params![entry_id, download_id]));
     bump_version();
 }
 
@@ -373,10 +263,7 @@ mod tests {
 
     #[test]
     fn reads_utf16_files() {
-        let xml = XML.replace(
-            r#"<?xml version="1.0"?>"#,
-            r#"<?xml version="1.0" encoding="utf-16"?>"#,
-        );
+        let xml = XML.replace(r#"<?xml version="1.0"?>"#, r#"<?xml version="1.0" encoding="utf-16"?>"#);
         let mut le = vec![0xFF, 0xFE];
         le.extend(xml.encode_utf16().flat_map(|u| u.to_le_bytes()));
         let mut be = vec![0xFE, 0xFF];
@@ -392,17 +279,7 @@ mod tests {
 
     #[test]
     fn labels_entries() {
-        let e = Entry {
-            id: 1,
-            position: 1,
-            series: "Batman".into(),
-            number: "12".into(),
-            volume: "2016".into(),
-            year: "2017".into(),
-            comicvine_issue_id: None,
-            book_id: None,
-            status: String::new(),
-        };
+        let e = Entry { id: 1, position: 1, series: "Batman".into(), number: "12".into(), volume: "2016".into(), year: "2017".into(), comicvine_issue_id: None, book_id: None, status: String::new() };
         assert_eq!(e.label(), "Batman (2016) #12");
         assert!(!e.owned());
     }

@@ -192,11 +192,7 @@ impl RuleField {
 
     pub fn value_kind(self) -> ValueKind {
         match self {
-            RuleField::Series
-            | RuleField::Book
-            | RuleField::Library
-            | RuleField::Collection
-            | RuleField::ReadList => ValueKind::Id,
+            RuleField::Series | RuleField::Book | RuleField::Library | RuleField::Collection | RuleField::ReadList => ValueKind::Id,
             RuleField::AgeRating => ValueKind::Number,
             _ => ValueKind::Text,
         }
@@ -211,26 +207,13 @@ impl RuleField {
     /// single books: a book, a read list, a file format, or an author (their own books only, so
     /// hiding a writer doesn't hide an anthology they wrote one issue of).
     pub fn is_series_level(self) -> bool {
-        !matches!(
-            self,
-            RuleField::Book | RuleField::ReadList | RuleField::Format | RuleField::Author
-        )
+        !matches!(self, RuleField::Book | RuleField::ReadList | RuleField::Format | RuleField::Author)
     }
 
     /// True when a rule on this field also looks at each book's own details, so it can hide some
     /// books of a series that it doesn't hide as a whole.
     pub fn checks_books(self) -> bool {
-        matches!(
-            self,
-            RuleField::Book
-                | RuleField::ReadList
-                | RuleField::Format
-                | RuleField::Author
-                | RuleField::Publisher
-                | RuleField::Genre
-                | RuleField::Tag
-                | RuleField::AgeRating
-        )
+        matches!(self, RuleField::Book | RuleField::ReadList | RuleField::Format | RuleField::Author | RuleField::Publisher | RuleField::Genre | RuleField::Tag | RuleField::AgeRating)
     }
 }
 
@@ -248,14 +231,7 @@ pub struct Rule {
 impl Rule {
     /// A rule that isn't stored anywhere (tests and previews).
     pub fn new(effect: RuleEffect, field: RuleField, value: &str) -> Rule {
-        Rule {
-            id: 0,
-            effect,
-            field,
-            value: value.to_string(),
-            user_id: None,
-            group_id: None,
-        }
+        Rule { id: 0, effect, field, value: value.to_string(), user_id: None, group_id: None }
     }
 }
 
@@ -280,55 +256,35 @@ pub struct Group {
 fn rule_from_row(r: &rusqlite::Row) -> rusqlite::Result<Option<Rule>> {
     let effect: String = r.get(1)?;
     let field: String = r.get(2)?;
-    let (Some(effect), Some(field)) = (RuleEffect::parse(&effect), RuleField::parse(&field)) else {
-        return Ok(None);
-    };
-    Ok(Some(Rule {
-        id: r.get(0)?,
-        effect,
-        field,
-        value: r.get(3)?,
-        user_id: r.get(4)?,
-        group_id: r.get(5)?,
-    }))
+    let (Some(effect), Some(field)) = (RuleEffect::parse(&effect), RuleField::parse(&field)) else { return Ok(None) };
+    Ok(Some(Rule { id: r.get(0)?, effect, field, value: r.get(3)?, user_id: r.get(4)?, group_id: r.get(5)? }))
 }
 
 const RULE_COLS: &str = "id,effect,field,value,user_id,group_id";
 
 fn rules_where(c: &Connection, sql: &str, id: i64) -> DbResult<Vec<Rule>> {
     let mut st = c.prepare(&format!("SELECT {RULE_COLS} FROM access_rules WHERE {sql} ORDER BY effect DESC, field, value COLLATE NOCASE"))?;
-    let v = st
-        .query_map([id], rule_from_row)?
-        .collect::<Result<Vec<_>, _>>()?;
+    let v = st.query_map([id], rule_from_row)?.collect::<Result<Vec<_>, _>>()?;
     Ok(v.into_iter().flatten().collect())
 }
 
 /// The user's own rules (not those of their groups).
 pub fn user_rules(db: &Db, user_id: i64) -> Vec<Rule> {
-    db.with(|c| rules_where(c, "user_id=?1", user_id))
-        .unwrap_or_default()
+    db.with(|c| rules_where(c, "user_id=?1", user_id)).unwrap_or_default()
 }
 
 pub fn group_rules(db: &Db, group_id: i64) -> Vec<Rule> {
-    db.with(|c| rules_where(c, "group_id=?1", group_id))
-        .unwrap_or_default()
+    db.with(|c| rules_where(c, "group_id=?1", group_id)).unwrap_or_default()
 }
 
 /// Every rule that applies to a user: their own plus those of each group they are in.
 pub fn effective_rules(c: &Connection, user_id: i64) -> DbResult<Vec<Rule>> {
-    rules_where(
-        c,
-        "user_id=?1 OR group_id IN (SELECT group_id FROM user_group_members WHERE user_id=?1)",
-        user_id,
-    )
+    rules_where(c, "user_id=?1 OR group_id IN (SELECT group_id FROM user_group_members WHERE user_id=?1)", user_id)
 }
 
 pub fn groups_of_user(c: &Connection, user_id: i64) -> DbResult<Vec<i64>> {
-    let mut st =
-        c.prepare("SELECT group_id FROM user_group_members WHERE user_id=?1 ORDER BY group_id")?;
-    let v = st
-        .query_map([user_id], |r| r.get(0))?
-        .collect::<Result<_, _>>()?;
+    let mut st = c.prepare("SELECT group_id FROM user_group_members WHERE user_id=?1 ORDER BY group_id")?;
+    let v = st.query_map([user_id], |r| r.get(0))?.collect::<Result<_, _>>()?;
     Ok(v)
 }
 
@@ -346,26 +302,13 @@ pub fn list_groups(db: &Db) -> Vec<Group> {
 pub fn get_group(db: &Db, id: i64) -> Option<Group> {
     db.with(|c| {
         let g = c
-            .query_row(
-                "SELECT id,name,description FROM user_groups WHERE id=?1",
-                [id],
-                |r| {
-                    Ok(Group {
-                        id: r.get(0)?,
-                        name: r.get(1)?,
-                        description: r.get(2)?,
-                        member_ids: vec![],
-                        rules: vec![],
-                    })
-                },
-            )
+            .query_row("SELECT id,name,description FROM user_groups WHERE id=?1", [id], |r| {
+                Ok(Group { id: r.get(0)?, name: r.get(1)?, description: r.get(2)?, member_ids: vec![], rules: vec![] })
+            })
             .optional()?;
         let Some(mut g) = g else { return Ok(None) };
-        let mut st =
-            c.prepare("SELECT user_id FROM user_group_members WHERE group_id=?1 ORDER BY user_id")?;
-        g.member_ids = st
-            .query_map([id], |r| r.get(0))?
-            .collect::<Result<_, _>>()?;
+        let mut st = c.prepare("SELECT user_id FROM user_group_members WHERE group_id=?1 ORDER BY user_id")?;
+        g.member_ids = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
         g.rules = rules_where(c, "group_id=?1", id)?;
         Ok(Some(g))
     })
@@ -389,10 +332,7 @@ pub fn create_group(db: &Db, name: &str, description: &str) -> Result<i64, Strin
     }
     let id = db
         .with(|c| {
-            c.execute(
-                "INSERT INTO user_groups(name,description,created_at) VALUES(?1,?2,?3)",
-                params![name, description.trim(), now()],
-            )?;
+            c.execute("INSERT INTO user_groups(name,description,created_at) VALUES(?1,?2,?3)", params![name, description.trim(), now()])?;
             Ok(c.last_insert_rowid())
         })
         .map_err(|e| unique_err(e, &format!("A group called \"{name}\" already exists")))?;
@@ -406,12 +346,7 @@ pub fn update_group(db: &Db, id: i64, name: &str, description: &str) -> Result<(
         return Err("Give the group a name".into());
     }
     let n = db
-        .with(|c| {
-            c.execute(
-                "UPDATE user_groups SET name=?2, description=?3 WHERE id=?1",
-                params![id, name, description.trim()],
-            )
-        })
+        .with(|c| c.execute("UPDATE user_groups SET name=?2, description=?3 WHERE id=?1", params![id, name, description.trim()]))
         .map_err(|e| unique_err(e, &format!("A group called \"{name}\" already exists")))?;
     if n == 0 {
         return Err("That group doesn't exist".into());
@@ -460,46 +395,24 @@ pub fn set_user_groups(db: &Db, user_id: i64, group_ids: &[i64]) -> DbResult<()>
 /// Checks and tidies a rule's value; returns the value to store.
 pub fn validate(effect: RuleEffect, field: RuleField, value: &str) -> Result<String, String> {
     if !field.can(effect) {
-        return Err(
-            "An age rating can only be hidden (for example: hide anything rated above 13+)".into(),
-        );
+        return Err("An age rating can only be hidden (for example: hide anything rated above 13+)".into());
     }
     let v = value.trim();
     if v.is_empty() {
-        return Err(format!(
-            "Pick a {} for the rule",
-            field.label().to_lowercase()
-        ));
+        return Err(format!("Pick a {} for the rule", field.label().to_lowercase()));
     }
     match field.value_kind() {
-        ValueKind::Id => v.parse::<i64>().map(|n| n.to_string()).map_err(|_| {
-            format!(
-                "The {} must be picked from the list",
-                field.label().to_lowercase()
-            )
-        }),
+        ValueKind::Id => v.parse::<i64>().map(|n| n.to_string()).map_err(|_| format!("The {} must be picked from the list", field.label().to_lowercase())),
         ValueKind::Number => match v.trim_end_matches('+').parse::<i64>() {
             Ok(n) if (0..=99).contains(&n) => Ok(n.to_string()),
             _ => Err("The age rating must be a number from 0 to 99".into()),
         },
-        ValueKind::Text => Ok(
-            if field == RuleField::Format || field == RuleField::SeriesType {
-                v.to_lowercase()
-            } else {
-                v.to_string()
-            },
-        ),
+        ValueKind::Text => Ok(if field == RuleField::Format || field == RuleField::SeriesType { v.to_lowercase() } else { v.to_string() }),
     }
 }
 
 /// Adds a rule to a user or a group. Adding a rule that already exists returns the existing one.
-pub fn add_rule(
-    db: &Db,
-    owner: Owner,
-    effect: RuleEffect,
-    field: RuleField,
-    value: &str,
-) -> Result<i64, String> {
+pub fn add_rule(db: &Db, owner: Owner, effect: RuleEffect, field: RuleField, value: &str) -> Result<i64, String> {
     let value = validate(effect, field, value)?;
     let (uid, gid) = match owner {
         Owner::User(u) => (Some(u), None),
@@ -540,30 +453,17 @@ pub fn add_rule(
 }
 
 pub fn get_rule(db: &Db, id: i64) -> Option<Rule> {
-    db.with(|c| {
-        c.query_row(
-            &format!("SELECT {RULE_COLS} FROM access_rules WHERE id=?1"),
-            [id],
-            rule_from_row,
-        )
-        .optional()
-    })
-    .ok()
-    .flatten()
-    .flatten()
+    db.with(|c| c.query_row(&format!("SELECT {RULE_COLS} FROM access_rules WHERE id=?1"), [id], rule_from_row).optional())
+        .ok()
+        .flatten()
+        .flatten()
 }
 
 /// Removes one rule if it belongs to `owner`; returns whether it did.
 pub fn delete_rule(db: &Db, owner: Owner, rule_id: i64) -> DbResult<bool> {
     let n = db.with(|c| match owner {
-        Owner::User(u) => c.execute(
-            "DELETE FROM access_rules WHERE id=?1 AND user_id=?2",
-            [rule_id, u],
-        ),
-        Owner::Group(g) => c.execute(
-            "DELETE FROM access_rules WHERE id=?1 AND group_id=?2",
-            [rule_id, g],
-        ),
+        Owner::User(u) => c.execute("DELETE FROM access_rules WHERE id=?1 AND user_id=?2", [rule_id, u]),
+        Owner::Group(g) => c.execute("DELETE FROM access_rules WHERE id=?1 AND group_id=?2", [rule_id, g]),
     })?;
     bump_version();
     Ok(n > 0)
@@ -577,14 +477,7 @@ pub fn describe(db: &Db, r: &Rule) -> String {
 /// The value part of [`describe`]: a series, book or list name instead of its id, "13+" for an age.
 pub fn describe_value(db: &Db, r: &Rule) -> String {
     let id = r.value.parse::<i64>().unwrap_or(-1);
-    let name = |sql: &str| {
-        db.with(|c| {
-            c.query_row(sql, [id], |row| row.get::<_, String>(0))
-                .optional()
-        })
-        .ok()
-        .flatten()
-    };
+    let name = |sql: &str| db.with(|c| c.query_row(sql, [id], |row| row.get::<_, String>(0)).optional()).ok().flatten();
     let what = match r.field {
         RuleField::Series => name("SELECT name || COALESCE(' (' || year || ')', '') FROM series WHERE id=?1"),
         RuleField::Book => name("SELECT s.name || CASE WHEN b.number<>'' THEN ' #' || b.number ELSE '' END || CASE WHEN b.title<>'' THEN ' - ' || b.title ELSE '' END FROM books b JOIN series s ON s.id=b.series_id WHERE b.id=?1"),
@@ -630,9 +523,7 @@ pub fn choices(db: &Db) -> Choices {
     let pairs = |sql: &str| -> Vec<(i64, String)> {
         db.with(|c| {
             let mut st = c.prepare(sql)?;
-            let v = st
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-                .collect::<Result<_, _>>()?;
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
             Ok(v)
         })
         .unwrap_or_default()
@@ -654,25 +545,17 @@ pub fn choices(db: &Db) -> Choices {
         }
         set.into_values().collect::<Vec<_>>()
     };
-    let mut authors = split(strings(
-        "SELECT DISTINCT writers FROM books WHERE deleted_at IS NULL AND writers<>'' LIMIT 5000",
-    ));
-    authors.extend(split(strings(
-        "SELECT DISTINCT artists FROM books WHERE deleted_at IS NULL AND artists<>'' LIMIT 5000",
-    )));
+    let mut authors = split(strings("SELECT DISTINCT writers FROM books WHERE deleted_at IS NULL AND writers<>'' LIMIT 5000"));
+    authors.extend(split(strings("SELECT DISTINCT artists FROM books WHERE deleted_at IS NULL AND artists<>'' LIMIT 5000")));
     authors.sort_by_key(|a| a.to_lowercase());
     authors.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
     let mut publishers = strings("SELECT DISTINCT publisher FROM series WHERE publisher<>'' UNION SELECT DISTINCT publisher FROM books WHERE publisher<>'' AND deleted_at IS NULL");
     publishers.sort_by_key(|a| a.to_lowercase());
     publishers.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
     let mut genres = strings("SELECT DISTINCT genres FROM series WHERE genres<>''");
-    genres.extend(strings(
-        "SELECT DISTINCT genres FROM books WHERE genres<>'' AND deleted_at IS NULL LIMIT 5000",
-    ));
+    genres.extend(strings("SELECT DISTINCT genres FROM books WHERE genres<>'' AND deleted_at IS NULL LIMIT 5000"));
     let mut tags = strings("SELECT DISTINCT tags FROM series WHERE tags<>''");
-    tags.extend(strings(
-        "SELECT DISTINCT tags FROM books WHERE tags<>'' AND deleted_at IS NULL LIMIT 5000",
-    ));
+    tags.extend(strings("SELECT DISTINCT tags FROM books WHERE tags<>'' AND deleted_at IS NULL LIMIT 5000"));
     Choices {
         libraries: pairs("SELECT id,name FROM libraries ORDER BY name COLLATE NOCASE"),
         collections: pairs("SELECT id,name FROM collections ORDER BY name COLLATE NOCASE"),
@@ -680,27 +563,12 @@ pub fn choices(db: &Db) -> Choices {
         publishers,
         genres: split(genres),
         tags: split(tags),
-        labels: split(strings(
-            "SELECT DISTINCT labels FROM series WHERE labels<>''",
-        )),
+        labels: split(strings("SELECT DISTINCT labels FROM series WHERE labels<>''")),
         authors,
         languages: strings("SELECT DISTINCT language FROM series WHERE language<>'' ORDER BY 1"),
-        series_types: ["ongoing", "tpb", "gn", "oneshot"]
-            .iter()
-            .map(|t| (t.to_string(), series_type_label(t).to_string()))
-            .collect(),
-        formats: strings(
-            "SELECT DISTINCT LOWER(format) FROM books WHERE deleted_at IS NULL ORDER BY 1",
-        ),
-        age_ratings: vec![
-            (0, "Everyone (0+)".into()),
-            (10, "10+".into()),
-            (12, "12+".into()),
-            (13, "Teen (13+)".into()),
-            (15, "15+".into()),
-            (16, "16+".into()),
-            (17, "Mature (17+)".into()),
-        ],
+        series_types: ["ongoing", "tpb", "gn", "oneshot"].iter().map(|t| (t.to_string(), series_type_label(t).to_string())).collect(),
+        formats: strings("SELECT DISTINCT LOWER(format) FROM books WHERE deleted_at IS NULL ORDER BY 1"),
+        age_ratings: vec![(0, "Everyone (0+)".into()), (10, "10+".into()), (12, "12+".into()), (13, "Teen (13+)".into()), (15, "15+".into()), (16, "16+".into()), (17, "Mature (17+)".into())],
     }
 }
 
@@ -734,10 +602,7 @@ pub fn series_match(r: &Rule, s: &str) -> Option<String> {
     let c = match r.field {
         RuleField::Series => format!("{s}.id = {}", num(v)),
         RuleField::Library => format!("{s}.library_id = {}", num(v)),
-        RuleField::Collection => format!(
-            "{s}.id IN (SELECT series_id FROM collection_series WHERE collection_id = {})",
-            num(v)
-        ),
+        RuleField::Collection => format!("{s}.id IN (SELECT series_id FROM collection_series WHERE collection_id = {})", num(v)),
         RuleField::Publisher => format!("{s}.publisher = {} COLLATE NOCASE", lit(v)),
         RuleField::Genre => list_has(&format!("{s}.genres"), v),
         RuleField::Tag => list_has(&format!("{s}.tags"), v),
@@ -745,9 +610,7 @@ pub fn series_match(r: &Rule, s: &str) -> Option<String> {
         RuleField::Language => format!("{s}.language = {} COLLATE NOCASE", lit(v)),
         RuleField::SeriesType => format!("{s}.series_type = {} COLLATE NOCASE", lit(v)),
         RuleField::AgeRating => format!("{s}.age_rating > {}", num(v)),
-        RuleField::Book | RuleField::ReadList | RuleField::Format | RuleField::Author => {
-            return None
-        }
+        RuleField::Book | RuleField::ReadList | RuleField::Format | RuleField::Author => return None,
     };
     Some(safe(c))
 }
@@ -758,16 +621,9 @@ pub fn book_match(r: &Rule, b: &str, s: &str) -> String {
     let v = &r.value;
     let own = match r.field {
         RuleField::Book => Some(format!("{b}.id = {}", num(v))),
-        RuleField::ReadList => Some(format!(
-            "{b}.id IN (SELECT book_id FROM readlist_books WHERE readlist_id = {})",
-            num(v)
-        )),
+        RuleField::ReadList => Some(format!("{b}.id IN (SELECT book_id FROM readlist_books WHERE readlist_id = {})", num(v))),
         RuleField::Format => Some(format!("{b}.format = {} COLLATE NOCASE", lit(v))),
-        RuleField::Author => Some(format!(
-            "({} OR {})",
-            list_has(&format!("{b}.writers"), v),
-            list_has(&format!("{b}.artists"), v)
-        )),
+        RuleField::Author => Some(format!("({} OR {})", list_has(&format!("{b}.writers"), v), list_has(&format!("{b}.artists"), v))),
         RuleField::Publisher => Some(format!("{b}.publisher = {} COLLATE NOCASE", lit(v))),
         RuleField::Genre => Some(list_has(&format!("{b}.genres"), v)),
         RuleField::Tag => Some(list_has(&format!("{b}.tags"), v)),
@@ -834,11 +690,7 @@ mod tests {
             (vec![(H, AgeRating, "13")], vec![1, 3], vec![11, 12]),
             (vec![(H, SeriesType, "tpb")], vec![1, 3], vec![11, 12]),
             (vec![(H, Format, "pdf")], vec![1, 2, 3], vec![11, 21, 22]),
-            (
-                vec![(H, Format, "cbz"), (H, Format, "pdf")],
-                vec![2, 3],
-                vec![22],
-            ),
+            (vec![(H, Format, "cbz"), (H, Format, "pdf")], vec![2, 3], vec![22]),
             (vec![(A, Series, "1")], vec![1], vec![11, 12]),
             (vec![(A, Library, "1")], vec![1, 3], vec![11, 12]),
             (vec![(A, Genre, "adventure")], vec![3], vec![]),
@@ -846,109 +698,44 @@ mod tests {
             (vec![(A, Author, "bob")], vec![1], vec![12]),
             (vec![(A, ReadList, "1")], vec![1], vec![12]),
             (vec![(A, Collection, "1")], vec![2], vec![21, 22]),
-            (
-                vec![(A, Series, "1"), (A, Series, "2")],
-                vec![1, 2],
-                vec![11, 12, 21, 22],
-            ),
+            (vec![(A, Series, "1"), (A, Series, "2")], vec![1, 2], vec![11, 12, 21, 22]),
             (vec![(A, Series, "1"), (H, Series, "1")], vec![], vec![]),
             (vec![(A, Series, "2"), (H, Book, "21")], vec![2], vec![22]),
-            (
-                vec![(A, Publisher, "acme"), (H, AgeRating, "10")],
-                vec![1, 3],
-                vec![11, 12],
-            ),
+            (vec![(A, Publisher, "acme"), (H, AgeRating, "10")], vec![1, 3], vec![11, 12]),
         ];
         for (rules, want_series, want_books) in cases {
-            let rules: Vec<Rule> = rules
-                .into_iter()
-                .map(|(e, f, v)| Rule::new(e, f, &validate(e, f, v).unwrap()))
-                .collect();
+            let rules: Vec<Rule> = rules.into_iter().map(|(e, f, v)| Rule::new(e, f, &validate(e, f, v).unwrap())).collect();
             let a = crate::auth::Access {
                 user_id: 1,
-                hide: rules
-                    .iter()
-                    .filter(|r| r.effect == RuleEffect::Hide)
-                    .cloned()
-                    .collect(),
-                allow: rules
-                    .iter()
-                    .filter(|r| r.effect == RuleEffect::Allow)
-                    .cloned()
-                    .collect(),
+                hide: rules.iter().filter(|r| r.effect == RuleEffect::Hide).cloned().collect(),
+                allow: rules.iter().filter(|r| r.effect == RuleEffect::Allow).cloned().collect(),
                 ..Default::default()
             };
-            let mut series: Vec<i64> = list_series(
-                &db,
-                &a,
-                &SeriesFilter {
-                    include_missing: true,
-                    ..Default::default()
-                },
-                0,
-                100,
-            )
-            .unwrap()
-            .0
-            .iter()
-            .map(|c| c.series.id)
-            .collect();
+            let mut series: Vec<i64> = list_series(&db, &a, &SeriesFilter { include_missing: true, ..Default::default() }, 0, 100).unwrap().0.iter().map(|c| c.series.id).collect();
             series.sort();
-            let mut books: Vec<i64> = list_books(&db, &a, &BookFilter::default(), 0, 100)
-                .unwrap()
-                .0
-                .iter()
-                .map(|c| c.book.id)
-                .collect();
+            let mut books: Vec<i64> = list_books(&db, &a, &BookFilter::default(), 0, 100).unwrap().0.iter().map(|c| c.book.id).collect();
             books.sort();
-            assert_eq!(
-                (&series, &books),
-                (&want_series, &want_books),
-                "rules {rules:?}"
-            );
+            assert_eq!((&series, &books), (&want_series, &want_books), "rules {rules:?}");
             // Everything else that filters by access runs with these rules too.
             for sid in [1, 2] {
                 let visible = crate::repo::visible_books_in_series(&db, &a, sid).unwrap();
                 assert!(visible.iter().all(|b| want_books.contains(&b.id)));
             }
             let cols = crate::repo::collections_for(&db, &a);
-            assert_eq!(
-                cols.iter().any(|c| c.id == 1),
-                want_series.contains(&2),
-                "collection follows its series, rules {rules:?}"
-            );
+            assert_eq!(cols.iter().any(|c| c.id == 1), want_series.contains(&2), "collection follows its series, rules {rules:?}");
             let lists = crate::repo::readlists_for(&db, &a);
-            assert_eq!(
-                lists.iter().any(|l| l.id == 1),
-                want_books.contains(&12),
-                "read list follows its books, rules {rules:?}"
-            );
+            assert_eq!(lists.iter().any(|l| l.id == 1), want_books.contains(&12), "read list follows its books, rules {rules:?}");
             let f = crate::repo::facets(&db, &a);
-            assert_eq!(
-                f.publishers.iter().any(|p| p == "Dark Horse"),
-                want_series.contains(&2)
-            );
+            assert_eq!(f.publishers.iter().any(|p| p == "Dark Horse"), want_series.contains(&2));
             crate::repo::keep_reading(&db, &a, 10);
             crate::repo::on_deck(&db, &a, 10);
             for b in [11, 12, 21, 22] {
-                assert_eq!(
-                    crate::repo::book_card_by_id(&db, &a, b).is_some(),
-                    want_books.contains(&b)
-                );
+                assert_eq!(crate::repo::book_card_by_id(&db, &a, b).is_some(), want_books.contains(&b));
             }
         }
         // A series whose usual cover is hidden shows a visible book's cover instead.
-        let a = crate::auth::Access {
-            user_id: 1,
-            hide: vec![Rule::new(RuleEffect::Hide, RuleField::Book, "11")],
-            ..Default::default()
-        };
-        let alpha = list_series(&db, &a, &SeriesFilter::default(), 0, 10)
-            .unwrap()
-            .0
-            .into_iter()
-            .find(|c| c.series.id == 1)
-            .unwrap();
+        let a = crate::auth::Access { user_id: 1, hide: vec![Rule::new(RuleEffect::Hide, RuleField::Book, "11")], ..Default::default() };
+        let alpha = list_series(&db, &a, &SeriesFilter::default(), 0, 10).unwrap().0.into_iter().find(|c| c.series.id == 1).unwrap();
         assert_eq!((alpha.cover_book, alpha.cover_hidden), (Some(12), true));
     }
 
@@ -960,54 +747,23 @@ mod tests {
         assert_eq!(RuleField::parse("Read list"), Some(RuleField::ReadList));
         assert_eq!(RuleField::parse("type"), Some(RuleField::SeriesType));
         assert!(validate(RuleEffect::Allow, RuleField::AgeRating, "13").is_err());
-        assert_eq!(
-            validate(RuleEffect::Hide, RuleField::AgeRating, "13+").unwrap(),
-            "13"
-        );
-        assert!(
-            validate(RuleEffect::Hide, RuleField::Series, "Saga").is_err(),
-            "series are picked by id"
-        );
+        assert_eq!(validate(RuleEffect::Hide, RuleField::AgeRating, "13+").unwrap(), "13");
+        assert!(validate(RuleEffect::Hide, RuleField::Series, "Saga").is_err(), "series are picked by id");
         assert!(validate(RuleEffect::Hide, RuleField::Publisher, "  ").is_err());
-        assert_eq!(
-            validate(RuleEffect::Hide, RuleField::Format, " PDF ").unwrap(),
-            "pdf"
-        );
+        assert_eq!(validate(RuleEffect::Hide, RuleField::Format, " PDF ").unwrap(), "pdf");
     }
 
     #[test]
     fn sql_is_quoted_and_null_safe() {
-        let r = Rule::new(
-            RuleEffect::Hide,
-            RuleField::Publisher,
-            "O'Reilly');DROP TABLE users;--",
-        );
+        let r = Rule::new(RuleEffect::Hide, RuleField::Publisher, "O'Reilly');DROP TABLE users;--");
         let s = series_match(&r, "s").unwrap();
         assert!(s.contains("'O''Reilly'');DROP TABLE users;--'"));
         assert!(s.starts_with("IFNULL("));
-        let g = series_match(
-            &Rule::new(RuleEffect::Hide, RuleField::Genre, "Horror%"),
-            "s",
-        )
-        .unwrap();
-        assert!(
-            g.contains("instr(") && g.contains("',horror%,'"),
-            "no LIKE wildcards: {g}"
-        );
+        let g = series_match(&Rule::new(RuleEffect::Hide, RuleField::Genre, "Horror%"), "s").unwrap();
+        assert!(g.contains("instr(") && g.contains("',horror%,'"), "no LIKE wildcards: {g}");
         assert!(series_match(&Rule::new(RuleEffect::Hide, RuleField::Book, "4"), "s").is_none());
-        assert!(
-            book_match(&Rule::new(RuleEffect::Hide, RuleField::Book, "4"), "b", "s")
-                .contains("b.id = 4")
-        );
-        assert!(
-            book_match(
-                &Rule::new(RuleEffect::Hide, RuleField::Series, "x"),
-                "b",
-                "s"
-            )
-            .contains("s.id = -1"),
-            "a bad id matches nothing"
-        );
+        assert!(book_match(&Rule::new(RuleEffect::Hide, RuleField::Book, "4"), "b", "s").contains("b.id = 4"));
+        assert!(book_match(&Rule::new(RuleEffect::Hide, RuleField::Series, "x"), "b", "s").contains("s.id = -1"), "a bad id matches nothing");
     }
 
     #[test]
@@ -1019,49 +775,14 @@ mod tests {
         assert!(create_group(&db, "kids", "").is_err(), "names are unique");
         set_members(&db, g, &[kid, 999]).unwrap();
         assert_eq!(get_group(&db, g).unwrap().member_ids, vec![kid]);
-        let r1 = add_rule(
-            &db,
-            Owner::Group(g),
-            RuleEffect::Hide,
-            RuleField::Publisher,
-            "Image",
-        )
-        .unwrap();
-        assert_eq!(
-            add_rule(
-                &db,
-                Owner::Group(g),
-                RuleEffect::Hide,
-                RuleField::Publisher,
-                "image"
-            )
-            .unwrap(),
-            r1,
-            "no duplicates"
-        );
-        add_rule(
-            &db,
-            Owner::User(kid),
-            RuleEffect::Allow,
-            RuleField::Genre,
-            "Humor",
-        )
-        .unwrap();
-        assert!(add_rule(
-            &db,
-            Owner::User(424242),
-            RuleEffect::Hide,
-            RuleField::Genre,
-            "Horror"
-        )
-        .is_err());
+        let r1 = add_rule(&db, Owner::Group(g), RuleEffect::Hide, RuleField::Publisher, "Image").unwrap();
+        assert_eq!(add_rule(&db, Owner::Group(g), RuleEffect::Hide, RuleField::Publisher, "image").unwrap(), r1, "no duplicates");
+        add_rule(&db, Owner::User(kid), RuleEffect::Allow, RuleField::Genre, "Humor").unwrap();
+        assert!(add_rule(&db, Owner::User(424242), RuleEffect::Hide, RuleField::Genre, "Horror").is_err());
         let eff = db.with(|c| effective_rules(c, kid)).unwrap();
         assert_eq!(eff.len(), 2);
         assert_eq!(describe(&db, &eff[0]), "Publisher: Image");
-        assert!(
-            !delete_rule(&db, Owner::User(kid), r1).unwrap(),
-            "a user can't delete a group's rule"
-        );
+        assert!(!delete_rule(&db, Owner::User(kid), r1).unwrap(), "a user can't delete a group's rule");
         set_user_groups(&db, kid, &[]).unwrap();
         assert_eq!(db.with(|c| effective_rules(c, kid)).unwrap().len(), 1);
         delete_group(&db, g).unwrap();

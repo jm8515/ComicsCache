@@ -66,10 +66,7 @@ pub fn parse_volume(v: &Value) -> CvVolume {
         publisher: v.get("publisher").map(|p| s(p, "name")).unwrap_or_default(),
         count_of_issues: v.get("count_of_issues").and_then(|x| x.as_i64()),
         description: strip_html(&s(v, "description")),
-        image_url: v
-            .get("image")
-            .map(|i| s(i, "medium_url"))
-            .unwrap_or_default(),
+        image_url: v.get("image").map(|i| s(i, "medium_url")).unwrap_or_default(),
     }
 }
 
@@ -91,33 +88,18 @@ impl ComicVine {
         if st.comicvine_api_key.trim().is_empty() {
             return Err("Add your ComicVine API key in Settings → Metadata first".into());
         }
-        Ok(ComicVine {
-            db: db.clone(),
-            api_key: st.comicvine_api_key.trim().to_string(),
-            min_interval: Duration::from_millis(st.comicvine_min_interval_ms.max(1000)),
-            cache_hours: st.metadata_cache_hours,
-        })
+        Ok(ComicVine { db: db.clone(), api_key: st.comicvine_api_key.trim().to_string(), min_interval: Duration::from_millis(st.comicvine_min_interval_ms.max(1000)), cache_hours: st.metadata_cache_hours })
     }
 
     /// Fetches `path` with `query` (without the key), using the cache when fresh.
     pub fn get(&self, path: &str, query: &[(&str, &str)]) -> Result<Value, String> {
-        let qs: String = query
-            .iter()
-            .map(|(k, v)| format!("&{k}={}", urlencoding::encode(v)))
-            .collect();
+        let qs: String = query.iter().map(|(k, v)| format!("&{k}={}", urlencoding::encode(v))).collect();
         let cache_key = format!("{path}?{qs}");
         let now = chrono::Utc::now().timestamp();
         let max_age = self.cache_hours as i64 * 3600;
         let cached: Option<(String, i64)> = self
             .db
-            .with(|c| {
-                c.query_row(
-                    "SELECT body,fetched_at FROM cv_cache WHERE key=?1",
-                    [&cache_key],
-                    |r| Ok((r.get(0)?, r.get(1)?)),
-                )
-                .optional()
-            })
+            .with(|c| c.query_row("SELECT body,fetched_at FROM cv_cache WHERE key=?1", [&cache_key], |r| Ok((r.get(0)?, r.get(1)?))).optional())
             .ok()
             .flatten();
         if let Some((body, at)) = &cached {
@@ -134,48 +116,22 @@ impl ComicVine {
                 None => return Err(e),
             },
         };
-        let v: Value = serde_json::from_str(&body)
-            .map_err(|e| format!("ComicVine sent something unexpected: {e}"))?;
+        let v: Value = serde_json::from_str(&body).map_err(|e| format!("ComicVine sent something unexpected: {e}"))?;
         let code = v.get("status_code").and_then(|x| x.as_i64()).unwrap_or(1);
         if code != 1 {
             return Err(format!("ComicVine error: {}", s(&v, "error")));
         }
-        let _ = self.db.with(|c| {
-            c.execute(
-                "INSERT OR REPLACE INTO cv_cache(key,body,fetched_at) VALUES(?1,?2,?3)",
-                params![cache_key, body, now],
-            )
-        });
+        let _ = self.db.with(|c| c.execute("INSERT OR REPLACE INTO cv_cache(key,body,fetched_at) VALUES(?1,?2,?3)", params![cache_key, body, now]));
         Ok(v)
     }
 
     pub fn search_volumes(&self, query: &str) -> Result<Vec<CvVolume>, String> {
-        let v = self.get(
-            "search",
-            &[
-                ("resources", "volume"),
-                ("query", query),
-                ("limit", "20"),
-                (
-                    "field_list",
-                    "id,name,start_year,publisher,count_of_issues,image,description",
-                ),
-            ],
-        )?;
-        Ok(v["results"]
-            .as_array()
-            .map(|a| a.iter().map(parse_volume).collect())
-            .unwrap_or_default())
+        let v = self.get("search", &[("resources", "volume"), ("query", query), ("limit", "20"), ("field_list", "id,name,start_year,publisher,count_of_issues,image,description")])?;
+        Ok(v["results"].as_array().map(|a| a.iter().map(parse_volume).collect()).unwrap_or_default())
     }
 
     pub fn volume(&self, id: &str) -> Result<CvVolume, String> {
-        let v = self.get(
-            &format!("volume/4050-{id}"),
-            &[(
-                "field_list",
-                "id,name,start_year,publisher,count_of_issues,image,description",
-            )],
-        )?;
+        let v = self.get(&format!("volume/4050-{id}"), &[("field_list", "id,name,start_year,publisher,count_of_issues,image,description")])?;
         Ok(parse_volume(&v["results"]))
     }
 
@@ -186,22 +142,8 @@ impl ComicVine {
         loop {
             let off = offset.to_string();
             let filter = format!("volume:{id}");
-            let v = self.get(
-                "issues",
-                &[
-                    ("filter", &filter),
-                    ("offset", &off),
-                    (
-                        "field_list",
-                        "id,volume,issue_number,name,store_date,cover_date",
-                    ),
-                    ("sort", "cover_date:asc"),
-                ],
-            )?;
-            let page: Vec<CvIssue> = v["results"]
-                .as_array()
-                .map(|a| a.iter().map(parse_issue).collect())
-                .unwrap_or_default();
+            let v = self.get("issues", &[("filter", &filter), ("offset", &off), ("field_list", "id,volume,issue_number,name,store_date,cover_date"), ("sort", "cover_date:asc")])?;
+            let page: Vec<CvIssue> = v["results"].as_array().map(|a| a.iter().map(parse_issue).collect()).unwrap_or_default();
             let total = v["number_of_total_results"].as_i64().unwrap_or(0) as usize;
             let n = page.len();
             out.extend(page);
@@ -219,27 +161,13 @@ impl ComicVine {
     }
 
     /// Issues on sale between two dates (YYYY-MM-DD), used by the pull list.
-    pub fn releases_between(
-        &self,
-        start: &str,
-        end: &str,
-    ) -> Result<Vec<(CvIssue, String)>, String> {
+    pub fn releases_between(&self, start: &str, end: &str) -> Result<Vec<(CvIssue, String)>, String> {
         let mut out = Vec::new();
         let mut offset = 0;
         loop {
             let off = offset.to_string();
             let filter = format!("store_date:{start}|{end}");
-            let v = self.get(
-                "issues",
-                &[
-                    ("filter", &filter),
-                    ("offset", &off),
-                    (
-                        "field_list",
-                        "id,volume,issue_number,name,store_date,cover_date",
-                    ),
-                ],
-            )?;
+            let v = self.get("issues", &[("filter", &filter), ("offset", &off), ("field_list", "id,volume,issue_number,name,store_date,cover_date")])?;
             let arr = v["results"].as_array().cloned().unwrap_or_default();
             let total = v["number_of_total_results"].as_i64().unwrap_or(0) as usize;
             for it in &arr {
@@ -254,71 +182,24 @@ impl ComicVine {
     }
 
     pub fn volume_publisher(&self, volume_id: &str) -> String {
-        self.volume(volume_id)
-            .map(|v| v.publisher)
-            .unwrap_or_default()
+        self.volume(volume_id).map(|v| v.publisher).unwrap_or_default()
     }
 
     pub fn story_arc(&self, id: &str) -> Result<(String, String, Vec<CvIssue>), String> {
-        let v = self.get(
-            &format!("story_arc/4045-{id}"),
-            &[("field_list", "id,name,publisher,issues")],
-        )?;
+        let v = self.get(&format!("story_arc/4045-{id}"), &[("field_list", "id,name,publisher,issues")])?;
         let r = &v["results"];
-        let issues = r["issues"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|i| CvIssue {
-                        id: s(i, "id"),
-                        name: s(i, "name"),
-                        ..Default::default()
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        Ok((
-            s(r, "name"),
-            r.get("publisher").map(|p| s(p, "name")).unwrap_or_default(),
-            issues,
-        ))
+        let issues = r["issues"].as_array().map(|a| a.iter().map(|i| CvIssue { id: s(i, "id"), name: s(i, "name"), ..Default::default() }).collect()).unwrap_or_default();
+        Ok((s(r, "name"), r.get("publisher").map(|p| s(p, "name")).unwrap_or_default(), issues))
     }
 
     pub fn search_arcs(&self, query: &str) -> Result<Vec<(String, String, String)>, String> {
-        let v = self.get(
-            "search",
-            &[
-                ("resources", "story_arc"),
-                ("query", query),
-                ("limit", "20"),
-                ("field_list", "id,name,publisher"),
-            ],
-        )?;
-        Ok(v["results"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|x| {
-                        (
-                            s(x, "id"),
-                            s(x, "name"),
-                            x.get("publisher").map(|p| s(p, "name")).unwrap_or_default(),
-                        )
-                    })
-                    .collect()
-            })
-            .unwrap_or_default())
+        let v = self.get("search", &[("resources", "story_arc"), ("query", query), ("limit", "20"), ("field_list", "id,name,publisher")])?;
+        Ok(v["results"].as_array().map(|a| a.iter().map(|x| (s(x, "id"), s(x, "name"), x.get("publisher").map(|p| s(p, "name")).unwrap_or_default())).collect()).unwrap_or_default())
     }
 }
 
 /// Fills ComicInfo fields from a ComicVine issue record.
-pub fn issue_to_comicinfo(
-    ci: &mut super::comicinfo::ComicInfo,
-    series: &str,
-    vol_year: Option<i64>,
-    publisher: &str,
-    issue: &Value,
-) {
+pub fn issue_to_comicinfo(ci: &mut super::comicinfo::ComicInfo, series: &str, vol_year: Option<i64>, publisher: &str, issue: &Value) {
     ci.set("Series", series);
     ci.set("Number", s(issue, "issue_number"));
     ci.set("Title", s(issue, "name"));
@@ -337,16 +218,7 @@ pub fn issue_to_comicinfo(
         for p in people {
             let name = s(p, "name");
             let role = s(p, "role").to_lowercase();
-            for (needle, field) in [
-                ("writer", "Writer"),
-                ("pencil", "Penciller"),
-                ("ink", "Inker"),
-                ("color", "Colorist"),
-                ("letter", "Letterer"),
-                ("cover", "CoverArtist"),
-                ("editor", "Editor"),
-                ("artist", "Penciller"),
-            ] {
+            for (needle, field) in [("writer", "Writer"), ("pencil", "Penciller"), ("ink", "Inker"), ("color", "Colorist"), ("letter", "Letterer"), ("cover", "CoverArtist"), ("editor", "Editor"), ("artist", "Penciller")] {
                 if role.contains(needle) {
                     roles.entry(field).or_default().push(name.clone());
                 }
@@ -358,29 +230,13 @@ pub fn issue_to_comicinfo(
         v.dedup();
         ci.set(k, v.join(", "));
     }
-    let names = |k: &str| {
-        issue[k]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|x| s(x, "name"))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            })
-            .unwrap_or_default()
-    };
+    let names = |k: &str| issue[k].as_array().map(|a| a.iter().map(|x| s(x, "name")).collect::<Vec<_>>().join(", ")).unwrap_or_default();
     ci.set("Characters", names("character_credits"));
     ci.set("Teams", names("team_credits"));
     ci.set("Locations", names("location_credits"));
     ci.set("StoryArc", names("story_arc_credits"));
     ci.set("Web", s(issue, "site_detail_url"));
-    ci.set(
-        "Notes",
-        format!(
-            "Tagged with ComicsCache using ComicVine data [Issue ID {}]",
-            s(issue, "id")
-        ),
-    );
+    ci.set("Notes", format!("Tagged with ComicsCache using ComicVine data [Issue ID {}]", s(issue, "id")));
 }
 
 #[cfg(test)]

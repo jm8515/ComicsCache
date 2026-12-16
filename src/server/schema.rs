@@ -27,15 +27,8 @@ fn list(key: &str, label: &str) -> Value {
 /// Setting groups, one per Settings tab (same order and contents as the desktop window).
 pub fn groups(core: &crate::ctx::Core) -> Value {
     let mut libs = vec![json!(["", t("set.first_lib")])];
-    libs.extend(
-        crate::repo::libraries(&core.db)
-            .into_iter()
-            .map(|l| json!([l.id.to_string(), l.name])),
-    );
-    let langs: Vec<Value> = crate::i18n::available(&core.data_dir)
-        .into_iter()
-        .map(|l| json!([l, l]))
-        .collect();
+    libs.extend(crate::repo::libraries(&core.db).into_iter().map(|l| json!([l.id.to_string(), l.name])));
+    let langs: Vec<Value> = crate::i18n::available(&core.data_dir).into_iter().map(|l| json!([l, l])).collect();
     json!([
         {"id": "server", "title": t("set.server"), "fields": [
             b("server_enabled", "set.server_on", "set.server_on_help"), txt("server_bind", "set.bind"), num("server_port", "set.port", 1, 65535, ""),
@@ -88,43 +81,13 @@ pub fn groups(core: &crate::ctx::Core) -> Value {
 
 pub fn library_fields() -> Value {
     json!([
-        b("scan_on_startup", "set.scan_startup", ""),
-        num(
-            "scan_interval_minutes",
-            "set.scan_every",
-            0,
-            10080,
-            "min (0 = off)"
-        ),
-        list("exclude_patterns", "set.exclude"),
-        list("file_types", "set.file_types"),
-        txt("oneshots_folder", "set.oneshots"),
-        b(
-            "force_directory_mtime",
-            "set.force_mtime",
-            "set.force_mtime_help"
-        ),
-        b("import_comicinfo", "set.import_ci", ""),
-        b("import_epub_metadata", "set.import_epub", ""),
-        b(
-            "import_local_artwork",
-            "set.import_art",
-            "set.import_art_help"
-        ),
-        b("import_series_json", "set.import_json", ""),
-        b("write_series_json", "set.write_json", "set.needs_changes"),
-        b("read_isbn_barcodes", "set.isbn", "set.isbn_help"),
-        b("hash_files", "set.hash", ""),
-        b(
-            "empty_trash_after_scan",
-            "set.empty_trash",
-            "set.empty_trash_help"
-        ),
-        b(
-            "convert_cbr_to_cbz",
-            "set.auto_convert",
-            "set.needs_changes"
-        ),
+        b("scan_on_startup", "set.scan_startup", ""), num("scan_interval_minutes", "set.scan_every", 0, 10080, "min (0 = off)"),
+        list("exclude_patterns", "set.exclude"), list("file_types", "set.file_types"), txt("oneshots_folder", "set.oneshots"),
+        b("force_directory_mtime", "set.force_mtime", "set.force_mtime_help"), b("import_comicinfo", "set.import_ci", ""),
+        b("import_epub_metadata", "set.import_epub", ""), b("import_local_artwork", "set.import_art", "set.import_art_help"),
+        b("import_series_json", "set.import_json", ""), b("write_series_json", "set.write_json", "set.needs_changes"),
+        b("read_isbn_barcodes", "set.isbn", "set.isbn_help"), b("hash_files", "set.hash", ""),
+        b("empty_trash_after_scan", "set.empty_trash", "set.empty_trash_help"), b("convert_cbr_to_cbz", "set.auto_convert", "set.needs_changes"),
         b("fix_wrong_extensions", "set.fix_ext", "set.needs_changes")
     ])
 }
@@ -169,11 +132,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     fn keys(v: &serde_json::Value) -> BTreeSet<String> {
-        v.as_array()
-            .unwrap()
-            .iter()
-            .map(|f| f["key"].as_str().unwrap().to_string())
-            .collect()
+        v.as_array().unwrap().iter().map(|f| f["key"].as_str().unwrap().to_string()).collect()
     }
 
     /// Every desktop setting must be editable in the web app.
@@ -185,29 +144,9 @@ mod tests {
         for g in super::groups(&core).as_array().unwrap() {
             in_web.extend(keys(&g["fields"]));
         }
-        let all: BTreeSet<String> = serde_json::to_value(crate::settings::AppSettings::default())
-            .unwrap()
-            .as_object()
-            .unwrap()
-            .keys()
-            .cloned()
-            .collect();
-        assert_eq!(
-            all.difference(&in_web).collect::<Vec<_>>(),
-            Vec::<&String>::new(),
-            "app settings missing from the web forms"
-        );
-        let lib: BTreeSet<String> = serde_json::to_value(crate::models::LibrarySettings::default())
-            .unwrap()
-            .as_object()
-            .unwrap()
-            .keys()
-            .cloned()
-            .collect();
-        assert_eq!(
-            lib,
-            keys(&super::library_fields()),
-            "library settings missing from the web forms"
-        );
+        let all: BTreeSet<String> = serde_json::to_value(crate::settings::AppSettings::default()).unwrap().as_object().unwrap().keys().cloned().collect();
+        assert_eq!(all.difference(&in_web).collect::<Vec<_>>(), Vec::<&String>::new(), "app settings missing from the web forms");
+        let lib: BTreeSet<String> = serde_json::to_value(crate::models::LibrarySettings::default()).unwrap().as_object().unwrap().keys().cloned().collect();
+        assert_eq!(lib, keys(&super::library_fields()), "library settings missing from the web forms");
     }
 }

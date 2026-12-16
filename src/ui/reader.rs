@@ -101,17 +101,10 @@ fn decode_page(bytes: &[u8]) -> Result<egui::ColorImage, String> {
     let max = 8000u32;
     if img.width() > max || img.height() > max {
         let s = max as f32 / img.width().max(img.height()) as f32;
-        img = img.resize(
-            (img.width() as f32 * s) as u32,
-            (img.height() as f32 * s) as u32,
-            image::imageops::FilterType::Triangle,
-        );
+        img = img.resize((img.width() as f32 * s) as u32, (img.height() as f32 * s) as u32, image::imageops::FilterType::Triangle);
     }
     let rgba = img.to_rgba8();
-    Ok(egui::ColorImage::from_rgba_unmultiplied(
-        [rgba.width() as usize, rgba.height() as usize],
-        rgba.as_raw(),
-    ))
+    Ok(egui::ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw()))
 }
 
 fn pref(core: &CoreRef, user: i64, key: &str) -> Option<String> {
@@ -148,37 +141,18 @@ fn leave_fullscreen(ctx: &egui::Context, entered: &mut bool) {
 }
 
 fn fullscreen_button(ui: &mut egui::Ui, ctx: &egui::Context, entered: &mut bool) {
-    let label = if is_fullscreen(ctx) {
-        t("reader.exit_full_screen")
-    } else {
-        t("reader.full_screen")
-    };
-    if ui
-        .button(format!("⛶ {label}"))
-        .on_hover_text("F11")
-        .clicked()
-    {
+    let label = if is_fullscreen(ctx) { t("reader.exit_full_screen") } else { t("reader.full_screen") };
+    if ui.button(format!("⛶ {label}")).on_hover_text("F11").clicked() {
         toggle_fullscreen(ctx, entered);
     }
 }
 
 impl ReaderState {
-    pub fn open(
-        ctx: &egui::Context,
-        core: &CoreRef,
-        access: &Access,
-        book_id: i64,
-    ) -> Result<ReaderState, String> {
-        let card = crate::repo::book_card_by_id(&core.db, access, book_id)
-            .ok_or("That book isn't available")?;
+    pub fn open(ctx: &egui::Context, core: &CoreRef, access: &Access, book_id: i64) -> Result<ReaderState, String> {
+        let card = crate::repo::book_card_by_id(&core.db, access, book_id).ok_or("That book isn't available")?;
         let book = card.book.clone();
         let series = crate::repo::series(&core.db, book.series_id).ok().flatten();
-        let start = card
-            .progress
-            .as_ref()
-            .filter(|p| !p.completed)
-            .map(|p| p.page.max(0) as usize)
-            .unwrap_or(0);
+        let start = card.progress.as_ref().filter(|p| !p.completed).map(|p| p.page.max(0) as usize).unwrap_or(0);
         let next_book = crate::repo::adjacent_book(&core.db, access, &book, true);
         let mut st = ReaderState {
             series_name: card.series_name.clone(),
@@ -225,27 +199,13 @@ impl ReaderState {
         }
         if (st.book.format == "epub" || st.book.format == "mobi") && st.book.is_text {
             let path = std::path::Path::new(&st.book.path);
-            let mut epub = if st.book.format == "mobi" {
-                crate::formats::mobi::open(path)?
-            } else {
-                Epub::open(path)?
-            };
+            let mut epub = if st.book.format == "mobi" { crate::formats::mobi::open(path)? } else { Epub::open(path)? };
             let chapter = start.min(epub.chapter_count().saturating_sub(1));
             let blocks = epub.chapter(chapter);
             st.count = epub.chapter_count();
             st.page = chapter;
             let book = pref(core, access.user_id, "epub_layout").as_deref() == Some("book");
-            st.epub = Some(EpubView {
-                epub,
-                chapter,
-                blocks,
-                font: 18.0,
-                light: false,
-                images: HashMap::new(),
-                reset_scroll: true,
-                book,
-                pages: book::BookView::default(),
-            });
+            st.epub = Some(EpubView { epub, chapter, blocks, font: 18.0, light: false, images: HashMap::new(), reset_scroll: true, book, pages: book::BookView::default() });
             return Ok(st);
         }
         let mut src = crate::formats::open(std::path::Path::new(&st.book.path))?;
@@ -291,11 +251,7 @@ impl ReaderState {
     }
 
     fn want(&mut self, i: usize) {
-        if i < self.count
-            && !self.tex.contains_key(&i)
-            && !self.pending.contains(&i)
-            && !self.errors.contains_key(&i)
-        {
+        if i < self.count && !self.tex.contains_key(&i) && !self.pending.contains(&i) && !self.errors.contains_key(&i) {
             if let Some(tx) = &self.req {
                 let _ = tx.send(i);
                 self.pending.insert(i);
@@ -310,11 +266,7 @@ impl ReaderState {
             self.pending.remove(&i);
             match r {
                 Ok(ci) => {
-                    let tex = ctx.load_texture(
-                        format!("page-{}-{i}", self.book.id),
-                        ci,
-                        egui::TextureOptions::LINEAR,
-                    );
+                    let tex = ctx.load_texture(format!("page-{}-{i}", self.book.id), ci, egui::TextureOptions::LINEAR);
                     self.tex.insert(i, tex);
                 }
                 Err(e) => {
@@ -326,15 +278,12 @@ impl ReaderState {
 
     fn evict(&mut self, keep_from: usize, keep_to: usize) {
         if self.tex.len() > 24 {
-            self.tex
-                .retain(|i, _| *i + 4 >= keep_from && *i <= keep_to + 8);
+            self.tex.retain(|i, _| *i + 4 >= keep_from && *i <= keep_to + 8);
         }
     }
 
     fn aspect(&self, i: usize) -> Option<f32> {
-        self.tex
-            .get(&i)
-            .map(|t| t.resolution()[0] as f32 / t.resolution()[1] as f32)
+        self.tex.get(&i).map(|t| t.resolution()[0] as f32 / t.resolution()[1] as f32)
     }
 
     fn is_wide(&self, i: usize) -> bool {
@@ -361,13 +310,7 @@ impl ReaderState {
     fn prev_start(&self, page: usize) -> Option<usize> {
         let prev = page.checked_sub(1)?;
         // Land on the start of the previous spread.
-        Some(
-            if self.two() && prev > 1 && self.spread(prev - 1).len() == 2 {
-                prev - 1
-            } else {
-                prev
-            },
-        )
+        Some(if self.two() && prev > 1 && self.spread(prev - 1).len() == 2 { prev - 1 } else { prev })
     }
 
     fn step_forward(&mut self) {
@@ -400,15 +343,7 @@ impl ReaderState {
         }
         let width = self.turn.as_ref().map(|t| t.width).unwrap_or(0.0);
         let (progress, target) = if forward { (0.0, 1.0) } else { (1.0, 0.0) };
-        self.turn = Some(Turn {
-            upper,
-            lower,
-            progress,
-            target: Some(target),
-            grab: 0.92,
-            held: None,
-            width,
-        });
+        self.turn = Some(Turn { upper, lower, progress, target: Some(target), grab: 0.92, held: None, width });
     }
 
     /// Takes hold of a page with the pointer at `pos` (a share of the reading area's width, 0 left … 1
@@ -422,25 +357,9 @@ impl ReaderState {
         let grab = down.clamp(0.0, 1.0);
         let width = self.turn.as_ref().map(|t| t.width).unwrap_or(0.0);
         let turn = if ahead {
-            self.next_start(self.page).map(|next| Turn {
-                upper: self.page,
-                lower: next,
-                progress: 0.0,
-                target: None,
-                grab,
-                held: Some((true, x)),
-                width,
-            })
+            self.next_start(self.page).map(|next| Turn { upper: self.page, lower: next, progress: 0.0, target: None, grab, held: Some((true, x)), width })
         } else {
-            self.prev_start(self.page).map(|prev| Turn {
-                upper: prev,
-                lower: self.page,
-                progress: 1.0,
-                target: None,
-                grab,
-                held: Some((false, x)),
-                width,
-            })
+            self.prev_start(self.page).map(|prev| Turn { upper: prev, lower: self.page, progress: 1.0, target: None, grab, held: Some((false, x)), width })
         };
         if turn.is_some() {
             self.turn = turn;
@@ -473,9 +392,7 @@ impl ReaderState {
 
     /// Moves an animated turn on by `dt` seconds; true while it's still moving.
     fn advance_turn(&mut self, dt: f32) -> bool {
-        let Some(t) = self.turn.as_mut() else {
-            return false;
-        };
+        let Some(t) = self.turn.as_mut() else { return false };
         let Some(target) = t.target else { return true };
         t.progress = curl::step_towards(t.progress, target, dt);
         if t.progress == target {
@@ -496,15 +413,7 @@ impl ReaderState {
             return;
         }
         let completed = self.finished || last_shown + 1 >= self.count;
-        let _ = crate::repo::set_progress(
-            &core.db,
-            self.user_id,
-            self.book.id,
-            self.page as i64,
-            completed,
-            "",
-            "desktop",
-        );
+        let _ = crate::repo::set_progress(&core.db, self.user_id, self.book.id, self.page as i64, completed, "", "desktop");
         self.saved = Some(self.page);
     }
 }
@@ -522,12 +431,7 @@ fn fitted_size(fit: Fit, img: Vec2, avail: Vec2, zoom: f32) -> Vec2 {
 pub fn show(app: &mut App, root: &mut egui::Ui) {
     let ctx = &root.ctx().clone();
     let core = app.core.clone();
-    if app
-        .reader
-        .as_ref()
-        .map(|r| r.epub.is_some())
-        .unwrap_or(false)
-    {
+    if app.reader.as_ref().map(|r| r.epub.is_some()).unwrap_or(false) {
         show_epub(app, root);
         return;
     }
@@ -543,13 +447,7 @@ pub fn show(app: &mut App, root: &mut egui::Ui) {
         let (f, b) = if r.rtl { (left, right) } else { (right, left) };
         close = i.key_pressed(Escape);
         full_key = i.key_pressed(F11) || i.key_pressed(F);
-        (
-            f || i.key_pressed(Space) || i.key_pressed(PageDown),
-            b || i.key_pressed(PageUp),
-            i.key_pressed(Home),
-            i.key_pressed(End),
-            i.key_pressed(M),
-        )
+        (f || i.key_pressed(Space) || i.key_pressed(PageDown), b || i.key_pressed(PageUp), i.key_pressed(Home), i.key_pressed(End), i.key_pressed(M))
     });
     // Escape leaves full screen first, then closes the book.
     if close && is_fullscreen(ctx) {
@@ -586,22 +484,8 @@ pub fn show(app: &mut App, root: &mut egui::Ui) {
     }
     // Prefetch around the current page.
     let spread = r.spread(r.page);
-    let around: Vec<usize> = spread
-        .iter()
-        .copied()
-        .chain((1..=4).map(|d| r.page + d))
-        .chain(r.page.checked_sub(1))
-        .collect();
-    let turning: Vec<usize> = r
-        .turn
-        .as_ref()
-        .map(|t| {
-            [t.upper, t.lower]
-                .iter()
-                .flat_map(|&s| r.spread(s))
-                .collect()
-        })
-        .unwrap_or_default();
+    let around: Vec<usize> = spread.iter().copied().chain((1..=4).map(|d| r.page + d)).chain(r.page.checked_sub(1)).collect();
+    let turning: Vec<usize> = r.turn.as_ref().map(|t| [t.upper, t.lower].iter().flat_map(|&s| r.spread(s)).collect()).unwrap_or_default();
     for i in around.into_iter().chain(turning) {
         r.want(i);
     }
@@ -610,189 +494,113 @@ pub fn show(app: &mut App, root: &mut egui::Ui) {
 
     let mut go_next_book = None;
     if r.show_bar {
-        egui::Panel::top("reader-top")
-            .frame(
-                egui::Frame::NONE
-                    .fill(pal().reader_surface)
-                    .inner_margin(egui::Margin::symmetric(12, 8)),
-            )
-            .show(root, |ui| {
-                reader_chrome(ui);
-                super::window_frame::drag_area(ui, ui.max_rect().expand2(egui::vec2(12.0, 8.0)));
-                ui.horizontal(|ui| {
-                    if ui.button(format!("⬅ {}", t("action.close"))).clicked() {
-                        close = true;
+        egui::Panel::top("reader-top").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show(root, |ui| {
+        reader_chrome(ui);
+            super::window_frame::drag_area(ui, ui.max_rect().expand2(egui::vec2(12.0, 8.0)));
+            ui.horizontal(|ui| {
+                if ui.button(format!("⬅ {}", t("action.close"))).clicked() {
+                    close = true;
+                }
+                ui.add(egui::Label::new(RichText::new(format!("{}  {}", r.series_name, r.book.display_title())).strong().color(pal().reader_text)).selectable(false));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    super::window_frame::controls(ui, pal().reader_text);
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    fullscreen_button(ui, ctx, &mut r.fs_entered);
+                    if ui.button("➕").clicked() {
+                        r.zoom = (r.zoom * 1.2).min(5.0);
                     }
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(format!("{}  {}", r.series_name, r.book.display_title()))
-                                .strong()
-                                .color(pal().reader_text),
-                        )
-                        .selectable(false),
-                    );
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        super::window_frame::controls(ui, pal().reader_text);
-                        ui.spacing_mut().item_spacing.x = 8.0;
-                        fullscreen_button(ui, ctx, &mut r.fs_entered);
-                        if ui.button("➕").clicked() {
-                            r.zoom = (r.zoom * 1.2).min(5.0);
-                        }
-                        ui.label(format!("{:.0}%", r.zoom * 100.0));
-                        if ui.button("➖").clicked() {
-                            r.zoom = (r.zoom / 1.2).max(0.3);
-                        }
-                        let dir = if r.rtl {
-                            t("reader.rtl")
-                        } else {
-                            t("reader.ltr")
-                        };
-                        if ui.button(format!("↔ {dir}")).clicked() {
-                            r.rtl = !r.rtl;
-                        }
-                        let fits = [
-                            (Fit::Screen, t("reader.fit_screen")),
-                            (Fit::Width, t("reader.fit_width")),
-                            (Fit::Height, t("reader.fit_height")),
-                            (Fit::Original, t("reader.fit_original")),
-                        ];
-                        let before = r.fit;
-                        egui::ComboBox::from_id_salt("fit")
-                            .selected_text(fits.iter().find(|f| f.0 == r.fit).unwrap().1)
-                            .show_ui(ui, |ui| {
-                                for (v, l) in fits {
-                                    ui.selectable_value(&mut r.fit, v, l);
-                                }
-                            });
-                        let modes = [
-                            (Mode::Single, t("reader.single")),
-                            (Mode::Double, t("reader.double")),
-                            (Mode::Book, t("reader.book")),
-                            (Mode::Webtoon, t("reader.webtoon")),
-                        ];
-                        let before_mode = r.mode;
-                        egui::ComboBox::from_id_salt("mode")
-                            .selected_text(modes.iter().find(|m| m.0 == r.mode).unwrap().1)
-                            .show_ui(ui, |ui| {
-                                for (v, l) in modes {
-                                    ui.selectable_value(&mut r.mode, v, l);
-                                }
-                            });
-                        if before != r.fit {
-                            let _ = core.db.set_setting(
-                                &format!("reader.{}.fit", r.user_id),
-                                &format!("{:?}", r.fit).to_lowercase(),
-                            );
-                        }
-                        if before_mode != r.mode {
-                            let _ = core.db.set_setting(
-                                &format!("reader.{}.mode", r.user_id),
-                                &format!("{:?}", r.mode).to_lowercase(),
-                            );
-                        }
-                        if r.mode != Mode::Webtoon {
-                            let turns = [
-                                (curl::Style::Curl, t("reader.turn_curl")),
-                                (curl::Style::Flip, t("reader.turn_flip")),
-                                (curl::Style::Off, t("reader.turn_off")),
-                            ];
-                            let before_turn = r.turn_style;
-                            egui::ComboBox::from_id_salt("turn")
-                                .selected_text(
-                                    turns.iter().find(|s| s.0 == r.turn_style).unwrap().1,
-                                )
-                                .show_ui(ui, |ui| {
-                                    for (v, l) in turns {
-                                        ui.selectable_value(&mut r.turn_style, v, l);
-                                    }
-                                })
-                                .response
-                                .on_hover_text(t("reader.page_turn"));
-                            if before_turn != r.turn_style {
-                                r.turn = None;
-                                let _ = core.db.set_setting(
-                                    &format!("reader.{}.turn", r.user_id),
-                                    r.turn_style.setting(),
-                                );
-                            }
+                    ui.label(format!("{:.0}%", r.zoom * 100.0));
+                    if ui.button("➖").clicked() {
+                        r.zoom = (r.zoom / 1.2).max(0.3);
+                    }
+                    let dir = if r.rtl { t("reader.rtl") } else { t("reader.ltr") };
+                    if ui.button(format!("↔ {dir}")).clicked() {
+                        r.rtl = !r.rtl;
+                    }
+                    let fits = [(Fit::Screen, t("reader.fit_screen")), (Fit::Width, t("reader.fit_width")), (Fit::Height, t("reader.fit_height")), (Fit::Original, t("reader.fit_original"))];
+                    let before = r.fit;
+                    egui::ComboBox::from_id_salt("fit").selected_text(fits.iter().find(|f| f.0 == r.fit).unwrap().1).show_ui(ui, |ui| {
+                        for (v, l) in fits {
+                            ui.selectable_value(&mut r.fit, v, l);
                         }
                     });
-                });
-            });
-        egui::Panel::bottom("reader-bottom")
-            .frame(
-                egui::Frame::NONE
-                    .fill(pal().reader_surface)
-                    .inner_margin(egui::Margin::symmetric(12, 8)),
-            )
-            .show(root, |ui| {
-                reader_chrome(ui);
-                ui.horizontal(|ui| {
-                    let shown = r.spread(r.page);
-                    let label = if shown.len() == 2 {
-                        format!("{}-{} / {}", r.page + 1, r.page + 2, r.count)
-                    } else {
-                        format!("{} / {}", r.page + 1, r.count)
-                    };
-                    ui.label(RichText::new(label).color(pal().reader_text).monospace());
-                    let mut p = r.page;
-                    let w = ui.available_width() - 20.0;
-                    ui.spacing_mut().slider_width = w.max(100.0);
-                    if ui
-                        .add(
-                            egui::Slider::new(&mut p, 0..=r.count.saturating_sub(1))
-                                .show_value(false),
-                        )
-                        .changed()
-                    {
-                        r.turn = None;
-                        r.page = p;
-                        r.finished = false;
+                    let modes = [(Mode::Single, t("reader.single")), (Mode::Double, t("reader.double")), (Mode::Book, t("reader.book")), (Mode::Webtoon, t("reader.webtoon"))];
+                    let before_mode = r.mode;
+                    egui::ComboBox::from_id_salt("mode").selected_text(modes.iter().find(|m| m.0 == r.mode).unwrap().1).show_ui(ui, |ui| {
+                        for (v, l) in modes {
+                            ui.selectable_value(&mut r.mode, v, l);
+                        }
+                    });
+                    if before != r.fit {
+                        let _ = core.db.set_setting(&format!("reader.{}.fit", r.user_id), &format!("{:?}", r.fit).to_lowercase());
                     }
-                });
-            });
-    }
-    egui::CentralPanel::default()
-        .frame(egui::Frame::NONE.fill(pal().reader_bg))
-        .show(root, |ui| {
-            let full = ui.max_rect();
-            r.landscape = full.width() > full.height();
-            match r.mode {
-                Mode::Webtoon => draw_webtoon(ui, r),
-                _ => draw_paged(ui, r, full),
-            }
-            if r.finished {
-                let area = Rect::from_center_size(full.center(), Vec2::new(420.0, 170.0));
-                ui.painter().rect_filled(area, 12, pal().reader_surface);
-                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area.shrink(18.0)));
-                child.vertical_centered(|ui| {
-                    ui.label(
-                        RichText::new(t("reader.finished"))
-                            .size(20.0)
-                            .strong()
-                            .color(pal().reader_text),
-                    );
-                    ui.add_space(8.0);
-                    if let Some(nb) = &r.next_book {
-                        ui.label(
-                            RichText::new(format!(
-                                "{} {}",
-                                t("reader.up_next"),
-                                nb.display_title()
-                            ))
-                            .color(pal().reader_muted),
-                        );
-                        ui.add_space(6.0);
-                        if primary_button(ui, t("reader.read_next")).clicked() {
-                            go_next_book = Some(nb.id);
+                    if before_mode != r.mode {
+                        let _ = core.db.set_setting(&format!("reader.{}.mode", r.user_id), &format!("{:?}", r.mode).to_lowercase());
+                    }
+                    if r.mode != Mode::Webtoon {
+                        let turns = [(curl::Style::Curl, t("reader.turn_curl")), (curl::Style::Flip, t("reader.turn_flip")), (curl::Style::Off, t("reader.turn_off"))];
+                        let before_turn = r.turn_style;
+                        egui::ComboBox::from_id_salt("turn")
+                            .selected_text(turns.iter().find(|s| s.0 == r.turn_style).unwrap().1)
+                            .show_ui(ui, |ui| {
+                                for (v, l) in turns {
+                                    ui.selectable_value(&mut r.turn_style, v, l);
+                                }
+                            })
+                            .response
+                            .on_hover_text(t("reader.page_turn"));
+                        if before_turn != r.turn_style {
+                            r.turn = None;
+                            let _ = core.db.set_setting(&format!("reader.{}.turn", r.user_id), r.turn_style.setting());
                         }
                     }
-                    if ui.button(t("reader.back_to_series")).clicked() {
-                        close = true;
-                    }
                 });
-            }
+            });
         });
+        egui::Panel::bottom("reader-bottom").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show(root, |ui| {
+        reader_chrome(ui);
+            ui.horizontal(|ui| {
+                let shown = r.spread(r.page);
+                let label = if shown.len() == 2 { format!("{}-{} / {}", r.page + 1, r.page + 2, r.count) } else { format!("{} / {}", r.page + 1, r.count) };
+                ui.label(RichText::new(label).color(pal().reader_text).monospace());
+                let mut p = r.page;
+                let w = ui.available_width() - 20.0;
+                ui.spacing_mut().slider_width = w.max(100.0);
+                if ui.add(egui::Slider::new(&mut p, 0..=r.count.saturating_sub(1)).show_value(false)).changed() {
+                    r.turn = None;
+                    r.page = p;
+                    r.finished = false;
+                }
+            });
+        });
+    }
+    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(pal().reader_bg)).show(root, |ui| {
+        let full = ui.max_rect();
+        r.landscape = full.width() > full.height();
+        match r.mode {
+            Mode::Webtoon => draw_webtoon(ui, r),
+            _ => draw_paged(ui, r, full),
+        }
+        if r.finished {
+            let area = Rect::from_center_size(full.center(), Vec2::new(420.0, 170.0));
+            ui.painter().rect_filled(area, 12, pal().reader_surface);
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area.shrink(18.0)));
+            child.vertical_centered(|ui| {
+                ui.label(RichText::new(t("reader.finished")).size(20.0).strong().color(pal().reader_text));
+                ui.add_space(8.0);
+                if let Some(nb) = &r.next_book {
+                    ui.label(RichText::new(format!("{} {}", t("reader.up_next"), nb.display_title())).color(pal().reader_muted));
+                    ui.add_space(6.0);
+                    if primary_button(ui, t("reader.read_next")).clicked() {
+                        go_next_book = Some(nb.id);
+                    }
+                }
+                if ui.button(t("reader.back_to_series")).clicked() {
+                    close = true;
+                }
+            });
+        }
+    });
     r.save_progress(&core);
     if close || go_next_book.is_some() {
         leave_fullscreen(ctx, &mut r.fs_entered);
@@ -812,23 +620,12 @@ pub fn show(app: &mut App, root: &mut egui::Ui) {
 fn draw_page(ui: &egui::Ui, r: &ReaderState, i: usize, rect: Rect) {
     match r.tex.get(&i) {
         Some(tex) => {
-            egui::Image::new(egui::load::SizedTexture::new(tex.id(), rect.size()))
-                .paint_at(ui, rect);
+            egui::Image::new(egui::load::SizedTexture::new(tex.id(), rect.size())).paint_at(ui, rect);
         }
         None => {
             ui.painter().rect_filled(rect, 4, pal().reader_surface2);
-            let msg = r
-                .errors
-                .get(&i)
-                .cloned()
-                .unwrap_or_else(|| t("reader.loading").to_string());
-            ui.painter().text(
-                rect.center(),
-                egui::Align2::CENTER_CENTER,
-                msg,
-                egui::FontId::proportional(15.0),
-                pal().reader_muted,
-            );
+            let msg = r.errors.get(&i).cloned().unwrap_or_else(|| t("reader.loading").to_string());
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, msg, egui::FontId::proportional(15.0), pal().reader_muted);
         }
     }
 }
@@ -837,31 +634,16 @@ fn draw_page(ui: &egui::Ui, r: &ReaderState, i: usize, rect: Rect) {
 /// top-left corner, and the spread's size, for a reading area of `avail`.
 fn layout(r: &ReaderState, start: usize, avail: Vec2) -> (Vec<(usize, Rect)>, Vec2) {
     let pages = r.spread(start);
-    let sizes: Vec<Vec2> = pages
-        .iter()
-        .map(|&i| {
-            r.tex
-                .get(&i)
-                .map(|t| Vec2::new(t.resolution()[0] as f32, t.resolution()[1] as f32))
-                .unwrap_or(Vec2::new(avail.y * 0.66, avail.y))
-        })
-        .collect();
+    let sizes: Vec<Vec2> = pages.iter().map(|&i| r.tex.get(&i).map(|t| Vec2::new(t.resolution()[0] as f32, t.resolution()[1] as f32)).unwrap_or(Vec2::new(avail.y * 0.66, avail.y))).collect();
     // Fit the whole spread as one picture.
     let total = Vec2::new(sizes.iter().map(|s| s.x / s.y).sum::<f32>(), 1.0);
     let size = fitted_size(r.fit, total * 1000.0, avail, r.zoom);
-    let order: Vec<usize> = if r.rtl {
-        (0..pages.len()).rev().collect()
-    } else {
-        (0..pages.len()).collect()
-    };
+    let order: Vec<usize> = if r.rtl { (0..pages.len()).rev().collect() } else { (0..pages.len()).collect() };
     let mut x = 0.0;
     let mut out = Vec::with_capacity(pages.len());
     for k in order {
         let w = size.y * sizes[k].x / sizes[k].y;
-        out.push((
-            pages[k],
-            Rect::from_min_size(Pos2::new(x, 0.0), Vec2::new(w, size.y)),
-        ));
+        out.push((pages[k], Rect::from_min_size(Pos2::new(x, 0.0), Vec2::new(w, size.y))));
         x += w;
     }
     (out, size)
@@ -871,9 +653,7 @@ fn layout(r: &ReaderState, start: usize, avail: Vec2) -> (Vec<(usize, Rect)>, Ve
 fn placed(r: &ReaderState, start: usize, full: Rect) -> Vec<(usize, Rect)> {
     let (rel, size) = layout(r, start, full.size());
     let origin = full.center() - size / 2.0;
-    rel.into_iter()
-        .map(|(i, rect)| (i, rect.translate(origin.to_vec2())))
-        .collect()
+    rel.into_iter().map(|(i, rect)| (i, rect.translate(origin.to_vec2()))).collect()
 }
 
 fn draw_paged(ui: &mut egui::Ui, r: &mut ReaderState, full: Rect) {
@@ -884,31 +664,18 @@ fn draw_paged(ui: &mut egui::Ui, r: &mut ReaderState, full: Rect) {
     if scroll_needed {
         // Zoomed in: pages change at once, and dragging moves around the page.
         r.turn = None;
-        egui::ScrollArea::both()
-            .id_salt(("pg", r.page))
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                let (rect, resp) =
-                    ui.allocate_exact_size(spread_size.max(avail), egui::Sense::click());
-                let origin = Pos2::new(
-                    rect.left() + ((rect.width() - spread_size.x) / 2.0).max(0.0),
-                    rect.top() + ((rect.height() - spread_size.y) / 2.0).max(0.0),
-                );
-                for &(i, rc) in &rel {
-                    draw_page(ui, r, i, rc.translate(origin.to_vec2()));
-                }
-                if resp.clicked() {
-                    clicked_at = resp
-                        .interact_pointer_pos()
-                        .map(|p| p - rect.min.to_vec2() + full.min.to_vec2());
-                }
-            });
+        egui::ScrollArea::both().id_salt(("pg", r.page)).auto_shrink([false, false]).show(ui, |ui| {
+            let (rect, resp) = ui.allocate_exact_size(spread_size.max(avail), egui::Sense::click());
+            let origin = Pos2::new(rect.left() + ((rect.width() - spread_size.x) / 2.0).max(0.0), rect.top() + ((rect.height() - spread_size.y) / 2.0).max(0.0));
+            for &(i, rc) in &rel {
+                draw_page(ui, r, i, rc.translate(origin.to_vec2()));
+            }
+            if resp.clicked() {
+                clicked_at = resp.interact_pointer_pos().map(|p| p - rect.min.to_vec2() + full.min.to_vec2());
+            }
+        });
     } else {
-        let sense = if r.turn_style == curl::Style::Off {
-            egui::Sense::click()
-        } else {
-            egui::Sense::click_and_drag()
-        };
+        let sense = if r.turn_style == curl::Style::Off { egui::Sense::click() } else { egui::Sense::click_and_drag() };
         let resp = ui.allocate_rect(full, sense);
         let origin = full.center() - spread_size / 2.0;
         if !draw_turn(ui, r, full) {
@@ -966,19 +733,11 @@ const TURN_ROWS: usize = 32;
 /// next spread, as in a printed book. Returns false (drawing nothing) when there's no turn to show or its
 /// pages haven't loaded yet.
 fn draw_turn(ui: &egui::Ui, r: &mut ReaderState, full: Rect) -> bool {
-    let Some(t) = r.turn.as_ref() else {
-        return false;
-    };
+    let Some(t) = r.turn.as_ref() else { return false };
     let (upper, lower, progress, grab) = (t.upper, t.lower, t.progress, t.grab);
     let up = placed(r, upper, full);
     let low = placed(r, lower, full);
-    if up.is_empty()
-        || low.is_empty()
-        || up
-            .iter()
-            .chain(low.iter())
-            .any(|(i, _)| !r.tex.contains_key(i))
-    {
+    if up.is_empty() || low.is_empty() || up.iter().chain(low.iter()).any(|(i, _)| !r.tex.contains_key(i)) {
         return false;
     }
     let rtl = r.rtl;
@@ -992,47 +751,28 @@ fn draw_turn(ui: &egui::Ui, r: &mut ReaderState, full: Rect) -> bool {
         let (trail_page, trail_rect) = trail(&up);
         draw_page(ui, r, trail_page, trail_rect);
         draw_page(ui, r, lead(&low).0, lead_rect);
-        (
-            vec![(lead_page, lead_rect)],
-            Some((trail(&low).0, trail_rect)),
-        )
+        (vec![(lead_page, lead_rect)], Some((trail(&low).0, trail_rect)))
     } else {
         for &(i, rc) in &low {
             draw_page(ui, r, i, rc);
         }
         (up.clone(), None)
     };
-    let sheet = sheet_parts
-        .iter()
-        .fold(Rect::NOTHING, |a, (_, rc)| a.union(*rc));
+    let sheet = sheet_parts.iter().fold(Rect::NOTHING, |a, (_, rc)| a.union(*rc));
     let (w, h) = (sheet.width(), sheet.height());
     if let Some(t) = r.turn.as_mut() {
         t.width = w;
     }
     let spine = if rtl { sheet.right() } else { sheet.left() };
-    let x_range = if book {
-        up.iter()
-            .fold(Rect::NOTHING, |a, (_, rc)| a.union(*rc))
-            .x_range()
-    } else {
-        sheet.x_range()
-    };
-    let painter = ui
-        .painter()
-        .with_clip_rect(Rect::from_x_y_ranges(x_range, full.y_range()).intersect(ui.clip_rect()));
+    let x_range = if book { up.iter().fold(Rect::NOTHING, |a, (_, rc)| a.union(*rc)).x_range() } else { sheet.x_range() };
+    let painter = ui.painter().with_clip_rect(Rect::from_x_y_ranges(x_range, full.y_range()).intersect(ui.clip_rect()));
     let to_screen = |x: f32, y: f32| Pos2::new(spine + dir * x, sheet.top() + y);
     let fold = curl::fold(progress, w, h, grab * h);
     let style = r.turn_style;
     let geom = |x: f32, y: f32| match (style, &fold) {
         (curl::Style::Curl, Some(f)) => curl::curl_point(f, x, y),
         (curl::Style::Flip, _) => curl::flip_point(progress, w, h, x, y),
-        _ => curl::Point {
-            x,
-            y,
-            z: 0.0,
-            back: false,
-            light: 1.0,
-        },
+        _ => curl::Point { x, y, z: 0.0, back: false, light: 1.0 },
     };
 
     // A soft shadow on the page underneath, just past the turning paper.
@@ -1056,13 +796,7 @@ fn draw_turn(ui: &egui::Ui, r: &mut ReaderState, full: Rect) -> bool {
             under.add(egui::Shape::mesh(m));
         }
         (curl::Style::Flip, _) => {
-            under.rect_filled(
-                sheet,
-                0,
-                pal()
-                    .shadow
-                    .gamma_multiply(0.3 * (std::f32::consts::PI * progress).sin()),
-            );
+            under.rect_filled(sheet, 0, pal().shadow.gamma_multiply(0.3 * (std::f32::consts::PI * progress).sin()));
         }
         _ => {}
     }
@@ -1074,9 +808,7 @@ fn draw_turn(ui: &egui::Ui, r: &mut ReaderState, full: Rect) -> bool {
     let mut wash = egui::Mesh::default();
     for &(page, rc) in &sheet_parts {
         let mut front = egui::Mesh::with_texture(r.tex[&page].id());
-        let back_tex = back_page
-            .map(|(p, _)| r.tex[&p].id())
-            .unwrap_or(r.tex[&page].id());
+        let back_tex = back_page.map(|(p, _)| r.tex[&p].id()).unwrap_or(r.tex[&page].id());
         let mut back = egui::Mesh::with_texture(back_tex);
         let mut pts = Vec::with_capacity((TURN_COLS + 1) * (TURN_ROWS + 1));
         for j in 0..=TURN_ROWS {
@@ -1098,28 +830,16 @@ fn draw_turn(ui: &egui::Ui, r: &mut ReaderState, full: Rect) -> bool {
                         // The facing page of the next spread, the right way round once the page is over.
                         (true, Some((_, br))) => {
                             let mx = 2.0 * spine - sx;
-                            egui::pos2(
-                                ((mx - br.left()) / br.width()).clamp(0.0, 1.0),
-                                ((sy - br.top()) / br.height()).clamp(0.0, 1.0),
-                            )
+                            egui::pos2(((mx - br.left()) / br.width()).clamp(0.0, 1.0), ((sy - br.top()) / br.height()).clamp(0.0, 1.0))
                         }
-                        _ => {
-                            egui::pos2((sx - rc.left()) / rc.width(), (sy - rc.top()) / rc.height())
-                        }
+                        _ => egui::pos2((sx - rc.left()) / rc.width(), (sy - rc.top()) / rc.height()),
                     };
                     // A grey tint darkens the picture where the paper bends away from the light.
                     let tint = egui::Color32::from_gray((pt.light * 255.0) as u8);
-                    mesh.vertices.push(egui::epaint::Vertex {
-                        pos: to_screen(pt.x, pt.y),
-                        uv,
-                        color: tint,
-                    });
+                    mesh.vertices.push(egui::epaint::Vertex { pos: to_screen(pt.x, pt.y), uv, color: tint });
                     if is_back && back_page.is_none() {
                         // A single page's back: the picture shows faintly through the paper.
-                        wash.colored_vertex(
-                            to_screen(pt.x, pt.y),
-                            paper.gamma_multiply(0.82 * pt.light),
-                        );
+                        wash.colored_vertex(to_screen(pt.x, pt.y), paper.gamma_multiply(0.82 * pt.light));
                     }
                 }
                 mesh.add_triangle(base, base + 1, base + 2);
@@ -1148,9 +868,7 @@ fn draw_turn(ui: &egui::Ui, r: &mut ReaderState, full: Rect) -> bool {
 fn draw_webtoon(ui: &mut egui::Ui, r: &mut ReaderState) {
     let avail = ui.available_size();
     let width = (avail.x.min(900.0) * r.zoom).min(avail.x * 2.0);
-    let heights: Vec<f32> = (0..r.count)
-        .map(|i| r.aspect(i).map(|a| width / a).unwrap_or(width * 1.5))
-        .collect();
+    let heights: Vec<f32> = (0..r.count).map(|i| r.aspect(i).map(|a| width / a).unwrap_or(width * 1.5)).collect();
     let total: f32 = heights.iter().sum();
     let mut offsets = Vec::with_capacity(r.count);
     let mut acc = 0.0;
@@ -1158,9 +876,7 @@ fn draw_webtoon(ui: &mut egui::Ui, r: &mut ReaderState) {
         offsets.push(acc);
         acc += h;
     }
-    let mut sa = egui::ScrollArea::vertical()
-        .id_salt(("webtoon", r.book.id))
-        .auto_shrink([false, false]);
+    let mut sa = egui::ScrollArea::vertical().id_salt(("webtoon", r.book.id)).auto_shrink([false, false]);
     // Jump when the slider or keys moved the page.
     let jump_key = egui::Id::unique(("webtoon-page", r.book.id));
     let last: Option<usize> = ui.ctx().data(|d| d.get_temp(jump_key));
@@ -1179,12 +895,7 @@ fn draw_webtoon(ui: &mut egui::Ui, r: &mut ReaderState) {
                 r.want(i);
             }
             if y1 >= vp.top() && y0 <= vp.bottom() {
-                draw_page(
-                    ui,
-                    r,
-                    i,
-                    Rect::from_min_size(Pos2::new(left, top + y0), Vec2::new(width, heights[i])),
-                );
+                draw_page(ui, r, i, Rect::from_min_size(Pos2::new(left, top + y0), Vec2::new(width, heights[i])));
             }
             if y0 <= mid && mid < y1 {
                 current = i;
@@ -1219,115 +930,68 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
     let mut goto: Option<usize> = None;
     let mut goto_end = false;
     let mut layout_changed = false;
-    let (bg, fg) = if ev.light {
-        (pal().epub_paper, pal().epub_ink)
-    } else {
-        (pal().reader_surface, pal().reader_text)
-    };
+    let (bg, fg) = if ev.light { (pal().epub_paper, pal().epub_ink) } else { (pal().reader_surface, pal().reader_text) };
     if !ev.book {
         r.show_bar = true;
     } else if ctx.input(|i| i.key_pressed(egui::Key::M)) {
         r.show_bar = !r.show_bar;
     }
     let mut show_bar = r.show_bar;
-    egui::Panel::top("epub-top")
-        .frame(
-            egui::Frame::NONE
-                .fill(pal().reader_surface)
-                .inner_margin(egui::Margin::symmetric(12, 8)),
-        )
-        .show_collapsible(root, &mut show_bar, |ui| {
-            reader_chrome(ui);
-            super::window_frame::drag_area(ui, ui.max_rect().expand2(egui::vec2(12.0, 8.0)));
-            ui.horizontal(|ui| {
-                if ui.button(format!("⬅ {}", t("action.close"))).clicked() {
-                    close = true;
+    egui::Panel::top("epub-top").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show_collapsible(root, &mut show_bar, |ui| {
+        reader_chrome(ui);
+        super::window_frame::drag_area(ui, ui.max_rect().expand2(egui::vec2(12.0, 8.0)));
+        ui.horizontal(|ui| {
+            if ui.button(format!("⬅ {}", t("action.close"))).clicked() {
+                close = true;
+            }
+            ui.add(egui::Label::new(RichText::new(if r.book.title.is_empty() { &r.book.file_name } else { &r.book.title }).strong()).selectable(false));
+            if ev.book {
+                ui.label(RichText::new(ev.pages.label()).color(pal().reader_muted));
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                super::window_frame::controls(ui, pal().reader_text);
+                ui.spacing_mut().item_spacing.x = 8.0;
+                fullscreen_button(ui, ctx, &mut r.fs_entered);
+                let layout = if ev.book { t("reader.book_pages") } else { t("reader.scroll") };
+                egui::ComboBox::from_id_salt("epub-layout").selected_text(layout).show_ui(ui, |ui| {
+                    if ui.selectable_label(!ev.book, t("reader.scroll")).clicked() && ev.book {
+                        ev.book = false;
+                        layout_changed = true;
+                    }
+                    if ui.selectable_label(ev.book, t("reader.book_pages")).clicked() && !ev.book {
+                        ev.book = true;
+                        layout_changed = true;
+                    }
+                })
+                .response
+                .on_hover_text(t("reader.page_layout"));
+                if ui.button(if ev.light { "🌙" } else { "☀" }).on_hover_text(t("reader.theme")).clicked() {
+                    ev.light = !ev.light;
                 }
-                ui.add(
-                    egui::Label::new(
-                        RichText::new(if r.book.title.is_empty() {
-                            &r.book.file_name
-                        } else {
-                            &r.book.title
-                        })
-                        .strong(),
-                    )
-                    .selectable(false),
-                );
-                if ev.book {
-                    ui.label(RichText::new(ev.pages.label()).color(pal().reader_muted));
+                if ui.button("A+").clicked() {
+                    ev.font = (ev.font + 2.0).min(36.0);
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    super::window_frame::controls(ui, pal().reader_text);
-                    ui.spacing_mut().item_spacing.x = 8.0;
-                    fullscreen_button(ui, ctx, &mut r.fs_entered);
-                    let layout = if ev.book {
-                        t("reader.book_pages")
-                    } else {
-                        t("reader.scroll")
-                    };
-                    egui::ComboBox::from_id_salt("epub-layout")
-                        .selected_text(layout)
-                        .show_ui(ui, |ui| {
-                            if ui.selectable_label(!ev.book, t("reader.scroll")).clicked()
-                                && ev.book
-                            {
-                                ev.book = false;
-                                layout_changed = true;
-                            }
-                            if ui
-                                .selectable_label(ev.book, t("reader.book_pages"))
-                                .clicked()
-                                && !ev.book
-                            {
-                                ev.book = true;
-                                layout_changed = true;
-                            }
-                        })
-                        .response
-                        .on_hover_text(t("reader.page_layout"));
-                    if ui
-                        .button(if ev.light { "🌙" } else { "☀" })
-                        .on_hover_text(t("reader.theme"))
-                        .clicked()
-                    {
-                        ev.light = !ev.light;
+                if ui.button("A−").clicked() {
+                    ev.font = (ev.font - 2.0).max(12.0);
+                }
+                let n = ev.epub.chapter_count();
+                egui::ComboBox::from_id_salt("chapter").selected_text(format!("{} {} / {n}", t("reader.chapter"), ev.chapter + 1)).show_ui(ui, |ui| {
+                    for i in 0..n {
+                        if ui.selectable_label(i == ev.chapter, format!("{} {}", t("reader.chapter"), i + 1)).clicked() {
+                            goto = Some(i);
+                        }
                     }
-                    if ui.button("A+").clicked() {
-                        ev.font = (ev.font + 2.0).min(36.0);
-                    }
-                    if ui.button("A−").clicked() {
-                        ev.font = (ev.font - 2.0).max(12.0);
-                    }
-                    let n = ev.epub.chapter_count();
-                    egui::ComboBox::from_id_salt("chapter")
-                        .selected_text(format!("{} {} / {n}", t("reader.chapter"), ev.chapter + 1))
-                        .show_ui(ui, |ui| {
-                            for i in 0..n {
-                                if ui
-                                    .selectable_label(
-                                        i == ev.chapter,
-                                        format!("{} {}", t("reader.chapter"), i + 1),
-                                    )
-                                    .clicked()
-                                {
-                                    goto = Some(i);
-                                }
-                            }
-                        });
                 });
             });
         });
+    });
     let n = ev.epub.chapter_count();
     let mut turn = book::Turn::Stay;
     if ev.book {
         // Book pages: the arrows, space and page keys turn pages; chapters follow at the edges.
         let (fwd, back) = ctx.input(|i| {
             use egui::Key::*;
-            (
-                i.key_pressed(ArrowRight) || i.key_pressed(Space) || i.key_pressed(PageDown),
-                i.key_pressed(ArrowLeft) || i.key_pressed(PageUp),
-            )
+            (i.key_pressed(ArrowRight) || i.key_pressed(Space) || i.key_pressed(PageDown), i.key_pressed(ArrowLeft) || i.key_pressed(PageUp))
         });
         if fwd {
             turn = ev.pages.turn(true);
@@ -1335,12 +999,7 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
             turn = ev.pages.turn(false);
         }
     } else {
-        let (next, prev) = ctx.input(|i| {
-            (
-                i.key_pressed(egui::Key::ArrowRight),
-                i.key_pressed(egui::Key::ArrowLeft),
-            )
-        });
+        let (next, prev) = ctx.input(|i| (i.key_pressed(egui::Key::ArrowRight), i.key_pressed(egui::Key::ArrowLeft)));
         if next && ev.chapter + 1 < n {
             goto = Some(ev.chapter + 1);
         }
@@ -1353,127 +1012,80 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
         for b in &ev.blocks {
             if let Block::Image(path) = b {
                 if !ev.images.contains_key(path) {
-                    let tex = ev
-                        .epub
-                        .read(path)
-                        .and_then(|b| decode_page(&b).ok())
-                        .map(|ci| {
-                            ctx.load_texture(
-                                format!("epub-{path}"),
-                                ci,
-                                egui::TextureOptions::LINEAR,
-                            )
-                        });
+                    let tex = ev.epub.read(path).and_then(|b| decode_page(&b).ok()).map(|ci| ctx.load_texture(format!("epub-{path}"), ci, egui::TextureOptions::LINEAR));
                     ev.images.insert(path.clone(), tex);
                 }
             }
         }
     }
-    egui::CentralPanel::default()
-        .frame(egui::Frame::NONE.fill(bg))
-        .show(root, |ui| {
-            if ev.book {
-                let clicked = book::show(
-                    ui,
-                    &mut ev.pages,
-                    ev.chapter,
-                    &ev.blocks,
-                    ev.font,
-                    fg,
-                    pal().reader_muted,
-                    &ev.images,
-                );
-                if clicked != book::Turn::Stay {
-                    turn = clicked;
-                }
-                return;
+    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(bg)).show(root, |ui| {
+        if ev.book {
+            let clicked = book::show(ui, &mut ev.pages, ev.chapter, &ev.blocks, ev.font, fg, pal().reader_muted, &ev.images);
+            if clicked != book::Turn::Stay {
+                turn = clicked;
             }
-            let mut sa = egui::ScrollArea::vertical()
-                .id_salt(("epub", r.book.id))
-                .auto_shrink([false, false]);
-            if ev.reset_scroll {
-                sa = sa.vertical_scroll_offset(0.0);
-                ev.reset_scroll = false;
-            }
-            sa.show(ui, |ui| {
-                let avail = ui.available_width();
-                let col = (avail - 48.0).min(ev.font * 40.0);
-                ui.horizontal(|ui| {
-                    ui.add_space(((avail - col) / 2.0).max(0.0));
-                    ui.vertical(|ui| {
-                        ui.set_width(col);
-                        ui.add_space(28.0);
-                        let blocks = ev.blocks.clone();
-                        for b in &blocks {
-                            match b {
-                                Block::Heading(level, text) => {
-                                    let size = ev.font * (1.9 - *level as f32 * 0.15).max(1.1);
-                                    ui.add_space(ev.font * 0.6);
-                                    ui.label(RichText::new(text).size(size).strong().color(fg));
-                                    ui.add_space(ev.font * 0.3);
+            return;
+        }
+        let mut sa = egui::ScrollArea::vertical().id_salt(("epub", r.book.id)).auto_shrink([false, false]);
+        if ev.reset_scroll {
+            sa = sa.vertical_scroll_offset(0.0);
+            ev.reset_scroll = false;
+        }
+        sa.show(ui, |ui| {
+            let avail = ui.available_width();
+            let col = (avail - 48.0).min(ev.font * 40.0);
+            ui.horizontal(|ui| {
+                ui.add_space(((avail - col) / 2.0).max(0.0));
+                ui.vertical(|ui| {
+                    ui.set_width(col);
+                    ui.add_space(28.0);
+                    let blocks = ev.blocks.clone();
+                    for b in &blocks {
+                        match b {
+                            Block::Heading(level, text) => {
+                                let size = ev.font * (1.9 - *level as f32 * 0.15).max(1.1);
+                                ui.add_space(ev.font * 0.6);
+                                ui.label(RichText::new(text).size(size).strong().color(fg));
+                                ui.add_space(ev.font * 0.3);
+                            }
+                            Block::Para(text) => {
+                                ui.label(RichText::new(text).size(ev.font).color(fg).line_height(Some(ev.font * 1.6)));
+                                ui.add_space(ev.font * 0.5);
+                            }
+                            Block::Rule => {
+                                ui.separator();
+                            }
+                            Block::Image(path) => {
+                                if !ev.images.contains_key(path) {
+                                    let tex = ev.epub.read(path).and_then(|b| decode_page(&b).ok()).map(|ci| ui.ctx().load_texture(format!("epub-{path}"), ci, egui::TextureOptions::LINEAR));
+                                    ev.images.insert(path.clone(), tex);
                                 }
-                                Block::Para(text) => {
-                                    ui.label(
-                                        RichText::new(text)
-                                            .size(ev.font)
-                                            .color(fg)
-                                            .line_height(Some(ev.font * 1.6)),
-                                    );
-                                    ui.add_space(ev.font * 0.5);
-                                }
-                                Block::Rule => {
-                                    ui.separator();
-                                }
-                                Block::Image(path) => {
-                                    if !ev.images.contains_key(path) {
-                                        let tex = ev
-                                            .epub
-                                            .read(path)
-                                            .and_then(|b| decode_page(&b).ok())
-                                            .map(|ci| {
-                                                ui.ctx().load_texture(
-                                                    format!("epub-{path}"),
-                                                    ci,
-                                                    egui::TextureOptions::LINEAR,
-                                                )
-                                            });
-                                        ev.images.insert(path.clone(), tex);
-                                    }
-                                    if let Some(Some(tex)) = ev.images.get(path) {
-                                        let s = tex.resolution_vec2();
-                                        let w = s.x.min(col);
-                                        ui.add(egui::Image::new(egui::load::SizedTexture::new(
-                                            tex.id(),
-                                            Vec2::new(w, s.y * w / s.x),
-                                        )));
-                                    }
+                                if let Some(Some(tex)) = ev.images.get(path) {
+                                    let s = tex.resolution_vec2();
+                                    let w = s.x.min(col);
+                                    ui.add(egui::Image::new(egui::load::SizedTexture::new(tex.id(), Vec2::new(w, s.y * w / s.x))));
                                 }
                             }
                         }
-                        ui.add_space(20.0);
-                        ui.horizontal(|ui| {
-                            if ev.chapter > 0
-                                && ui
-                                    .button(format!("◀ {}", t("reader.prev_chapter")))
-                                    .clicked()
-                            {
-                                goto = Some(ev.chapter - 1);
+                    }
+                    ui.add_space(20.0);
+                    ui.horizontal(|ui| {
+                        if ev.chapter > 0 && ui.button(format!("◀ {}", t("reader.prev_chapter"))).clicked() {
+                            goto = Some(ev.chapter - 1);
+                        }
+                        if ev.chapter + 1 < ev.epub.chapter_count() {
+                            if primary_button(ui, &format!("{} ▶", t("reader.next_chapter"))).clicked() {
+                                goto = Some(ev.chapter + 1);
                             }
-                            if ev.chapter + 1 < ev.epub.chapter_count() {
-                                if primary_button(ui, &format!("{} ▶", t("reader.next_chapter")))
-                                    .clicked()
-                                {
-                                    goto = Some(ev.chapter + 1);
-                                }
-                            } else {
-                                ui.label(RichText::new(t("reader.the_end")).color(fg));
-                            }
-                        });
-                        ui.add_space(40.0);
+                        } else {
+                            ui.label(RichText::new(t("reader.the_end")).color(fg));
+                        }
                     });
+                    ui.add_space(40.0);
                 });
             });
         });
+    });
     match turn {
         book::Turn::NextChapter if ev.chapter + 1 < n => goto = Some(ev.chapter + 1),
         book::Turn::PrevChapter if ev.chapter > 0 => {
@@ -1492,22 +1104,11 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
     if layout_changed {
         ev.pages.reset(false);
         ev.reset_scroll = true;
-        let _ = core.db.set_setting(
-            &format!("reader.{}.epub_layout", r.user_id),
-            if ev.book { "book" } else { "scroll" },
-        );
+        let _ = core.db.set_setting(&format!("reader.{}.epub_layout", r.user_id), if ev.book { "book" } else { "scroll" });
     }
     if r.saved != Some(ev.chapter) {
         let n = ev.epub.chapter_count();
-        let _ = crate::repo::set_progress(
-            &core.db,
-            r.user_id,
-            r.book.id,
-            ev.chapter as i64,
-            ev.chapter + 1 >= n,
-            &format!("chapter:{}", ev.chapter),
-            "desktop",
-        );
+        let _ = crate::repo::set_progress(&core.db, r.user_id, r.book.id, ev.chapter as i64, ev.chapter + 1 >= n, &format!("chapter:{}", ev.chapter), "desktop");
         r.saved = Some(ev.chapter);
         r.page = ev.chapter;
     }
@@ -1531,17 +1132,7 @@ mod tests {
             page += s.len();
             seen.push(s);
         }
-        assert_eq!(
-            seen,
-            vec![
-                vec![0],
-                vec![1, 2],
-                vec![3, 4],
-                vec![5],
-                vec![6, 7],
-                vec![8]
-            ]
-        );
+        assert_eq!(seen, vec![vec![0], vec![1, 2], vec![3, 4], vec![5], vec![6, 7], vec![8]]);
         // One page at a time when two pages aren't wanted (portrait in Book mode, or Single mode).
         assert_eq!(spread_at(false, 1, 9, wide), vec![1]);
     }

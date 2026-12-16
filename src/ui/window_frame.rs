@@ -8,10 +8,7 @@
 //! - The setting Interface › "Use the system title bar" brings the native frame back on the next start.
 
 use super::widgets::pal;
-use egui::{
-    Color32, CornerRadius, PointerButton, Pos2, Rect, ResizeDirection, Response, Sense, Stroke, Ui,
-    Vec2, ViewportCommand,
-};
+use egui::{Color32, CornerRadius, PointerButton, Pos2, Rect, ResizeDirection, Response, Sense, Stroke, Ui, Vec2, ViewportCommand};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 static CUSTOM: AtomicBool = AtomicBool::new(true);
@@ -92,16 +89,8 @@ pub fn edge_resize(ctx: &egui::Context) {
     if !custom() || is_maximized(ctx) || is_fullscreen(ctx) {
         return;
     }
-    let (window, pos, pressed) = ctx.input(|i| {
-        (
-            i.viewport_rect(),
-            i.pointer.latest_pos(),
-            i.pointer.primary_pressed(),
-        )
-    });
-    let Some(dir) = pos.and_then(|p| edge_at(window, p)) else {
-        return;
-    };
+    let (window, pos, pressed) = ctx.input(|i| (i.viewport_rect(), i.pointer.latest_pos(), i.pointer.primary_pressed()));
+    let Some(dir) = pos.and_then(|p| edge_at(window, p)) else { return };
     ctx.set_cursor_icon(cursor_for(dir));
     if pressed {
         ctx.send_viewport_cmd(ViewportCommand::BeginResize(dir));
@@ -114,11 +103,7 @@ pub fn drag_area(ui: &Ui, rect: Rect) {
     if !custom() || is_fullscreen(ui.ctx()) {
         return;
     }
-    let resp = ui.interact(
-        rect,
-        ui.scope_id().with("window-drag"),
-        Sense::click_and_drag(),
-    );
+    let resp = ui.interact(rect, ui.scope_id().with("window-drag"), Sense::click_and_drag());
     if resp.double_clicked_by(PointerButton::Primary) {
         toggle_maximized(ui.ctx());
     } else if resp.drag_started_by(PointerButton::Primary) {
@@ -166,17 +151,7 @@ pub fn controls(ui: &mut Ui, fg: Color32) {
         ctx.send_viewport_cmd(ViewportCommand::Close);
     }
     let max = is_maximized(&ctx);
-    if button(
-        ui,
-        if max {
-            Control::Restore
-        } else {
-            Control::Maximize
-        },
-        fg,
-    )
-    .clicked()
-    {
+    if button(ui, if max { Control::Restore } else { Control::Maximize }, fg).clicked() {
         ctx.send_viewport_cmd(ViewportCommand::Maximized(!max));
     }
     if button(ui, Control::Minimize, fg).clicked() {
@@ -203,33 +178,16 @@ fn button(ui: &mut Ui, c: Control, fg: Color32) -> Response {
     let painter = ui.painter();
     let radius = CornerRadius::same(p.radius_sm);
     let glyph = if c == Control::Close && hot {
-        painter.rect_filled(
-            rect,
-            radius,
-            if down {
-                p.bad.gamma_multiply(0.8)
-            } else {
-                p.bad
-            },
-        );
+        painter.rect_filled(rect, radius, if down { p.bad.gamma_multiply(0.8) } else { p.bad });
         p.on_accent
     } else {
         if hot {
-            painter.rect_filled(
-                rect,
-                radius,
-                fg.gamma_multiply(if down { 0.22 } else { 0.14 }),
-            );
+            painter.rect_filled(rect, radius, fg.gamma_multiply(if down { 0.22 } else { 0.14 }));
         }
         fg
     };
     if resp.has_focus() {
-        painter.rect_stroke(
-            rect.expand(1.0),
-            radius,
-            Stroke::new(2.0, p.info),
-            egui::StrokeKind::Outside,
-        );
+        painter.rect_stroke(rect.expand(1.0), radius, Stroke::new(2.0, p.info), egui::StrokeKind::Outside);
     }
     let stroke = Stroke::new(1.6, glyph);
     let c0 = rect.center();
@@ -239,27 +197,15 @@ fn button(ui: &mut Ui, c: Control, fg: Color32) -> Response {
             painter.line_segment([c0 + Vec2::new(-s, 0.5), c0 + Vec2::new(s, 0.5)], stroke);
         }
         Control::Maximize => {
-            painter.rect_stroke(
-                Rect::from_center_size(c0, Vec2::splat(2.0 * s)),
-                1.0,
-                stroke,
-                egui::StrokeKind::Middle,
-            );
+            painter.rect_stroke(Rect::from_center_size(c0, Vec2::splat(2.0 * s)), 1.0, stroke, egui::StrokeKind::Middle);
         }
         Control::Restore => {
-            let front =
-                Rect::from_center_size(c0 + Vec2::new(-1.5, 1.5), Vec2::splat(2.0 * s - 2.0));
+            let front = Rect::from_center_size(c0 + Vec2::new(-1.5, 1.5), Vec2::splat(2.0 * s - 2.0));
             let back = front.translate(Vec2::new(3.0, -3.0));
-            painter.line_segment(
-                [Pos2::new(back.left(), front.top()), back.left_top()],
-                stroke,
-            );
+            painter.line_segment([Pos2::new(back.left(), front.top()), back.left_top()], stroke);
             painter.line_segment([back.left_top(), back.right_top()], stroke);
             painter.line_segment([back.right_top(), back.right_bottom()], stroke);
-            painter.line_segment(
-                [back.right_bottom(), Pos2::new(front.right(), back.bottom())],
-                stroke,
-            );
+            painter.line_segment([back.right_bottom(), Pos2::new(front.right(), back.bottom())], stroke);
             painter.rect_stroke(front, 1.0, stroke, egui::StrokeKind::Middle);
         }
         Control::Close => {
@@ -286,11 +232,7 @@ mod tests {
         assert_eq!(edge_at(win(), Pos2::new(1.0, 300.0)), Some(West));
         assert_eq!(edge_at(win(), Pos2::new(997.0, 300.0)), Some(East));
         assert_eq!(edge_at(win(), Pos2::new(2.0, 2.0)), Some(NorthWest));
-        assert_eq!(
-            edge_at(win(), Pos2::new(10.0, 2.0)),
-            Some(NorthWest),
-            "corner grip is wider along the edge"
-        );
+        assert_eq!(edge_at(win(), Pos2::new(10.0, 2.0)), Some(NorthWest), "corner grip is wider along the edge");
         assert_eq!(edge_at(win(), Pos2::new(998.0, 10.0)), Some(NorthEast));
         assert_eq!(edge_at(win(), Pos2::new(3.0, 690.0)), Some(SouthWest));
         assert_eq!(edge_at(win(), Pos2::new(990.0, 698.0)), Some(SouthEast));
@@ -300,16 +242,8 @@ mod tests {
     fn inside_is_not_an_edge() {
         assert_eq!(edge_at(win(), Pos2::new(500.0, 350.0)), None);
         assert_eq!(edge_at(win(), Pos2::new(GRIP + 1.0, 300.0)), None);
-        assert_eq!(
-            edge_at(win(), Pos2::new(500.0, 50.0)),
-            None,
-            "the top bar's body moves the window, not resizes it"
-        );
-        assert_eq!(
-            edge_at(win(), Pos2::new(-50.0, 300.0)),
-            None,
-            "outside the window"
-        );
+        assert_eq!(edge_at(win(), Pos2::new(500.0, 50.0)), None, "the top bar's body moves the window, not resizes it");
+        assert_eq!(edge_at(win(), Pos2::new(-50.0, 300.0)), None, "outside the window");
     }
 
     #[test]
@@ -322,17 +256,8 @@ mod tests {
 
     #[test]
     fn every_control_has_a_translated_label() {
-        for c in [
-            Control::Minimize,
-            Control::Maximize,
-            Control::Restore,
-            Control::Close,
-        ] {
-            assert_ne!(
-                crate::i18n::t(c.label()),
-                c.label(),
-                "{c:?} needs a string in i18n/en.json"
-            );
+        for c in [Control::Minimize, Control::Maximize, Control::Restore, Control::Close] {
+            assert_ne!(crate::i18n::t(c.label()), c.label(), "{c:?} needs a string in i18n/en.json");
         }
     }
 }

@@ -80,11 +80,7 @@ pub struct WindowSize {
 }
 
 impl WindowSize {
-    pub const DEFAULT: WindowSize = WindowSize {
-        width: 980.0,
-        height: 860.0,
-        maximized: false,
-    };
+    pub const DEFAULT: WindowSize = WindowSize { width: 980.0, height: 860.0, maximized: false };
     pub const MIN: [f32; 2] = [480.0, 360.0];
 
     pub fn parse(s: &str) -> Option<WindowSize> {
@@ -100,20 +96,11 @@ impl WindowSize {
         let (w, h) = size.split_once('x')?;
         let (width, height) = (w.trim().parse::<f32>().ok()?, h.trim().parse::<f32>().ok()?);
         let ok = |v: f32, min: f32| v.is_finite() && (min..=16384.0).contains(&v);
-        (ok(width, Self::MIN[0]) && ok(height, Self::MIN[1])).then_some(WindowSize {
-            width,
-            height,
-            maximized,
-        })
+        (ok(width, Self::MIN[0]) && ok(height, Self::MIN[1])).then_some(WindowSize { width, height, maximized })
     }
 
     pub fn to_setting(self) -> String {
-        format!(
-            "{:.0}x{:.0}{}",
-            self.width,
-            self.height,
-            if self.maximized { ",max" } else { "" }
-        )
+        format!("{:.0}x{:.0}{}", self.width, self.height, if self.maximized { ",max" } else { "" })
     }
 }
 
@@ -162,20 +149,10 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(
-        cc: &eframe::CreationContext,
-        core: CoreRef,
-        screenshot: Option<PathBuf>,
-        server_status: String,
-        start_hidden: bool,
-    ) -> App {
+    pub fn new(cc: &eframe::CreationContext, core: CoreRef, screenshot: Option<PathBuf>, server_status: String, start_hidden: bool) -> App {
         widgets::install_fonts(&cc.egui_ctx);
         tray::remember_window(cc);
-        let tray_icon = if screenshot.is_none() {
-            tray::create(&cc.egui_ctx, &core)
-        } else {
-            None
-        };
+        let tray_icon = if screenshot.is_none() { tray::create(&cc.egui_ctx, &core) } else { None };
         // Another copy started on this data folder brings this window back (or quits it, for the installer).
         {
             let (ctx, core) = (cc.egui_ctx.clone(), core.clone());
@@ -187,15 +164,8 @@ impl App {
         let start_hidden = start_hidden && tray_icon.is_some();
         apply_theme(&cc.egui_ctx, &core.settings().ui_theme);
         let users = crate::auth::list_users(&core.db);
-        let wanted: Option<i64> = core
-            .db
-            .setting("desktop_user_id")
-            .and_then(|v| v.parse().ok());
-        let user = wanted
-            .and_then(|id| users.iter().find(|u| u.id == id).cloned())
-            .or_else(|| users.iter().find(|u| u.is_admin).cloned())
-            .or_else(|| users.first().cloned())
-            .expect("an admin user exists");
+        let wanted: Option<i64> = core.db.setting("desktop_user_id").and_then(|v| v.parse().ok());
+        let user = wanted.and_then(|id| users.iter().find(|u| u.id == id).cloned()).or_else(|| users.iter().find(|u| u.is_admin).cloned()).or_else(|| users.first().cloned()).expect("an admin user exists");
         let access = Access::for_user(&user);
         let thumbs = Thumbs::new(core.clone(), cc.egui_ctx.clone());
         App {
@@ -231,10 +201,7 @@ impl App {
 
     /// Opens a page by name (the `--page` option).
     pub fn start_on(&mut self, ctx: &egui::Context, name: &str) {
-        let (kind, id) = name
-            .split_once(':')
-            .map(|(k, v)| (k, v.parse::<i64>().ok()))
-            .unwrap_or((name, None));
+        let (kind, id) = name.split_once(':').map(|(k, v)| (k, v.parse::<i64>().ok())).unwrap_or((name, None));
         match (kind, id) {
             ("browse", _) => self.page = Page::Browse,
             ("series", Some(i)) => self.page = Page::Series(i),
@@ -251,17 +218,9 @@ impl App {
                 self.page = Page::Settings;
             }
             ("maintenance", _) => self.page = Page::Maintenance,
-            ("help", _) => {
-                self.page = Page::Help(
-                    name.split_once(':')
-                        .map(|x| x.1)
-                        .unwrap_or("overview")
-                        .to_string(),
-                )
-            }
+            ("help", _) => self.page = Page::Help(name.split_once(':').map(|x| x.1).unwrap_or("overview").to_string()),
             ("client-form", _) => {
-                self.settings_ui
-                    .open_client_example(name.split_once(':').map(|x| x.1).unwrap_or("sabnzbd"));
+                self.settings_ui.open_client_example(name.split_once(':').map(|x| x.1).unwrap_or("sabnzbd"));
                 self.page = Page::Settings;
             }
             ("indexer-form", _) => {
@@ -339,19 +298,12 @@ impl App {
     }
 
     fn saved_reader_size(&self) -> WindowSize {
-        self.core
-            .db
-            .setting("desktop_reader_window")
-            .and_then(|s| WindowSize::parse(&s))
-            .unwrap_or(WindowSize::DEFAULT)
+        self.core.db.setting("desktop_reader_window").and_then(|s| WindowSize::parse(&s)).unwrap_or(WindowSize::DEFAULT)
     }
 
     fn remember_reader_size(&mut self) {
         if let Some(size) = self.reader_win.last.take() {
-            let _ = self
-                .core
-                .db
-                .set_setting("desktop_reader_window", &size.to_setting());
+            let _ = self.core.db.set_setting("desktop_reader_window", &size.to_setting());
         }
     }
 
@@ -367,12 +319,7 @@ impl App {
                 s
             }
         };
-        let builder = egui::ViewportBuilder::default()
-            .with_title(title)
-            .with_inner_size([size.width, size.height])
-            .with_min_inner_size(WindowSize::MIN)
-            .with_maximized(size.maximized)
-            .with_decorations(window_frame::decorations());
+        let builder = egui::ViewportBuilder::default().with_title(title).with_inner_size([size.width, size.height]).with_min_inner_size(WindowSize::MIN).with_maximized(size.maximized).with_decorations(window_frame::decorations());
         if std::mem::take(&mut self.reader_win.focus) {
             ctx.send_viewport_cmd_to(reader_viewport(), egui::ViewportCommand::Focus);
         }
@@ -382,20 +329,10 @@ impl App {
                 return;
             }
             let rctx = rui.ctx().clone();
-            let (rect, maximized, close) = rctx.input(|i| {
-                (
-                    i.viewport().inner_rect,
-                    i.viewport().maximized.unwrap_or(false),
-                    i.viewport().close_requested(),
-                )
-            });
+            let (rect, maximized, close) = rctx.input(|i| (i.viewport().inner_rect, i.viewport().maximized.unwrap_or(false), i.viewport().close_requested()));
             if let Some(rect) = rect {
                 if rect.width() >= WindowSize::MIN[0] && rect.height() >= WindowSize::MIN[1] {
-                    self.reader_win.last = Some(WindowSize {
-                        width: rect.width(),
-                        height: rect.height(),
-                        maximized,
-                    });
+                    self.reader_win.last = Some(WindowSize { width: rect.width(), height: rect.height(), maximized });
                 }
             }
             if close {
@@ -456,10 +393,7 @@ impl App {
     }
 
     pub fn set_user(&mut self, u: User) {
-        let _ = self
-            .core
-            .db
-            .set_setting("desktop_user_id", &u.id.to_string());
+        let _ = self.core.db.set_setting("desktop_user_id", &u.id.to_string());
         self.access = Access::for_user(&u);
         // A book open in the reader window belongs to the previous user.
         self.reader = None;
@@ -483,8 +417,7 @@ impl App {
                 self.report(r);
             }
             ConfirmAction::DeleteLibrary(id) => {
-                let r = crate::repo::delete_library(&core.db, id)
-                    .map(|_| "Library removed (your files were not touched)");
+                let r = crate::repo::delete_library(&core.db, id).map(|_| "Library removed (your files were not touched)");
                 self.report(r);
             }
             ConfirmAction::DeleteUser(id) => {
@@ -537,47 +470,21 @@ impl App {
         let ctx = &root.ctx().clone();
         egui::Panel::top("top")
             .exact_size(54.0)
-            .frame(
-                egui::Frame::NONE
-                    .fill(pal().panel)
-                    .inner_margin(egui::Margin::symmetric(14, 8))
-                    .stroke(egui::Stroke::new(pal().border, pal().line)),
-            )
+            .frame(egui::Frame::NONE.fill(pal().panel).inner_margin(egui::Margin::symmetric(14, 8)).stroke(egui::Stroke::new(pal().border, pal().line)))
             .show(root, |ui| {
                 // With ComicsCache's own frame, the bar's empty space moves the window.
                 window_frame::drag_area(ui, ui.max_rect().expand2(egui::vec2(14.0, 8.0)));
                 ui.horizontal_centered(|ui| {
-                    let back = ui.add_enabled(
-                        !self.back.is_empty(),
-                        DexButton::icon(Variant::Outline, "⬅").small(),
-                    );
+                    let back = ui.add_enabled(!self.back.is_empty(), DexButton::icon(Variant::Outline, "⬅").small());
                     if back.on_hover_text(t("action.back")).clicked() {
                         self.go_back();
                     }
                     // Not selectable, so dragging the logo moves the window instead of selecting its text.
-                    ui.add(
-                        egui::Label::new(RichText::new("📖").color(pal().accent).size(20.0))
-                            .selectable(false),
-                    );
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new("COMICSCACHE")
-                                .font(widgets::display_font(24.0))
-                                .color(pal().accent),
-                        )
-                        .selectable(false),
-                    );
+                    ui.add(egui::Label::new(RichText::new("📖").color(pal().accent).size(20.0)).selectable(false));
+                    ui.add(egui::Label::new(RichText::new("COMICSCACHE").font(widgets::display_font(24.0)).color(pal().accent)).selectable(false));
                     ui.add_space(24.0);
-                    let resp = ui.add(
-                        egui::TextEdit::singleline(&mut self.search)
-                            .hint_text(t("search.hint"))
-                            .desired_width(360.0)
-                            .margin(egui::vec2(10.0, 6.0)),
-                    );
-                    if resp.lost_focus()
-                        && ui.input(|i| i.key_pressed(egui::Key::Enter))
-                        && !self.search.trim().is_empty()
-                    {
+                    let resp = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(t("search.hint")).desired_width(360.0).margin(egui::vec2(10.0, 6.0)));
+                    if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !self.search.trim().is_empty() {
                         self.browse.filter.query = self.search.clone();
                         self.browse.dirty = true;
                         self.go(Page::Search);
@@ -587,68 +494,30 @@ impl App {
                         ui.spacing_mut().item_spacing.x = 8.0;
                         let label = format!("👤 {}", self.user.username);
                         dex_menu(ui, DexButton::outline(label).small(), |ui| {
-                            ui.label(
-                                RichText::new(if self.user.is_admin {
-                                    t("user.admin")
-                                } else {
-                                    t("user.reader")
-                                })
-                                .color(pal().muted),
-                            );
+                            ui.label(RichText::new(if self.user.is_admin { t("user.admin") } else { t("user.reader") }).color(pal().muted));
                             if ui.button(t("user.switch")).clicked() {
-                                self.switch_user =
-                                    Some((String::new(), String::new(), String::new()));
+                                self.switch_user = Some((String::new(), String::new(), String::new()));
                                 ui.close();
                             }
                         });
-                        if ui
-                            .add(DexButton::outline(format!("❓ {}", t("nav.help"))).small())
-                            .clicked()
-                        {
+                        if ui.add(DexButton::outline(format!("❓ {}", t("nav.help"))).small()).clicked() {
                             self.open_help("overview");
                         }
                         let snap = self.core.jobs.snapshot();
                         let busy = snap.running.len() + snap.queued.len();
-                        let txt = if busy > 0 {
-                            format!("⟳ {busy} {}", t("jobs.active"))
-                        } else {
-                            format!("✔ {}", t("jobs.idle"))
-                        };
-                        if ui
-                            .add(
-                                DexButton::new(
-                                    if busy > 0 {
-                                        Variant::Secondary
-                                    } else {
-                                        Variant::Outline
-                                    },
-                                    txt,
-                                )
-                                .small(),
-                            )
-                            .clicked()
-                        {
+                        let txt = if busy > 0 { format!("⟳ {busy} {}", t("jobs.active")) } else { format!("✔ {}", t("jobs.idle")) };
+                        if ui.add(DexButton::new(if busy > 0 { Variant::Secondary } else { Variant::Outline }, txt).small()).clicked() {
                             self.go(Page::Jobs);
                         }
                         if self.reader.is_some() && self.reader_in_window(ctx) {
-                            let title = self
-                                .reader
-                                .as_ref()
-                                .map(|r| r.book.display_title())
-                                .unwrap_or_default();
+                            let title = self.reader.as_ref().map(|r| r.book.display_title()).unwrap_or_default();
                             let b = DexButton::outline(format!("📖 {title}")).small();
                             if ui.add(b).on_hover_text(t("reader.show_window")).clicked() {
-                                ctx.send_viewport_cmd_to(
-                                    reader_viewport(),
-                                    egui::ViewportCommand::Focus,
-                                );
+                                ctx.send_viewport_cmd_to(reader_viewport(), egui::ViewportCommand::Focus);
                             }
                         }
                         if let Some(v) = self.core.update_available.lock().unwrap().clone() {
-                            ui.label(
-                                RichText::new(format!("⬆ {} {v}", t("update.available")))
-                                    .color(pal().good),
-                            );
+                            ui.label(RichText::new(format!("⬆ {} {v}", t("update.available"))).color(pal().good));
                         }
                     });
                 });
@@ -659,59 +528,27 @@ impl App {
         egui::Panel::left("nav")
             .exact_size(212.0)
             .resizable(false)
-            .frame(
-                egui::Frame::NONE
-                    .fill(pal().chrome)
-                    .inner_margin(egui::Margin::symmetric(10, 12))
-                    .stroke(egui::Stroke::new(pal().border, pal().line)),
-            )
+            .frame(egui::Frame::NONE.fill(pal().chrome).inner_margin(egui::Margin::symmetric(10, 12)).stroke(egui::Stroke::new(pal().border, pal().line)))
             .show(root, |ui| {
                 // The ComiDex ink sidebar: inverse text, the active item in highlight yellow.
                 ui.visuals_mut().override_text_color = Some(pal().on_chrome);
-                ui.visuals_mut().widgets.hovered.weak_bg_fill =
-                    pal().on_chrome.gamma_multiply(0.12);
+                ui.visuals_mut().widgets.hovered.weak_bg_fill = pal().on_chrome.gamma_multiply(0.12);
                 let item = |ui: &mut egui::Ui, icon: &str, label: &str, active: bool| -> bool {
-                    let text =
-                        RichText::new(format!("{icon}   {label}"))
-                            .size(14.5)
-                            .color(if active {
-                                pal().on_highlight
-                            } else {
-                                pal().on_chrome
-                            });
-                    let b = egui::Button::new(text)
-                        .fill(if active {
-                            pal().highlight
-                        } else {
-                            Color32::TRANSPARENT
-                        })
-                        .stroke(egui::Stroke::NONE)
-                        .min_size(egui::vec2(190.0, 34.0));
+                    let text = RichText::new(format!("{icon}   {label}")).size(14.5).color(if active { pal().on_highlight } else { pal().on_chrome });
+                    let b = egui::Button::new(text).fill(if active { pal().highlight } else { Color32::TRANSPARENT }).stroke(egui::Stroke::NONE).min_size(egui::vec2(190.0, 34.0));
                     ui.add(b).clicked()
                 };
                 let p = self.page.clone();
-                ui.label(
-                    RichText::new(t("nav.section.read"))
-                        .size(11.5)
-                        .color(pal().muted),
-                );
+                ui.label(RichText::new(t("nav.section.read")).size(11.5).color(pal().muted));
                 if item(ui, "🏠", t("nav.home"), p == Page::Home) {
                     self.go(Page::Home);
                 }
-                if item(
-                    ui,
-                    "📚",
-                    t("nav.browse"),
-                    p == Page::Browse && self.browse.filter.library_id.is_none(),
-                ) {
+                if item(ui, "📚", t("nav.browse"), p == Page::Browse && self.browse.filter.library_id.is_none()) {
                     self.browse.filter.library_id = None;
                     self.browse.dirty = true;
                     self.go(Page::Browse);
                 }
-                let libs: Vec<_> = crate::repo::libraries(&self.core.db)
-                    .into_iter()
-                    .filter(|l| self.access.can_see_library(l.id))
-                    .collect();
+                let libs: Vec<_> = crate::repo::libraries(&self.core.db).into_iter().filter(|l| self.access.can_see_library(l.id)).collect();
                 for lib in libs {
                     let active = p == Page::Browse && self.browse.filter.library_id == Some(lib.id);
                     if item(ui, "   ›", &lib.name, active) {
@@ -729,20 +566,12 @@ impl App {
                 }
                 if self.is_admin() {
                     ui.add_space(10.0);
-                    ui.label(
-                        RichText::new(t("nav.section.get"))
-                            .size(11.5)
-                            .color(pal().muted),
-                    );
+                    ui.label(RichText::new(t("nav.section.get")).size(11.5).color(pal().muted));
                     if item(ui, "📡", t("nav.downloader"), p == Page::Downloader) {
                         self.go(Page::Downloader);
                     }
                     ui.add_space(10.0);
-                    ui.label(
-                        RichText::new(t("nav.section.manage"))
-                            .size(11.5)
-                            .color(pal().muted),
-                    );
+                    ui.label(RichText::new(t("nav.section.manage")).size(11.5).color(pal().muted));
                     if item(ui, "⚙", t("nav.settings"), p == Page::Settings) {
                         self.go(Page::Settings);
                     }
@@ -760,74 +589,35 @@ impl App {
                     let server_url = self.core.server_url.lock().unwrap().clone();
                     match server_url {
                         Some(url) => {
-                            ui.label(
-                                RichText::new(&self.server_status)
-                                    .size(11.5)
-                                    .color(pal().muted),
-                            )
-                            .on_hover_text(url);
-                            if ui
-                                .add(
-                                    DexButton::outline(format!("🌐 {}", t("nav.open_web")))
-                                        .small()
-                                        .min_width(186.0),
-                                )
-                                .clicked()
-                            {
+                            ui.label(RichText::new(&self.server_status).size(11.5).color(pal().muted)).on_hover_text(url);
+                            if ui.add(DexButton::outline(format!("🌐 {}", t("nav.open_web"))).small().min_width(186.0)).clicked() {
                                 self.open_web("#/");
                             }
                         }
                         None => {
-                            ui.label(
-                                RichText::new(&self.server_status)
-                                    .size(11.0)
-                                    .color(pal().muted),
-                            );
+                            ui.label(RichText::new(&self.server_status).size(11.0).color(pal().muted));
                         }
                     }
                     let s = crate::repo::stats(&self.core.db);
-                    ui.label(
-                        RichText::new(format!(
-                            "{} {} · {} {}",
-                            s.series,
-                            t("stats.series"),
-                            s.books,
-                            t("stats.books")
-                        ))
-                        .size(11.5)
-                        .color(pal().muted),
-                    );
+                    ui.label(RichText::new(format!("{} {} · {} {}", s.series, t("stats.series"), s.books, t("stats.books"))).size(11.5).color(pal().muted));
                 });
             });
     }
 
     fn toasts(&mut self, ctx: &egui::Context) {
-        self.toasts
-            .retain(|t| t.1.elapsed().as_secs() < if t.2 { 9 } else { 5 });
+        self.toasts.retain(|t| t.1.elapsed().as_secs() < if t.2 { 9 } else { 5 });
         if self.toasts.is_empty() {
             return;
         }
-        egui::Area::new(egui::Id::unique("toasts"))
-            .anchor(egui::Align2::RIGHT_BOTTOM, [-16.0, -16.0])
-            .order(egui::Order::Foreground)
-            .show(ctx, |ui| {
-                for (msg, _, err) in self.toasts.iter().rev().take(4) {
-                    egui::Frame::NONE
-                        .fill(if *err {
-                            pal().err_container
-                        } else {
-                            pal().ok_container
-                        })
-                        .stroke(egui::Stroke::new(pal().border_thin, pal().line))
-                        .corner_radius(pal().radius_sm)
-                        .inner_margin(egui::Margin::symmetric(14, 10))
-                        .show(ui, |ui| {
-                            ui.set_max_width(420.0);
-                            ui.label(RichText::new(msg).color(pal().text));
-                        });
-                    ui.add_space(6.0);
-                }
-            });
+        egui::Area::new(egui::Id::unique("toasts")).anchor(egui::Align2::RIGHT_BOTTOM, [-16.0, -16.0]).order(egui::Order::Foreground).show(ctx, |ui| {
+            for (msg, _, err) in self.toasts.iter().rev().take(4) {
+                egui::Frame::NONE.fill(if *err { pal().err_container } else { pal().ok_container }).stroke(egui::Stroke::new(pal().border_thin, pal().line)).corner_radius(pal().radius_sm).inner_margin(egui::Margin::symmetric(14, 10)).show(ui, |ui| {
+                    ui.set_max_width(420.0);
+                    ui.label(RichText::new(msg).color(pal().text));
+                });
+                ui.add_space(6.0);
+            }
+        });
         ctx.request_repaint_after(std::time::Duration::from_millis(500));
     }
 
@@ -868,18 +658,12 @@ impl App {
                 ui.heading(t("user.switch"));
                 ui.add_space(6.0);
                 ui.add(egui::TextEdit::singleline(user).hint_text(t("user.username")));
-                let pw = ui.add(
-                    egui::TextEdit::singleline(pass)
-                        .password(true)
-                        .hint_text(t("user.password")),
-                );
+                let pw = ui.add(egui::TextEdit::singleline(pass).password(true).hint_text(t("user.password")));
                 if !err.is_empty() {
                     ui.label(RichText::new(err.as_str()).color(pal().bad));
                 }
                 ui.horizontal(|ui| {
-                    if primary_button(ui, t("user.signin")).clicked()
-                        || (pw.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
-                    {
+                    if primary_button(ui, t("user.signin")).clicked() || (pw.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
                         match crate::auth::login(&self.core.db, user, pass) {
                             Some(u) => chosen = Some(u),
                             None => *err = t("user.wrong").to_string(),
@@ -916,8 +700,7 @@ impl App {
             }
         }
         let close = ctx.input(|i| i.viewport().close_requested());
-        if close && self._tray.is_some() && self.core.settings().close_to_tray && !tray::quitting()
-        {
+        if close && self._tray.is_some() && self.core.settings().close_to_tray && !tray::quitting() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             if self.reader.is_some() && self.reader_in_window(ctx) {
                 // The reader window would otherwise stay on screen by itself.
@@ -929,26 +712,18 @@ impl App {
     }
 
     fn screenshot_step(&mut self, ctx: &egui::Context) {
-        let Some((path, state)) = self.screenshot.clone() else {
-            return;
-        };
+        let Some((path, state)) = self.screenshot.clone() else { return };
         ctx.request_repaint();
         if state == 0 && self.frames >= 120 {
             let slot = self.screenshot_image.clone();
-            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(
-                egui::ScreenshotCallback::new(move |img| {
-                    *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(img);
-                }),
-            ));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {
+                *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(img);
+            })));
             self.screenshot = Some((path, 1));
             return;
         }
         if state == 1 {
-            let shot = self
-                .screenshot_image
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .take();
+            let shot = self.screenshot_image.lock().unwrap_or_else(|e| e.into_inner()).take();
             if let Some(img) = shot {
                 let [w, h] = img.resolution();
                 let mut buf = image::RgbaImage::new(w as u32, h as u32);
@@ -959,9 +734,7 @@ impl App {
                     let _ = std::fs::create_dir_all(parent);
                 }
                 match buf.save(&path) {
-                    Ok(_) => {
-                        log::info!(target: "comicscache::ui", "Saved screenshot to {}", path.display())
-                    }
+                    Ok(_) => log::info!(target: "comicscache::ui", "Saved screenshot to {}", path.display()),
                     Err(e) => eprintln!("Couldn't save the screenshot: {e}"),
                 }
                 self.screenshot = Some((path, 2));
@@ -1009,32 +782,24 @@ impl eframe::App for App {
         self.top_bar(root);
         self.nav(root);
         if self.core.settings().maintenance_mode {
-            egui::Panel::top("maint")
-                .frame(egui::Frame::NONE.fill(pal().highlight).inner_margin(8))
-                .show(root, |ui| {
-                    ui.label(RichText::new(t("maintenance.banner")).color(pal().text));
-                });
-        }
-        egui::CentralPanel::default()
-            .frame(
-                egui::Frame::NONE
-                    .fill(pal().bg)
-                    .inner_margin(egui::Margin::symmetric(22, 16)),
-            )
-            .show(root, |ui| match self.page.clone() {
-                Page::Home => home::show(self, ui),
-                Page::Browse | Page::Search => browse::show(self, ui),
-                Page::Series(id) => series::show_series(self, ui, id),
-                Page::Book(id) => series::show_book(self, ui, id),
-                Page::Collections => lists::show_collections(self, ui),
-                Page::ReadLists => lists::show_readlists(self, ui),
-                Page::Downloader => downloader::show(self, ui),
-                Page::Jobs => admin::show_jobs(self, ui),
-                Page::Settings => settings::show(self, ui),
-                Page::Maintenance => admin::show_maintenance(self, ui),
-                Page::Help(id) => help::show(self, ui, &id),
-                Page::Reader(_) => {}
+            egui::Panel::top("maint").frame(egui::Frame::NONE.fill(pal().highlight).inner_margin(8)).show(root, |ui| {
+                ui.label(RichText::new(t("maintenance.banner")).color(pal().text));
             });
+        }
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(pal().bg).inner_margin(egui::Margin::symmetric(22, 16))).show(root, |ui| match self.page.clone() {
+            Page::Home => home::show(self, ui),
+            Page::Browse | Page::Search => browse::show(self, ui),
+            Page::Series(id) => series::show_series(self, ui, id),
+            Page::Book(id) => series::show_book(self, ui, id),
+            Page::Collections => lists::show_collections(self, ui),
+            Page::ReadLists => lists::show_readlists(self, ui),
+            Page::Downloader => downloader::show(self, ui),
+            Page::Jobs => admin::show_jobs(self, ui),
+            Page::Settings => settings::show(self, ui),
+            Page::Maintenance => admin::show_maintenance(self, ui),
+            Page::Help(id) => help::show(self, ui, &id),
+            Page::Reader(_) => {}
+        });
         if self.reader.is_some() && self.reader_in_window(ctx) {
             self.reader_window(ctx);
         }
@@ -1055,43 +820,18 @@ mod tests {
 
     #[test]
     fn reader_window_size_round_trips() {
-        let s = WindowSize {
-            width: 1200.0,
-            height: 900.0,
-            maximized: false,
-        };
+        let s = WindowSize { width: 1200.0, height: 900.0, maximized: false };
         assert_eq!(s.to_setting(), "1200x900");
         assert_eq!(WindowSize::parse(&s.to_setting()), Some(s));
-        let m = WindowSize {
-            width: 1920.0,
-            height: 1040.0,
-            maximized: true,
-        };
+        let m = WindowSize { width: 1920.0, height: 1040.0, maximized: true };
         assert_eq!(m.to_setting(), "1920x1040,max");
         assert_eq!(WindowSize::parse(&m.to_setting()), Some(m));
-        assert_eq!(
-            WindowSize::parse(" 1000 x 800 "),
-            Some(WindowSize {
-                width: 1000.0,
-                height: 800.0,
-                maximized: false
-            })
-        );
+        assert_eq!(WindowSize::parse(" 1000 x 800 "), Some(WindowSize { width: 1000.0, height: 800.0, maximized: false }));
     }
 
     #[test]
     fn bad_reader_window_sizes_are_ignored() {
-        for bad in [
-            "",
-            "1000",
-            "x800",
-            "abcxdef",
-            "100x100",
-            "1000x800,full",
-            "NaNx800",
-            "1000x99999",
-            "-5x800",
-        ] {
+        for bad in ["", "1000", "x800", "abcxdef", "100x100", "1000x800,full", "NaNx800", "1000x99999", "-5x800"] {
             assert_eq!(WindowSize::parse(bad), None, "{bad}");
         }
         assert!(WindowSize::parse(&WindowSize::DEFAULT.to_setting()).is_some());

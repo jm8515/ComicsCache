@@ -8,23 +8,11 @@ pub const USER_AGENT: &str = concat!("ComicsCache/", env!("CARGO_PKG_VERSION"));
 
 pub fn agent() -> ureq::Agent {
     static A: OnceLock<ureq::Agent> = OnceLock::new();
-    A.get_or_init(|| {
-        ureq::AgentBuilder::new()
-            .timeout(Duration::from_secs(30))
-            .user_agent(USER_AGENT)
-            .build()
-    })
-    .clone()
+    A.get_or_init(|| ureq::AgentBuilder::new().timeout(Duration::from_secs(30)).user_agent(USER_AGENT).build()).clone()
 }
 
 fn host_of(url: &str) -> String {
-    url.split("://")
-        .nth(1)
-        .unwrap_or(url)
-        .split('/')
-        .next()
-        .unwrap_or("")
-        .to_string()
+    url.split("://").nth(1).unwrap_or(url).split('/').next().unwrap_or("").to_string()
 }
 
 /// Waits so requests to the same host are at least `min_interval` apart.
@@ -37,9 +25,7 @@ pub fn throttle(url: &str, min_interval: Duration) {
             let mut map = m.lock().unwrap();
             let now = Instant::now();
             match map.get(&host) {
-                Some(last) if now.duration_since(*last) < min_interval => {
-                    Some(min_interval - now.duration_since(*last))
-                }
+                Some(last) if now.duration_since(*last) < min_interval => Some(min_interval - now.duration_since(*last)),
                 _ => {
                     map.insert(host.clone(), now);
                     None
@@ -59,14 +45,8 @@ pub fn safe_url(url: &str) -> String {
     let no_query = url.split(['?', '#']).next().unwrap_or(url);
     match no_query.split_once("://") {
         Some((scheme, rest)) => {
-            let (authority, path) = rest
-                .split_once('/')
-                .map(|(a, p)| (a, format!("/{p}")))
-                .unwrap_or((rest, String::new()));
-            let host = authority
-                .rsplit_once('@')
-                .map(|(_, h)| h)
-                .unwrap_or(authority);
+            let (authority, path) = rest.split_once('/').map(|(a, p)| (a, format!("/{p}"))).unwrap_or((rest, String::new()));
+            let host = authority.rsplit_once('@').map(|(_, h)| h).unwrap_or(authority);
             format!("{scheme}://{host}{path}")
         }
         None => no_query.to_string(),
@@ -81,35 +61,20 @@ pub fn get_text(url: &str, min_interval: Duration) -> Result<String, String> {
     for attempt in 0..4 {
         throttle(url, min_interval);
         match agent().get(url).call() {
-            Ok(r) => {
-                return r
-                    .into_string()
-                    .map_err(|e| format!("Couldn't read reply from {safe}: {e}"))
-            }
-            Err(ureq::Error::Status(code, r))
-                if (code == 420 || code == 429 || code >= 500) && attempt < 3 =>
-            {
-                let retry = r
-                    .header("Retry-After")
-                    .and_then(|v| v.parse::<u64>().ok())
-                    .map(Duration::from_secs)
-                    .unwrap_or(delay);
+            Ok(r) => return r.into_string().map_err(|e| format!("Couldn't read reply from {safe}: {e}")),
+            Err(ureq::Error::Status(code, r)) if (code == 420 || code == 429 || code >= 500) && attempt < 3 => {
+                let retry = r.header("Retry-After").and_then(|v| v.parse::<u64>().ok()).map(Duration::from_secs).unwrap_or(delay);
                 log::warn!(target: "comicscache::http", "{safe} answered {code}; retrying in {}s", retry.as_secs());
                 std::thread::sleep(retry.min(Duration::from_secs(60)));
                 delay *= 2;
             }
-            Err(ureq::Error::Status(code, _)) => {
-                return Err(format!("{safe} answered with error {code}"))
-            }
+            Err(ureq::Error::Status(code, _)) => return Err(format!("{safe} answered with error {code}")),
             Err(e) => {
                 if attempt < 1 {
                     std::thread::sleep(delay);
                     continue;
                 }
-                return Err(format!(
-                    "Couldn't reach {safe}: {}",
-                    crate::logging::redact(&e.to_string())
-                ));
+                return Err(format!("Couldn't reach {safe}: {}", crate::logging::redact(&e.to_string())));
             }
         }
     }
@@ -118,18 +83,10 @@ pub fn get_text(url: &str, min_interval: Duration) -> Result<String, String> {
 
 pub fn get_bytes(url: &str) -> Result<Vec<u8>, String> {
     let safe = safe_url(url);
-    let r = agent().get(url).call().map_err(|e| {
-        format!(
-            "Couldn't download from {safe}: {}",
-            crate::logging::redact(&e.to_string())
-        )
-    })?;
+    let r = agent().get(url).call().map_err(|e| format!("Couldn't download from {safe}: {}", crate::logging::redact(&e.to_string())))?;
     let mut buf = Vec::new();
     use std::io::Read;
-    r.into_reader()
-        .take(512 * 1024 * 1024)
-        .read_to_end(&mut buf)
-        .map_err(|e| e.to_string())?;
+    r.into_reader().take(512 * 1024 * 1024).read_to_end(&mut buf).map_err(|e| e.to_string())?;
     Ok(buf)
 }
 
@@ -148,22 +105,10 @@ mod tests {
 
     #[test]
     fn safe_url_drops_keys_and_credentials() {
-        assert_eq!(
-            safe_url("https://comicvine.gamespot.com/api/search/?api_key=abc&q=x"),
-            "https://comicvine.gamespot.com/api/search/"
-        );
-        assert_eq!(
-            safe_url("https://bob:hunter2@nzb.example:5075/api?apikey=k"),
-            "https://nzb.example:5075/api"
-        );
+        assert_eq!(safe_url("https://comicvine.gamespot.com/api/search/?api_key=abc&q=x"), "https://comicvine.gamespot.com/api/search/");
+        assert_eq!(safe_url("https://bob:hunter2@nzb.example:5075/api?apikey=k"), "https://nzb.example:5075/api");
         assert_eq!(safe_url("http://user@host.example"), "http://host.example");
-        assert_eq!(
-            safe_url("https://host.example/a#frag"),
-            "https://host.example/a"
-        );
-        assert_eq!(
-            safe_url("https://user:p%40ss@h.example/x"),
-            "https://h.example/x"
-        );
+        assert_eq!(safe_url("https://host.example/a#frag"), "https://host.example/a");
+        assert_eq!(safe_url("https://user:p%40ss@h.example/x"), "https://h.example/x");
     }
 }

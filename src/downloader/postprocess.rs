@@ -22,12 +22,7 @@ fn comic_files(path: &Path) -> Vec<PathBuf> {
         .filter_map(|e| e.ok())
         .filter(|e| e.file_type().is_file())
         .map(|e| e.into_path())
-        .filter(|p| {
-            p.extension()
-                .and_then(|x| x.to_str())
-                .map(|x| Format::from_str(x).is_some())
-                .unwrap_or(false)
-        })
+        .filter(|p| p.extension().and_then(|x| x.to_str()).map(|x| Format::from_str(x).is_some()).unwrap_or(false))
         .collect()
 }
 
@@ -38,24 +33,12 @@ pub fn identify(core: &Core, file_name: &str) -> Option<(Series, Option<Issue>)>
     let candidates: Vec<i64> = core
         .db
         .with(|c| {
-            let mut st = c.prepare(
-                "SELECT id, name, year FROM series WHERE monitored=1 OR comicvine_id IS NOT NULL",
-            )?;
-            let rows: Vec<(i64, String, Option<i64>)> = st
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-                .collect::<Result<_, _>>()?;
+            let mut st = c.prepare("SELECT id, name, year FROM series WHERE monitored=1 OR comicvine_id IS NOT NULL")?;
+            let rows: Vec<(i64, String, Option<i64>)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
             let mut v: Vec<(i64, i64)> = rows
                 .into_iter()
                 .filter(|(_, n, _)| naming::match_key(n) == key)
-                .map(|(id, _, y)| {
-                    (
-                        id,
-                        match (y, p.year) {
-                            (Some(a), Some(b)) => (a - b).abs(),
-                            _ => 50,
-                        },
-                    )
-                })
+                .map(|(id, _, y)| (id, match (y, p.year) { (Some(a), Some(b)) => (a - b).abs(), _ => 50 }))
                 .collect();
             v.sort_by_key(|x| x.1);
             Ok(v.into_iter().map(|x| x.0).collect())
@@ -91,59 +74,25 @@ pub fn series_folder(core: &Core, series: &Series) -> Result<PathBuf, String> {
         return Ok(p);
     }
     let st = core.settings();
-    let lib_id = series
-        .library_id
-        .or(st.destination_library_id)
-        .or_else(|| crate::repo::libraries(&core.db).first().map(|l| l.id))
-        .ok_or("Add a library first (post-processed files need somewhere to go)")?;
-    let lib =
-        crate::repo::library(&core.db, lib_id).ok_or("The destination library no longer exists")?;
-    let fmt = if matches!(series.series_type.as_str(), "tpb" | "gn") {
-        &st.tpb_folder_format
-    } else {
-        &st.folder_format
-    };
+    let lib_id = series.library_id.or(st.destination_library_id).or_else(|| crate::repo::libraries(&core.db).first().map(|l| l.id)).ok_or("Add a library first (post-processed files need somewhere to go)")?;
+    let lib = crate::repo::library(&core.db, lib_id).ok_or("The destination library no longer exists")?;
+    let fmt = if matches!(series.series_type.as_str(), "tpb" | "gn") { &st.tpb_folder_format } else { &st.folder_format };
     let kind = match series.series_type.as_str() {
         "tpb" => "TPB",
         "gn" => "GN",
         _ => "",
     };
-    let name = naming::apply_template(
-        fmt,
-        &TokenValues {
-            series: &series.name,
-            issue: "",
-            year: series.year,
-            volume: series.volume,
-            publisher: &series.publisher,
-            title: "",
-            month: "",
-            kind,
-            arc: "",
-            zero_pad: 0,
-        },
-    );
+    let name = naming::apply_template(fmt, &TokenValues { series: &series.name, issue: "", year: series.year, volume: series.volume, publisher: &series.publisher, title: "", month: "", kind, arc: "", zero_pad: 0 });
     let folder = PathBuf::from(&lib.root_path).join(name);
-    std::fs::create_dir_all(&folder)
-        .map_err(|e| format!("Can't create {}: {e}", folder.display()))?;
+    std::fs::create_dir_all(&folder).map_err(|e| format!("Can't create {}: {e}", folder.display()))?;
     core.db
-        .with(|c| {
-            c.execute(
-                "UPDATE series SET library_id=?2, folder_path=?3, updated_at=?4 WHERE id=?1",
-                params![series.id, lib.id, folder.to_string_lossy(), now()],
-            )
-        })
+        .with(|c| c.execute("UPDATE series SET library_id=?2, folder_path=?3, updated_at=?4 WHERE id=?1", params![series.id, lib.id, folder.to_string_lossy(), now()]))
         .map_err(|e| e.to_string())?;
     Ok(folder)
 }
 
 /// Builds ComicInfo for a file from what the database knows (and ComicVine, when configured).
-pub fn build_comicinfo(
-    core: &Core,
-    series: &Series,
-    issue: Option<&Issue>,
-    existing: Option<ComicInfo>,
-) -> ComicInfo {
+pub fn build_comicinfo(core: &Core, series: &Series, issue: Option<&Issue>, existing: Option<ComicInfo>) -> ComicInfo {
     let mut ci = existing.unwrap_or_default();
     ci.set("Series", &series.name);
     if let Some(i) = issue {
@@ -158,18 +107,9 @@ pub fn build_comicinfo(
         if i.is_annual {
             ci.set("Format", "Annual");
         }
-        if let (Some(cvid), Ok(cv)) = (
-            &i.comicvine_id,
-            crate::metadata::comicvine::ComicVine::from_settings(&core.db, &core.settings()),
-        ) {
+        if let (Some(cvid), Ok(cv)) = (&i.comicvine_id, crate::metadata::comicvine::ComicVine::from_settings(&core.db, &core.settings())) {
             if let Ok((_, raw)) = cv.issue(cvid) {
-                crate::metadata::comicvine::issue_to_comicinfo(
-                    &mut ci,
-                    &series.name,
-                    series.year,
-                    &series.publisher,
-                    &raw,
-                );
+                crate::metadata::comicvine::issue_to_comicinfo(&mut ci, &series.name, series.year, &series.publisher, &raw);
             }
         }
     }
@@ -183,11 +123,7 @@ pub fn build_comicinfo(
 }
 
 /// Rewrites an archive as CBZ with a new ComicInfo.xml. Returns the new path.
-pub fn rewrite_with_comicinfo(
-    path: &Path,
-    ci: Option<&ComicInfo>,
-    convert: bool,
-) -> Result<PathBuf, String> {
+pub fn rewrite_with_comicinfo(path: &Path, ci: Option<&ComicInfo>, convert: bool) -> Result<PathBuf, String> {
     let fmt = formats::sniff(path).ok_or("Unknown file format")?;
     if !matches!(fmt, Format::Cbz | Format::Cbr) {
         return Ok(path.to_path_buf());
@@ -196,14 +132,10 @@ pub fn rewrite_with_comicinfo(
         return Ok(path.to_path_buf());
     }
     let mut src = formats::open_as(path, fmt)?;
-    let existing = src
-        .entry("ComicInfo.xml")
-        .and_then(|b| ComicInfo::parse(&String::from_utf8_lossy(&b)).ok());
+    let existing = src.entry("ComicInfo.xml").and_then(|b| ComicInfo::parse(&String::from_utf8_lossy(&b)).ok());
     let pages = formats::all_pages(src.as_mut())?;
     drop(src);
-    let xml = ci
-        .map(|c| c.to_xml())
-        .or_else(|| existing.map(|e| e.to_xml()));
+    let xml = ci.map(|c| c.to_xml()).or_else(|| existing.map(|e| e.to_xml()));
     let dest = path.with_extension("cbz");
     let tmp = path.with_extension("cc-tmp.cbz");
     formats::write_cbz(&tmp, &pages, xml.as_deref())?;
@@ -219,8 +151,7 @@ fn move_file(from: &Path, to: &Path) -> Result<(), String> {
         return Ok(());
     }
     // Different drives: copy, then remove the original.
-    std::fs::copy(from, to)
-        .map_err(|e| format!("Couldn't copy {} to {}: {e}", from.display(), to.display()))?;
+    std::fs::copy(from, to).map_err(|e| format!("Couldn't copy {} to {}: {e}", from.display(), to.display()))?;
     std::fs::remove_file(from).map_err(|e| e.to_string())
 }
 
@@ -241,26 +172,13 @@ pub fn new_wins(rule: &DuplicateRule, old: &Path, new: &Path) -> bool {
 }
 
 /// Post-processes a downloaded file or folder. `issue_hint` comes from the download record.
-pub fn process_path(
-    core: &Core,
-    job: &JobCtx,
-    path: &Path,
-    issue_hint: Option<i64>,
-    download_id: Option<i64>,
-) -> Result<String, String> {
+pub fn process_path(core: &Core, job: &JobCtx, path: &Path, issue_hint: Option<i64>, download_id: Option<i64>) -> Result<String, String> {
     process_path_with(core, job, path, issue_hint, download_id, false)
 }
 
 /// Like [`process_path`]; with `file_unmatched`, files that match no watched series still go into the
 /// library (used for torrents someone added by hand), in a folder named after their series.
-pub fn process_path_with(
-    core: &Core,
-    job: &JobCtx,
-    path: &Path,
-    issue_hint: Option<i64>,
-    download_id: Option<i64>,
-    file_unmatched: bool,
-) -> Result<String, String> {
+pub fn process_path_with(core: &Core, job: &JobCtx, path: &Path, issue_hint: Option<i64>, download_id: Option<i64>, file_unmatched: bool) -> Result<String, String> {
     let st = core.settings();
     let files = comic_files(path);
     if files.is_empty() {
@@ -271,11 +189,7 @@ pub fn process_path_with(
     for (n, file) in files.iter().enumerate() {
         job.check()?;
         job.progress(n, files.len());
-        let fname = file
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_string();
+        let fname = file.file_name().unwrap_or_default().to_string_lossy().to_string();
         let found = if files.len() == 1 && issue_hint.is_some() {
             super::issue_with_series(core, issue_hint.unwrap()).map(|(i, s)| (s, Some(i)))
         } else {
@@ -285,10 +199,7 @@ pub fn process_path_with(
             if file_unmatched {
                 match file_unwatched(core, file) {
                     Ok(dest) => {
-                        let msg = format!(
-                            "Added {} to the library",
-                            dest.file_name().unwrap_or_default().to_string_lossy()
-                        );
+                        let msg = format!("Added {} to the library", dest.file_name().unwrap_or_default().to_string_lossy());
                         crate::repo::add_history(&core.db, "Downloaded", None, None, &msg);
                         crate::notify::send(core, crate::notify::Event::Download, &msg);
                         done.push(msg);
@@ -302,18 +213,8 @@ pub fn process_path_with(
         };
         match place_file(core, &st, file, &series, issue.as_ref()) {
             Ok(dest) => {
-                let msg = format!(
-                    "Added {} to {}",
-                    dest.file_name().unwrap_or_default().to_string_lossy(),
-                    series.name
-                );
-                crate::repo::add_history(
-                    &core.db,
-                    "Downloaded",
-                    Some(series.id),
-                    issue.as_ref().map(|i| i.id),
-                    &msg,
-                );
+                let msg = format!("Added {} to {}", dest.file_name().unwrap_or_default().to_string_lossy(), series.name);
+                crate::repo::add_history(&core.db, "Downloaded", Some(series.id), issue.as_ref().map(|i| i.id), &msg);
                 crate::notify::send(core, crate::notify::Event::Download, &msg);
                 done.push(msg);
             }
@@ -321,17 +222,8 @@ pub fn process_path_with(
         }
     }
     if let Some(did) = download_id {
-        let status = if done.is_empty() {
-            "Failed"
-        } else {
-            "PostProcessed"
-        };
-        let _ = core.db.with(|c| {
-            c.execute(
-                "UPDATE downloads SET status=?2, message=?3, updated_at=?4 WHERE id=?1",
-                params![did, status, skipped.join("; "), now()],
-            )
-        });
+        let status = if done.is_empty() { "Failed" } else { "PostProcessed" };
+        let _ = core.db.with(|c| c.execute("UPDATE downloads SET status=?2, message=?3, updated_at=?4 WHERE id=?1", params![did, status, skipped.join("; "), now()]));
     }
     // Remove the emptied download folder (only folders we were handed, never library folders).
     if path.is_dir() && comic_files(path).is_empty() && !done.is_empty() {
@@ -340,11 +232,7 @@ pub fn process_path_with(
     crate::db::bump_version();
     let mut msg = format!("Post-processed {} file(s)", done.len());
     if !skipped.is_empty() {
-        msg.push_str(&format!(
-            "; skipped {}: {}",
-            skipped.len(),
-            skipped.join("; ")
-        ));
+        msg.push_str(&format!("; skipped {}: {}", skipped.len(), skipped.join("; ")));
     }
     Ok(msg)
 }
@@ -353,27 +241,13 @@ pub fn process_path_with(
 /// a folder named after the series its file name gives, then scans that folder. Never replaces a file.
 pub fn file_unwatched(core: &Core, file: &Path) -> Result<PathBuf, String> {
     let st = core.settings();
-    let lib_id = st
-        .destination_library_id
-        .filter(|id| crate::repo::library(&core.db, *id).is_some())
-        .or_else(|| crate::repo::libraries(&core.db).first().map(|l| l.id))
-        .ok_or("Add a library first (downloads need somewhere to go)")?;
-    let lib =
-        crate::repo::library(&core.db, lib_id).ok_or("The destination library no longer exists")?;
-    let fname = file
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .to_string();
+    let lib_id = st.destination_library_id.filter(|id| crate::repo::library(&core.db, *id).is_some()).or_else(|| crate::repo::libraries(&core.db).first().map(|l| l.id)).ok_or("Add a library first (downloads need somewhere to go)")?;
+    let lib = crate::repo::library(&core.db, lib_id).ok_or("The destination library no longer exists")?;
+    let fname = file.file_name().unwrap_or_default().to_string_lossy().to_string();
     let parsed = naming::parse_filename(&fname);
     let folder_name = naming::sanitize_path_component(parsed.series.trim());
-    let folder = if folder_name.is_empty() {
-        PathBuf::from(&lib.root_path)
-    } else {
-        PathBuf::from(&lib.root_path).join(folder_name)
-    };
-    std::fs::create_dir_all(&folder)
-        .map_err(|e| format!("Can't create {}: {e}", folder.display()))?;
+    let folder = if folder_name.is_empty() { PathBuf::from(&lib.root_path) } else { PathBuf::from(&lib.root_path).join(folder_name) };
+    std::fs::create_dir_all(&folder).map_err(|e| format!("Can't create {}: {e}", folder.display()))?;
     let dest = folder.join(&fname);
     if dest.exists() {
         return Err(format!("{} already exists", dest.display()));
@@ -385,13 +259,7 @@ pub fn file_unwatched(core: &Core, file: &Path) -> Result<PathBuf, String> {
 }
 
 /// Moves one file into its series folder, applying all post-processing options, then scans the folder.
-pub fn place_file(
-    core: &Core,
-    st: &crate::settings::AppSettings,
-    file: &Path,
-    series: &Series,
-    issue: Option<&Issue>,
-) -> Result<PathBuf, String> {
+pub fn place_file(core: &Core, st: &crate::settings::AppSettings, file: &Path, series: &Series, issue: Option<&Issue>) -> Result<PathBuf, String> {
     let folder = series_folder(core, series)?;
     let mut work = file.to_path_buf();
     // Fix the extension to match the real format.
@@ -403,53 +271,23 @@ pub fn place_file(
             }
         }
     }
-    let ci = if st.pp_meta_tag {
-        Some(build_comicinfo(core, series, issue, None))
-    } else {
-        None
-    };
+    let ci = if st.pp_meta_tag { Some(build_comicinfo(core, series, issue, None)) } else { None };
     if st.pp_meta_tag || st.pp_convert_cbr {
         work = rewrite_with_comicinfo(&work, ci.as_ref(), st.pp_convert_cbr)?;
     }
     let parsed = naming::parse_filename(&work.file_name().unwrap_or_default().to_string_lossy());
-    let number = issue
-        .map(|i| i.number.clone())
-        .unwrap_or(parsed.number.clone());
-    let ext = work
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("cbz")
-        .to_string();
-    let year = issue
-        .and_then(|i| i.cover_date.get(..4).and_then(|y| y.parse().ok()))
-        .or(parsed.year)
-        .or(series.year);
+    let number = issue.map(|i| i.number.clone()).unwrap_or(parsed.number.clone());
+    let ext = work.extension().and_then(|e| e.to_str()).unwrap_or("cbz").to_string();
+    let year = issue.and_then(|i| i.cover_date.get(..4).and_then(|y| y.parse().ok())).or(parsed.year).or(series.year);
     let base_name = if st.pp_rename_files {
         let mut issue_label = number.clone();
         if issue.map(|i| i.is_annual).unwrap_or(parsed.is_annual) {
             issue_label = format!("Annual {issue_label}");
         }
         let month = issue.and_then(|i| i.cover_date.get(5..7)).unwrap_or("");
-        naming::apply_template(
-            &st.file_format,
-            &TokenValues {
-                series: &series.name,
-                issue: &issue_label,
-                year,
-                volume: series.volume,
-                publisher: &series.publisher,
-                title: issue.map(|i| i.title.as_str()).unwrap_or(""),
-                month,
-                kind: "",
-                arc: "",
-                zero_pad: st.issue_zero_pad,
-            },
-        )
+        naming::apply_template(&st.file_format, &TokenValues { series: &series.name, issue: &issue_label, year, volume: series.volume, publisher: &series.publisher, title: issue.map(|i| i.title.as_str()).unwrap_or(""), month, kind: "", arc: "", zero_pad: st.issue_zero_pad })
     } else {
-        work.file_stem()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_string()
+        work.file_stem().unwrap_or_default().to_string_lossy().to_string()
     };
     let dest = folder.join(format!("{base_name}.{ext}"));
     // Duplicate handling against the copy we already own.
@@ -462,10 +300,7 @@ pub fn place_file(
     });
     if let Some(old) = owned.map(PathBuf::from).filter(|p| p.exists()) {
         if !new_wins(&st.duplicate_rule, &old, &work) {
-            return Err(format!(
-                "you already have a better copy ({})",
-                old.file_name().unwrap_or_default().to_string_lossy()
-            ));
+            return Err(format!("you already have a better copy ({})", old.file_name().unwrap_or_default().to_string_lossy()));
         }
         if !st.allow_file_changes {
             return Err("a better copy arrived, but replacing library files is switched off (Settings → Safety)".into());
@@ -509,62 +344,25 @@ fn copy_to_arc_folders(core: &Core, file: &Path, issue: Option<&Issue>) {
         }
         let dir = PathBuf::from(folder);
         if std::fs::create_dir_all(&dir).is_ok() {
-            let name = format!(
-                "{:03} - {}",
-                pos,
-                file.file_name().unwrap_or_default().to_string_lossy()
-            );
+            let name = format!("{:03} - {}", pos, file.file_name().unwrap_or_default().to_string_lossy());
             let _ = std::fs::copy(file, dir.join(name));
         }
     }
 }
 
 /// "Import into series": copies outside files into a chosen series folder, then scans it.
-pub fn import_into_series(
-    core: &Core,
-    files: &[PathBuf],
-    series_id: i64,
-    rename: bool,
-    move_files: bool,
-) -> Result<String, String> {
-    let series = crate::repo::series(&core.db, series_id)
-        .map_err(|e| e.to_string())?
-        .ok_or("That series no longer exists")?;
+pub fn import_into_series(core: &Core, files: &[PathBuf], series_id: i64, rename: bool, move_files: bool) -> Result<String, String> {
+    let series = crate::repo::series(&core.db, series_id).map_err(|e| e.to_string())?.ok_or("That series no longer exists")?;
     let folder = series_folder(core, &series)?;
     let st = core.settings();
     let mut n = 0;
     for f in files {
-        let fname = f
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_string();
+        let fname = f.file_name().unwrap_or_default().to_string_lossy().to_string();
         let p = naming::parse_filename(&fname);
         let ext = f.extension().and_then(|e| e.to_str()).unwrap_or("cbz");
         let name = if rename {
-            let label = if p.is_annual {
-                format!("Annual {}", p.number)
-            } else {
-                p.number.clone()
-            };
-            format!(
-                "{}.{ext}",
-                naming::apply_template(
-                    &st.file_format,
-                    &TokenValues {
-                        series: &series.name,
-                        issue: &label,
-                        year: p.year.or(series.year),
-                        volume: series.volume,
-                        publisher: &series.publisher,
-                        title: "",
-                        month: "",
-                        kind: "",
-                        arc: "",
-                        zero_pad: st.issue_zero_pad
-                    }
-                )
-            )
+            let label = if p.is_annual { format!("Annual {}", p.number) } else { p.number.clone() };
+            format!("{}.{ext}", naming::apply_template(&st.file_format, &TokenValues { series: &series.name, issue: &label, year: p.year.or(series.year), volume: series.volume, publisher: &series.publisher, title: "", month: "", kind: "", arc: "", zero_pad: st.issue_zero_pad }))
         } else {
             fname.clone()
         };
@@ -579,9 +377,7 @@ pub fn import_into_series(
         }
         n += 1;
     }
-    let s = crate::repo::series(&core.db, series_id)
-        .map_err(|e| e.to_string())?
-        .ok_or("Series vanished")?;
+    let s = crate::repo::series(&core.db, series_id).map_err(|e| e.to_string())?.ok_or("Series vanished")?;
     if let Some(lib) = s.library_id {
         crate::scanner::scan_library(core, &JobCtx::detached(), lib, Some(&folder))?;
     }
@@ -595,21 +391,11 @@ mod tests {
     #[test]
     fn duplicate_rules() {
         let dir = tempfile::tempdir().unwrap();
-        let png = crate::imaging::encode_png(&image::RgbaImage::from_pixel(
-            8,
-            8,
-            image::Rgba([9, 9, 9, 255]),
-        ))
-        .unwrap();
+        let png = crate::imaging::encode_png(&image::RgbaImage::from_pixel(8, 8, image::Rgba([9, 9, 9, 255]))).unwrap();
         let small = dir.path().join("a.cbz");
         formats::write_cbz(&small, &[("1.png".into(), png.clone())], None).unwrap();
         let big = dir.path().join("b.cbz");
-        formats::write_cbz(
-            &big,
-            &[("1.png".into(), png.clone()), ("2.png".into(), png.clone())],
-            None,
-        )
-        .unwrap();
+        formats::write_cbz(&big, &[("1.png".into(), png.clone()), ("2.png".into(), png.clone())], None).unwrap();
         assert!(new_wins(&DuplicateRule::PreferLarger, &small, &big));
         assert!(!new_wins(&DuplicateRule::PreferLarger, &big, &small));
         assert!(!new_wins(&DuplicateRule::KeepExisting, &small, &big));
@@ -622,13 +408,7 @@ mod tests {
         let core = Core::for_test(dir.path());
         let root = dir.path().join("library");
         std::fs::create_dir_all(&root).unwrap();
-        let lib = crate::repo::create_library(
-            &core.db,
-            "Comics",
-            root.to_str().unwrap(),
-            &Default::default(),
-        )
-        .unwrap();
+        let lib = crate::repo::create_library(&core.db, "Comics", root.to_str().unwrap(), &Default::default()).unwrap();
         let mut st = core.settings();
         st.destination_library_id = Some(lib);
         st.pp_meta_tag = true;
@@ -642,23 +422,14 @@ mod tests {
         }).unwrap();
         let dl = dir.path().join("downloads").join("Saga.054.2018.Digital");
         std::fs::create_dir_all(&dl).unwrap();
-        let png = crate::imaging::encode_png(&crate::imaging::generated_page(40, 60, 0.2, 3, true))
-            .unwrap();
-        formats::write_cbz(
-            &dl.join("Saga 054 (2018) (Digital).cbr"),
-            &[("01.png".into(), png)],
-            None,
-        )
-        .unwrap();
+        let png = crate::imaging::encode_png(&crate::imaging::generated_page(40, 60, 0.2, 3, true)).unwrap();
+        formats::write_cbz(&dl.join("Saga 054 (2018) (Digital).cbr"), &[("01.png".into(), png)], None).unwrap();
         let msg = process_path(&core, &JobCtx::detached(), &dl, None, None).unwrap();
         assert!(msg.starts_with("Post-processed 1"), "{msg}");
         let dest = root.join("Saga (2012)").join("Saga 054 (2018).cbz");
         assert!(dest.exists(), "renamed and moved into the series folder");
         let mut src = formats::open(&dest).unwrap();
-        let ci = ComicInfo::parse(&String::from_utf8_lossy(
-            &src.entry("ComicInfo.xml").unwrap(),
-        ))
-        .unwrap();
+        let ci = ComicInfo::parse(&String::from_utf8_lossy(&src.entry("ComicInfo.xml").unwrap())).unwrap();
         assert_eq!(ci.get("Number"), "54");
         let issues = crate::repo::issues_for_series(&core.db, sid);
         assert_eq!(issues[0].status, "Downloaded");

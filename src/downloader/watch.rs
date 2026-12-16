@@ -13,49 +13,24 @@ fn cv(core: &Core) -> Result<ComicVine, String> {
 }
 
 /// Adds a ComicVine volume to the watchlist (or links it to an existing library series).
-pub fn watch_volume(
-    core: &Core,
-    vol: &CvVolume,
-    series_type: &str,
-    want: WantMode,
-) -> Result<i64, String> {
+pub fn watch_volume(core: &Core, vol: &CvVolume, series_type: &str, want: WantMode) -> Result<i64, String> {
     let db = &core.db;
     if let Some(main) = main_series_for_annual(core, vol) {
         attach_annual(core, main, &vol.id)?;
         refresh_series(core, &JobCtx::detached(), main, want)?;
-        crate::repo::add_history(
-            db,
-            "Added",
-            Some(main),
-            None,
-            &format!("Tracking {} with its main series", vol.name),
-        );
+        crate::repo::add_history(db, "Added", Some(main), None, &format!("Tracking {} with its main series", vol.name));
         return Ok(main);
     }
     let existing: Option<i64> = db
-        .with(|c| {
-            c.query_row(
-                "SELECT id FROM series WHERE comicvine_id=?1",
-                [&vol.id],
-                |r| r.get(0),
-            )
-            .optional()
-        })
+        .with(|c| c.query_row("SELECT id FROM series WHERE comicvine_id=?1", [&vol.id], |r| r.get(0)).optional())
         .map_err(|e| e.to_string())?;
     // Prefer linking to a library series with the same name and year.
     let by_name: Option<i64> = existing.or_else(|| {
         let key = naming::match_key(&vol.name);
         db.with(|c| {
             let mut st = c.prepare("SELECT id,name,year FROM series WHERE comicvine_id IS NULL")?;
-            let rows: Vec<(i64, String, Option<i64>)> = st
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-                .collect::<Result<_, _>>()?;
-            Ok(rows
-                .into_iter()
-                .find(|(_, n, y)| {
-                    naming::match_key(n) == key && (y.is_none() || *y == vol.start_year)
-                })
-                .map(|r| r.0))
+            let rows: Vec<(i64, String, Option<i64>)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+            Ok(rows.into_iter().find(|(_, n, y)| naming::match_key(n) == key && (y.is_none() || *y == vol.start_year)).map(|r| r.0))
         })
         .ok()
         .flatten()
@@ -83,37 +58,20 @@ pub fn watch_volume(
     };
     let _ = crate::repo::index_series(db, id);
     refresh_series(core, &JobCtx::detached(), id, want)?;
-    crate::repo::add_history(
-        db,
-        "Added",
-        Some(id),
-        None,
-        &format!(
-            "Now watching {} ({})",
-            vol.name,
-            vol.start_year.map(|y| y.to_string()).unwrap_or_default()
-        ),
-    );
+    crate::repo::add_history(db, "Added", Some(id), None, &format!("Now watching {} ({})", vol.name, vol.start_year.map(|y| y.to_string()).unwrap_or_default()));
     Ok(id)
 }
 
 /// For a volume named "<Series> Annual", the watched main series it belongs to.
 pub fn main_series_for_annual(core: &Core, vol: &CvVolume) -> Option<i64> {
     let lower = vol.name.to_lowercase();
-    let base = lower
-        .strip_suffix(" annual")
-        .or_else(|| lower.strip_suffix(" annuals"))?;
+    let base = lower.strip_suffix(" annual").or_else(|| lower.strip_suffix(" annuals"))?;
     let key = naming::match_key(base);
     core.db
         .with(|c| {
             let mut st = c.prepare("SELECT id,name FROM series WHERE comicvine_id IS NOT NULL")?;
-            let rows: Vec<(i64, String)> = st
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-                .collect::<Result<_, _>>()?;
-            Ok(rows
-                .into_iter()
-                .find(|(_, n)| naming::match_key(n) == key)
-                .map(|r| r.0))
+            let rows: Vec<(i64, String)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+            Ok(rows.into_iter().find(|(_, n)| naming::match_key(n) == key).map(|r| r.0))
         })
         .ok()
         .flatten()
@@ -143,38 +101,15 @@ pub enum WantMode {
 }
 
 /// Pulls the issue list for a watched series from ComicVine and updates statuses.
-pub fn refresh_series(
-    core: &Core,
-    job: &JobCtx,
-    series_id: i64,
-    want: WantMode,
-) -> Result<String, String> {
+pub fn refresh_series(core: &Core, job: &JobCtx, series_id: i64, want: WantMode) -> Result<String, String> {
     let db = &core.db;
-    let series = crate::repo::series(db, series_id)
-        .map_err(|e| e.to_string())?
-        .ok_or("That series no longer exists")?;
-    let cvid = series
-        .comicvine_id
-        .clone()
-        .ok_or("This series isn't linked to ComicVine yet")?;
+    let series = crate::repo::series(db, series_id).map_err(|e| e.to_string())?.ok_or("That series no longer exists")?;
+    let cvid = series.comicvine_id.clone().ok_or("This series isn't linked to ComicVine yet")?;
     let cv = cv(core)?;
     job.message(format!("Refreshing {}", series.name));
     let vol = cv.volume(&cvid)?;
-    let mut issues: Vec<(crate::metadata::comicvine::CvIssue, bool)> = cv
-        .volume_issues(&cvid)?
-        .into_iter()
-        .map(|i| (i, false))
-        .collect();
-    let annual_ids: String = core
-        .db
-        .with(|c| {
-            c.query_row(
-                "SELECT annual_comicvine_ids FROM series WHERE id=?1",
-                [series_id],
-                |r| r.get(0),
-            )
-        })
-        .unwrap_or_default();
+    let mut issues: Vec<(crate::metadata::comicvine::CvIssue, bool)> = cv.volume_issues(&cvid)?.into_iter().map(|i| (i, false)).collect();
+    let annual_ids: String = core.db.with(|c| c.query_row("SELECT annual_comicvine_ids FROM series WHERE id=?1", [series_id], |r| r.get(0))).unwrap_or_default();
     for aid in crate::models::split_list(&annual_ids) {
         job.check()?;
         issues.extend(cv.volume_issues(&aid)?.into_iter().map(|i| (i, true)));
@@ -221,12 +156,7 @@ pub fn refresh_series(
     .map_err(|e| e.to_string())?;
     crate::scanner::link_issues(core).map_err(|e| e.to_string())?;
     bump_version();
-    Ok(format!(
-        "{}: {} issues ({} new)",
-        series.name,
-        issues.len(),
-        added
-    ))
+    Ok(format!("{}: {} issues ({} new)", series.name, issues.len(), added))
 }
 
 /// Refreshes every watched series that isn't paused.
@@ -234,9 +164,7 @@ pub fn refresh_watchlist(core: &Core, job: &JobCtx) -> Result<String, String> {
     let ids: Vec<i64> = core
         .db
         .with(|c| {
-            let mut st = c.prepare(
-                "SELECT id FROM series WHERE monitored=1 AND paused=0 AND comicvine_id IS NOT NULL",
-            )?;
+            let mut st = c.prepare("SELECT id FROM series WHERE monitored=1 AND paused=0 AND comicvine_id IS NOT NULL")?;
             let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
             Ok(v)
         })
@@ -260,11 +188,7 @@ pub fn week_start(date: chrono::NaiveDate) -> chrono::NaiveDate {
 }
 
 /// Downloads one week's releases from ComicVine into the pull list.
-pub fn refresh_pull_list(
-    core: &Core,
-    job: &JobCtx,
-    week: chrono::NaiveDate,
-) -> Result<String, String> {
+pub fn refresh_pull_list(core: &Core, job: &JobCtx, week: chrono::NaiveDate) -> Result<String, String> {
     let start = week_start(week);
     let end = start + chrono::Duration::days(6);
     let cv = cv(core)?;
@@ -343,10 +267,7 @@ pub fn want_pull_issue(core: &Core, row: &PullRow) -> Result<i64, String> {
     let sid = match row.series_id {
         Some(s) => s,
         None => {
-            let vol = row
-                .cv_volume
-                .clone()
-                .ok_or("This release has no ComicVine volume")?;
+            let vol = row.cv_volume.clone().ok_or("This release has no ComicVine volume")?;
             db.with(|c| {
                 c.execute(
                     "INSERT INTO series(library_id,name,sort_name,comicvine_id,monitored,created_at,updated_at) VALUES(NULL,?1,?2,?3,0,?4,?4)",
@@ -422,34 +343,12 @@ pub fn arc_issues(core: &Core, arc_id: i64) -> Vec<ArcIssue> {
 }
 
 /// Creates a story arc by hand (entries added later) or from ComicVine.
-pub fn create_arc(
-    core: &Core,
-    name: &str,
-    publisher: &str,
-    cv_id: Option<&str>,
-) -> Result<i64, String> {
+pub fn create_arc(core: &Core, name: &str, publisher: &str, cv_id: Option<&str>) -> Result<i64, String> {
     let st = core.settings();
     let folder = if st.arc_folder_root.is_empty() {
         String::new()
     } else {
-        std::path::Path::new(&st.arc_folder_root)
-            .join(naming::apply_template(
-                &st.arc_folder_format,
-                &naming::TokenValues {
-                    series: "",
-                    issue: "",
-                    year: None,
-                    volume: None,
-                    publisher,
-                    title: "",
-                    month: "",
-                    kind: "",
-                    arc: name,
-                    zero_pad: 0,
-                },
-            ))
-            .to_string_lossy()
-            .to_string()
+        std::path::Path::new(&st.arc_folder_root).join(naming::apply_template(&st.arc_folder_format, &naming::TokenValues { series: "", issue: "", year: None, volume: None, publisher, title: "", month: "", kind: "", arc: name, zero_pad: 0 })).to_string_lossy().to_string()
     };
     let id = core
         .db
@@ -464,16 +363,7 @@ pub fn create_arc(
 
 /// Loads an arc's reading order from ComicVine and links what the library already has.
 pub fn refresh_arc(core: &Core, job: &JobCtx, arc_id: i64) -> Result<String, String> {
-    let cvid: Option<String> = core
-        .db
-        .with(|c| {
-            c.query_row(
-                "SELECT comicvine_id FROM story_arcs WHERE id=?1",
-                [arc_id],
-                |r| r.get(0),
-            )
-        })
-        .map_err(|e| e.to_string())?;
+    let cvid: Option<String> = core.db.with(|c| c.query_row("SELECT comicvine_id FROM story_arcs WHERE id=?1", [arc_id], |r| r.get(0))).map_err(|e| e.to_string())?;
     let cvid = cvid.ok_or("This arc isn't linked to ComicVine")?;
     let cv = cv(core)?;
     let (name, publisher, issues) = cv.story_arc(&cvid)?;
@@ -506,13 +396,7 @@ pub fn refresh_arc(core: &Core, job: &JobCtx, arc_id: i64) -> Result<String, Str
 
 /// Matches arc entries to owned books (by ComicVine id or series name + number) and wants missing ones.
 pub fn link_arc(core: &Core, arc_id: i64) -> rusqlite::Result<()> {
-    let want_missing: bool = core.db.with(|c| {
-        c.query_row(
-            "SELECT want_missing FROM story_arcs WHERE id=?1",
-            [arc_id],
-            |r| r.get(0),
-        )
-    })?;
+    let want_missing: bool = core.db.with(|c| c.query_row("SELECT want_missing FROM story_arcs WHERE id=?1", [arc_id], |r| r.get(0)))?;
     let items = arc_issues(core, arc_id);
     let books: Vec<(i64, String, f64, Option<String>)> = core.db.with(|c| {
         let mut st = c.prepare("SELECT b.id, s.name, b.number_sort, b.comicvine_id FROM books b JOIN series s ON s.id=b.series_id WHERE b.deleted_at IS NULL AND b.missing=0")?;
@@ -543,30 +427,10 @@ pub fn link_arc(core: &Core, arc_id: i64) -> rusqlite::Result<()> {
 
 /// Turns an arc into a read list of the books the library owns, in arc order.
 pub fn arc_to_readlist(core: &Core, arc_id: i64) -> Result<i64, String> {
-    let name: String = core
-        .db
-        .with(|c| {
-            c.query_row("SELECT name FROM story_arcs WHERE id=?1", [arc_id], |r| {
-                r.get(0)
-            })
-        })
-        .map_err(|e| e.to_string())?;
-    let rl = match crate::repo::create_readlist(
-        &core.db,
-        &format!("{name} (arc)"),
-        "Story arc reading order",
-    ) {
+    let name: String = core.db.with(|c| c.query_row("SELECT name FROM story_arcs WHERE id=?1", [arc_id], |r| r.get(0))).map_err(|e| e.to_string())?;
+    let rl = match crate::repo::create_readlist(&core.db, &format!("{name} (arc)"), "Story arc reading order") {
         Ok(id) => id,
-        Err(_) => core
-            .db
-            .with(|c| {
-                c.query_row(
-                    "SELECT id FROM readlists WHERE name=?1",
-                    [format!("{name} (arc)")],
-                    |r| r.get(0),
-                )
-            })
-            .map_err(|e| e.to_string())?,
+        Err(_) => core.db.with(|c| c.query_row("SELECT id FROM readlists WHERE name=?1", [format!("{name} (arc)")], |r| r.get(0))).map_err(|e| e.to_string())?,
     };
     for it in arc_issues(core, arc_id) {
         if let Some(b) = it.book_id {
@@ -577,12 +441,7 @@ pub fn arc_to_readlist(core: &Core, arc_id: i64) -> Result<i64, String> {
 }
 
 /// Matches library series that have no ComicVine link, watches them and wants their missing issues.
-pub fn match_library(
-    core: &Core,
-    job: &JobCtx,
-    library_id: i64,
-    want_missing: bool,
-) -> Result<String, String> {
+pub fn match_library(core: &Core, job: &JobCtx, library_id: i64, want_missing: bool) -> Result<String, String> {
     let cv = cv(core)?;
     let rows: Vec<(i64, String, Option<i64>, String)> = core
         .db
@@ -605,13 +464,10 @@ pub fn match_library(
             }
         };
         let key = naming::match_key(name);
-        let best = results
-            .iter()
-            .filter(|v| naming::match_key(&v.name) == key)
-            .min_by_key(|v| match (v.start_year, year) {
-                (Some(a), Some(b)) => (a - b).abs(),
-                _ => 100,
-            });
+        let best = results.iter().filter(|v| naming::match_key(&v.name) == key).min_by_key(|v| match (v.start_year, year) {
+            (Some(a), Some(b)) => (a - b).abs(),
+            _ => 100,
+        });
         let Some(vol) = best else { continue };
         if let (Some(a), Some(b)) = (vol.start_year, year) {
             if (a - b).abs() > 1 {
@@ -619,30 +475,13 @@ pub fn match_library(
             }
         }
         core.db
-            .with(|c| {
-                c.execute(
-                    "UPDATE series SET comicvine_id=?2, monitored=1, updated_at=?3 WHERE id=?1",
-                    params![sid, vol.id, now()],
-                )
-            })
+            .with(|c| c.execute("UPDATE series SET comicvine_id=?2, monitored=1, updated_at=?3 WHERE id=?1", params![sid, vol.id, now()]))
             .map_err(|e| e.to_string())?;
         let _ = kind;
-        let _ = refresh_series(
-            core,
-            job,
-            *sid,
-            if want_missing {
-                WantMode::AllMissing
-            } else {
-                WantMode::Keep
-            },
-        );
+        let _ = refresh_series(core, job, *sid, if want_missing { WantMode::AllMissing } else { WantMode::Keep });
         matched += 1;
     }
-    Ok(format!(
-        "Matched {matched} of {} series to ComicVine",
-        rows.len()
-    ))
+    Ok(format!("Matched {matched} of {} series to ComicVine", rows.len()))
 }
 
 #[cfg(test)]

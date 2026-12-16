@@ -9,53 +9,16 @@ pub struct ComicInfo {
 
 /// Fields written in this order (the schema is order-sensitive for some readers).
 const ORDER: [&str; 40] = [
-    "Title",
-    "Series",
-    "Number",
-    "Count",
-    "Volume",
-    "AlternateSeries",
-    "AlternateNumber",
-    "StoryArc",
-    "StoryArcNumber",
-    "SeriesGroup",
-    "Summary",
-    "Notes",
-    "Year",
-    "Month",
-    "Day",
-    "Writer",
-    "Penciller",
-    "Inker",
-    "Colorist",
-    "Letterer",
-    "CoverArtist",
-    "Editor",
-    "Publisher",
-    "Imprint",
-    "Genre",
-    "Tags",
-    "Web",
-    "PageCount",
-    "LanguageISO",
-    "Format",
-    "BlackAndWhite",
-    "Manga",
-    "Characters",
-    "Teams",
-    "Locations",
-    "ScanInformation",
-    "AgeRating",
-    "GTIN",
-    "CommunityRating",
-    "Review",
+    "Title", "Series", "Number", "Count", "Volume", "AlternateSeries", "AlternateNumber", "StoryArc", "StoryArcNumber", "SeriesGroup",
+    "Summary", "Notes", "Year", "Month", "Day", "Writer", "Penciller", "Inker", "Colorist", "Letterer", "CoverArtist", "Editor",
+    "Publisher", "Imprint", "Genre", "Tags", "Web", "PageCount", "LanguageISO", "Format", "BlackAndWhite", "Manga", "Characters",
+    "Teams", "Locations", "ScanInformation", "AgeRating", "GTIN", "CommunityRating", "Review",
 ];
 
 impl ComicInfo {
     pub fn parse(xml: &str) -> Result<ComicInfo, String> {
         let xml = xml.trim_start_matches('\u{feff}');
-        let doc = roxmltree::Document::parse(xml)
-            .map_err(|e| format!("ComicInfo.xml isn't valid XML: {e}"))?;
+        let doc = roxmltree::Document::parse(xml).map_err(|e| format!("ComicInfo.xml isn't valid XML: {e}"))?;
         let root = doc.root_element();
         if !root.has_tag_name("ComicInfo") {
             return Err("Not a ComicInfo document".into());
@@ -135,11 +98,7 @@ impl ComicInfo {
 }
 
 pub fn xml_escape(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&apos;")
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
 }
 
 #[cfg(test)]

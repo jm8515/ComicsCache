@@ -36,23 +36,12 @@ impl Core {
             });
             crate::db::bump_version();
         });
-        Arc::new_cyclic(|me| Core {
-            db,
-            jobs,
-            data_dir,
-            settings: RwLock::new(settings),
-            server_status: Mutex::new(String::new()),
-            server_url: Mutex::new(None),
-            update_available: Mutex::new(None),
-            me: me.clone(),
-        })
+        Arc::new_cyclic(|me| Core { db, jobs, data_dir, settings: RwLock::new(settings), server_status: Mutex::new(String::new()), server_url: Mutex::new(None), update_available: Mutex::new(None), me: me.clone() })
     }
 
     /// An owned handle to this core (for work that outlives the caller's borrow).
     pub fn arc(&self) -> CoreRef {
-        self.me
-            .upgrade()
-            .expect("the core is alive while it is borrowed")
+        self.me.upgrade().expect("the core is alive while it is borrowed")
     }
 
     pub fn settings(&self) -> AppSettings {

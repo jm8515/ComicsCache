@@ -18,43 +18,14 @@ use indexers::Release;
 use rusqlite::{params, OptionalExtension};
 
 /// How well a release title fits an issue. None means "not this issue".
-pub fn score_release(
-    r: &Release,
-    series: &Series,
-    issue: &Issue,
-    min_mb: u32,
-    max_mb: u32,
-    prefer_torrent: bool,
-) -> Option<i64> {
-    let issue_year: Option<i64> = issue
-        .cover_date
-        .get(..4)
-        .and_then(|y| y.parse().ok())
-        .or(series.year);
-    score_for(
-        r,
-        &series.name,
-        issue.number_sort,
-        issue.is_annual,
-        issue_year,
-        min_mb,
-        max_mb,
-        prefer_torrent,
-    )
+pub fn score_release(r: &Release, series: &Series, issue: &Issue, min_mb: u32, max_mb: u32, prefer_torrent: bool) -> Option<i64> {
+    let issue_year: Option<i64> = issue.cover_date.get(..4).and_then(|y| y.parse().ok()).or(series.year);
+    score_for(r, &series.name, issue.number_sort, issue.is_annual, issue_year, min_mb, max_mb, prefer_torrent)
 }
 
 /// [`score_release`] for an issue given by its parts (a reading-list entry has no `Issue` row).
 #[allow(clippy::too_many_arguments)]
-pub fn score_for(
-    r: &Release,
-    series_name: &str,
-    number_sort: f64,
-    is_annual: bool,
-    issue_year: Option<i64>,
-    min_mb: u32,
-    max_mb: u32,
-    prefer_torrent: bool,
-) -> Option<i64> {
+pub fn score_for(r: &Release, series_name: &str, number_sort: f64, is_annual: bool, issue_year: Option<i64>, min_mb: u32, max_mb: u32, prefer_torrent: bool) -> Option<i64> {
     let p = naming::parse_filename(&format!("{}.x", r.title));
     let want = naming::match_key(series_name);
     let got = naming::match_key(&p.series);
@@ -98,32 +69,12 @@ pub fn score_for(
 }
 
 pub(crate) fn blocklisted(core: &Core, url: &str) -> bool {
-    core.db
-        .with(|c| {
-            c.query_row("SELECT 1 FROM blocklist WHERE url=?1", [url], |_| Ok(()))
-                .optional()
-        })
-        .ok()
-        .flatten()
-        .is_some()
+    core.db.with(|c| c.query_row("SELECT 1 FROM blocklist WHERE url=?1", [url], |_| Ok(())).optional()).ok().flatten().is_some()
 }
 
 pub fn issue_with_series(core: &Core, issue_id: i64) -> Option<(Issue, Series)> {
-    let issue = core
-        .db
-        .with(|c| {
-            c.query_row(
-                &format!("SELECT {} FROM issues i WHERE i.id=?1", Issue::COLS),
-                [issue_id],
-                Issue::from_row,
-            )
-            .optional()
-        })
-        .ok()
-        .flatten()?;
-    let series = crate::repo::series(&core.db, issue.series_id)
-        .ok()
-        .flatten()?;
+    let issue = core.db.with(|c| c.query_row(&format!("SELECT {} FROM issues i WHERE i.id=?1", Issue::COLS), [issue_id], Issue::from_row).optional()).ok().flatten()?;
+    let series = crate::repo::series(&core.db, issue.series_id).ok().flatten()?;
     Some((issue, series))
 }
 
@@ -131,10 +82,7 @@ pub fn issue_with_series(core: &Core, issue_id: i64) -> Option<(Issue, Series)> 
 pub fn search_issue(core: &Core, job: &JobCtx, issue_id: i64) -> Result<String, String> {
     let st = core.settings();
     let (issue, series) = issue_with_series(core, issue_id).ok_or("That issue no longer exists")?;
-    let ixs: Vec<_> = indexers::list(&core.db)
-        .into_iter()
-        .filter(|i| i.enabled)
-        .collect();
+    let ixs: Vec<_> = indexers::list(&core.db).into_iter().filter(|i| i.enabled).collect();
     if ixs.is_empty() {
         return Err("Add an indexer in Settings → Indexers first".into());
     }
@@ -158,14 +106,7 @@ pub fn search_issue(core: &Core, job: &JobCtx, issue_id: i64) -> Result<String, 
                         if blocklisted(core, &r.link) {
                             continue;
                         }
-                        if let Some(mut s) = score_release(
-                            &r,
-                            &series,
-                            &issue,
-                            st.min_release_size_mb,
-                            st.max_release_size_mb,
-                            st.prefer_torrent,
-                        ) {
+                        if let Some(mut s) = score_release(&r, &series, &issue, st.min_release_size_mb, st.max_release_size_mb, st.prefer_torrent) {
                             if r.kind == "ddl" {
                                 // Settings › Downloader › Direct-download host order.
                                 s += ddl::host_bonus(&r.link, &host_order);
@@ -187,11 +128,7 @@ pub fn search_issue(core: &Core, job: &JobCtx, issue_id: i64) -> Result<String, 
     let Some((_, best)) = candidates.into_iter().next() else {
         let mut msg = format!("No match found for {} #{}", series.name, issue.number);
         if !errors.is_empty() {
-            msg.push_str(&format!(
-                " ({} indexer errors: {})",
-                errors.len(),
-                errors.join("; ")
-            ));
+            msg.push_str(&format!(" ({} indexer errors: {})", errors.len(), errors.join("; ")));
         }
         return Ok(msg);
     };
@@ -206,11 +143,7 @@ pub fn snatch(core: &Core, issue: &Issue, series: &Series, r: &Release) -> Resul
 /// Sends a release to the right client and records it, for a watched issue or (None) for a book that
 /// belongs to no watched series, such as a reading-list entry. Those are filed into the library by
 /// their file name when they finish. Returns the download's id and a message.
-pub fn send_release(
-    core: &Core,
-    target: Option<(&Issue, &Series)>,
-    r: &Release,
-) -> Result<(i64, String), String> {
+pub fn send_release(core: &Core, target: Option<(&Issue, &Series)>, r: &Release) -> Result<(i64, String), String> {
     let db = &core.db;
     let issue_id = target.map(|t| t.0.id);
     let series_id = target.map(|t| t.1.id);
@@ -224,10 +157,7 @@ pub fn send_release(
         })
         .map_err(|e| e.to_string())?;
     let tag = format!("comicscache-{did}");
-    let clients: Vec<_> = clients::list(db)
-        .into_iter()
-        .filter(|c| c.enabled && clients::handles(&c.kind, &r.kind))
-        .collect();
+    let clients: Vec<_> = clients::list(db).into_iter().filter(|c| c.enabled && clients::handles(&c.kind, &r.kind)).collect();
     // Direct downloads go to a download manager (JDownloader) when one is set up; otherwise ComicsCache
     // fetches the file itself and post-processes it straight away.
     let fetch_here = r.kind == "ddl" && clients.is_empty();
@@ -239,23 +169,13 @@ pub fn send_release(
         torrent::add_release(core, &r.link).map(|reference| (None, reference))
     } else {
         match clients.first() {
-            None => Err(format!(
-                "No enabled download client can take {} releases",
-                r.kind
-            )),
-            Some(cl) => {
-                clients::add(cl, &r.title, &r.link, &tag).map(|reference| (Some(cl.id), reference))
-            }
+            None => Err(format!("No enabled download client can take {} releases", r.kind)),
+            Some(cl) => clients::add(cl, &r.title, &r.link, &tag).map(|reference| (Some(cl.id), reference)),
         }
     };
     match result {
         Ok((client_id, reference)) => {
-            let _ = db.with(|c| {
-                c.execute(
-                    "UPDATE downloads SET client_id=?2, client_ref=?3, updated_at=?4 WHERE id=?1",
-                    params![did, client_id, reference, now()],
-                )
-            });
+            let _ = db.with(|c| c.execute("UPDATE downloads SET client_id=?2, client_ref=?3, updated_at=?4 WHERE id=?1", params![did, client_id, reference, now()]));
             if let Some(iid) = issue_id {
                 let _ = crate::repo::set_issue_status(db, iid, "Snatched");
             }
@@ -263,25 +183,13 @@ pub fn send_release(
             crate::repo::add_history(db, "Snatched", series_id, issue_id, &msg);
             crate::notify::send(core, crate::notify::Event::Snatch, &msg);
             if fetch_here {
-                let _ = postprocess::process_path_with(
-                    core,
-                    &JobCtx::detached(),
-                    std::path::Path::new(&reference),
-                    issue_id,
-                    Some(did),
-                    issue_id.is_none(),
-                );
+                let _ = postprocess::process_path_with(core, &JobCtx::detached(), std::path::Path::new(&reference), issue_id, Some(did), issue_id.is_none());
             }
             bump_version();
             Ok((did, msg))
         }
         Err(e) => {
-            let _ = db.with(|c| {
-                c.execute(
-                    "UPDATE downloads SET status='Failed', message=?2, updated_at=?3 WHERE id=?1",
-                    params![did, e, now()],
-                )
-            });
+            let _ = db.with(|c| c.execute("UPDATE downloads SET status='Failed', message=?2, updated_at=?3 WHERE id=?1", params![did, e, now()]));
             bump_version();
             Err(e)
         }
@@ -296,10 +204,7 @@ fn fetch_direct(core: &Core, r: &Release) -> Result<String, String> {
     let url = ddl::resolve(&r.link)?;
     let bytes = crate::http::get_bytes(&url)?;
     if ddl::looks_like_web_page(&bytes) {
-        return Err(format!(
-            "{} sent a web page instead of a comic (the file may have been removed)",
-            ddl::host_of(&r.link)
-        ));
+        return Err(format!("{} sent a web page instead of a comic (the file may have been removed)", ddl::host_of(&r.link)));
     }
     let ext = if bytes.starts_with(b"Rar!") {
         "cbr"
@@ -308,10 +213,7 @@ fn fetch_direct(core: &Core, r: &Release) -> Result<String, String> {
     } else {
         "cbz"
     };
-    let p = dir.join(format!(
-        "{}.{ext}",
-        naming::sanitize_path_component(&r.title)
-    ));
+    let p = dir.join(format!("{}.{ext}", naming::sanitize_path_component(&r.title)));
     std::fs::write(&p, bytes).map_err(|e| e.to_string())?;
     Ok(p.to_string_lossy().to_string())
 }
@@ -337,10 +239,7 @@ pub fn search_wanted(core: &Core, job: &JobCtx) -> Result<String, String> {
             Err(e) => log::warn!(target: "comicscache::downloader", "{e}"),
         }
     }
-    Ok(format!(
-        "Searched {} wanted issues, snatched {snatched}",
-        ids.len()
-    ))
+    Ok(format!("Searched {} wanted issues, snatched {snatched}", ids.len()))
 }
 
 /// Reads every indexer's newest releases and grabs any that match wanted issues.
@@ -357,10 +256,7 @@ pub fn rss_check(core: &Core, job: &JobCtx) -> Result<String, String> {
     if wanted.is_empty() {
         return Ok("Nothing is wanted right now".into());
     }
-    let wanted: Vec<(Issue, Series)> = wanted
-        .into_iter()
-        .filter_map(|id| issue_with_series(core, id))
-        .collect();
+    let wanted: Vec<(Issue, Series)> = wanted.into_iter().filter_map(|id| issue_with_series(core, id)).collect();
     let mut snatched = 0;
     let mut seen = 0;
     for ix in indexers::list(&core.db).into_iter().filter(|i| i.enabled) {
@@ -379,26 +275,8 @@ pub fn rss_check(core: &Core, job: &JobCtx) -> Result<String, String> {
                 continue;
             }
             for (issue, series) in &wanted {
-                let still_wanted = core
-                    .db
-                    .with(|c| {
-                        c.query_row("SELECT status FROM issues WHERE id=?1", [issue.id], |r| {
-                            r.get::<_, String>(0)
-                        })
-                    })
-                    .map(|s| s == "Wanted")
-                    .unwrap_or(false);
-                if still_wanted
-                    && score_release(
-                        &r,
-                        series,
-                        issue,
-                        st.min_release_size_mb,
-                        st.max_release_size_mb,
-                        st.prefer_torrent,
-                    )
-                    .is_some()
-                {
+                let still_wanted = core.db.with(|c| c.query_row("SELECT status FROM issues WHERE id=?1", [issue.id], |r| r.get::<_, String>(0))).map(|s| s == "Wanted").unwrap_or(false);
+                if still_wanted && score_release(&r, series, issue, st.min_release_size_mb, st.max_release_size_mb, st.prefer_torrent).is_some() {
                     if snatch(core, issue, series, &r).is_ok() {
                         snatched += 1;
                     }
@@ -423,25 +301,14 @@ pub fn poll_downloads(core: &Core, job: &JobCtx) -> Result<String, String> {
     let mut done = 0;
     for (did, cid, reference, issue_id) in active {
         job.check()?;
-        let Some(cl) = clients.iter().find(|c| c.id == cid) else {
-            continue;
-        };
+        let Some(cl) = clients.iter().find(|c| c.id == cid) else { continue };
         match clients::status(cl, &reference) {
             Ok(clients::RemoteStatus::Completed(path)) => {
                 let _ = core.db.with(|c| c.execute("UPDATE downloads SET status='Completed', path=?2, updated_at=?3 WHERE id=?1", params![did, path.to_string_lossy(), now()]));
                 // A download with no issue (a reading-list entry) is filed by its file name.
-                match postprocess::process_path_with(
-                    core,
-                    job,
-                    &path,
-                    issue_id,
-                    Some(did),
-                    issue_id.is_none(),
-                ) {
+                match postprocess::process_path_with(core, job, &path, issue_id, Some(did), issue_id.is_none()) {
                     Ok(m) => log::info!(target: "comicscache::downloader", "{m}"),
-                    Err(e) => {
-                        log::warn!(target: "comicscache::downloader", "Post-processing failed: {e}")
-                    }
+                    Err(e) => log::warn!(target: "comicscache::downloader", "Post-processing failed: {e}"),
                 }
                 done += 1;
             }
@@ -468,28 +335,13 @@ pub fn poll_downloads(core: &Core, job: &JobCtx) -> Result<String, String> {
 pub fn handle_failure(core: &Core, download_id: i64, reason: &str) {
     let db = &core.db;
     let row: Option<(String, String, Option<i64>, Option<i64>)> = db
-        .with(|c| {
-            c.query_row(
-                "SELECT url,title,issue_id,series_id FROM downloads WHERE id=?1",
-                [download_id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-            )
-            .optional()
-        })
+        .with(|c| c.query_row("SELECT url,title,issue_id,series_id FROM downloads WHERE id=?1", [download_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional())
         .ok()
         .flatten();
-    let Some((url, title, issue_id, series_id)) = row else {
-        return;
-    };
+    let Some((url, title, issue_id, series_id)) = row else { return };
     let _ = db.with(|c| {
-        c.execute(
-            "UPDATE downloads SET status='Failed', message=?2, updated_at=?3 WHERE id=?1",
-            params![download_id, reason, now()],
-        )?;
-        c.execute(
-            "INSERT OR IGNORE INTO blocklist(url,title,reason,created_at) VALUES(?1,?2,?3,?4)",
-            params![url, title, reason, now()],
-        )
+        c.execute("UPDATE downloads SET status='Failed', message=?2, updated_at=?3 WHERE id=?1", params![download_id, reason, now()])?;
+        c.execute("INSERT OR IGNORE INTO blocklist(url,title,reason,created_at) VALUES(?1,?2,?3,?4)", params![url, title, reason, now()])
     });
     let msg = format!("Download failed: {title} ({reason})");
     crate::repo::add_history(db, "Failed", series_id, issue_id, &msg);
@@ -509,46 +361,20 @@ mod tests {
     use super::*;
 
     fn rel(title: &str) -> Release {
-        Release {
-            title: title.into(),
-            link: "x".into(),
-            size: 40_000_000,
-            kind: "nzb".into(),
-            ..Default::default()
-        }
+        Release { title: title.into(), link: "x".into(), size: 40_000_000, kind: "nzb".into(), ..Default::default() }
     }
 
     #[test]
     fn scoring_matches_only_the_right_issue() {
-        let s = Series {
-            name: "Saga".into(),
-            year: Some(2012),
-            ..Default::default()
-        };
-        let i = Issue {
-            id: 1,
-            series_id: 1,
-            comicvine_id: None,
-            number: "54".into(),
-            number_sort: 54.0,
-            title: String::new(),
-            store_date: String::new(),
-            cover_date: "2018-07-01".into(),
-            status: "Wanted".into(),
-            book_id: None,
-            is_annual: false,
-        };
+        let s = Series { name: "Saga".into(), year: Some(2012), ..Default::default() };
+        let i = Issue { id: 1, series_id: 1, comicvine_id: None, number: "54".into(), number_sort: 54.0, title: String::new(), store_date: String::new(), cover_date: "2018-07-01".into(), status: "Wanted".into(), book_id: None, is_annual: false };
         assert!(score_release(&rel("Saga 054 (2018) (Digital)"), &s, &i, 0, 0, false).is_some());
         assert!(score_release(&rel("Saga 055 (2018)"), &s, &i, 0, 0, false).is_none());
         assert!(score_release(&rel("Saga Annual 054 (2018)"), &s, &i, 0, 0, false).is_none());
         assert!(score_release(&rel("Saga 054 (1999)"), &s, &i, 0, 0, false).is_none());
         assert!(score_release(&rel("Sagas 054 (2018)"), &s, &i, 0, 0, false).is_none());
-        assert!(
-            score_release(&rel("Saga 054 (2018)"), &s, &i, 100, 0, false).is_none(),
-            "too small"
-        );
-        let digital =
-            score_release(&rel("Saga 054 (2018) (Digital)"), &s, &i, 0, 0, false).unwrap();
+        assert!(score_release(&rel("Saga 054 (2018)"), &s, &i, 100, 0, false).is_none(), "too small");
+        let digital = score_release(&rel("Saga 054 (2018) (Digital)"), &s, &i, 0, 0, false).unwrap();
         let plain = score_release(&rel("Saga 054"), &s, &i, 0, 0, false).unwrap();
         assert!(digital > plain);
     }

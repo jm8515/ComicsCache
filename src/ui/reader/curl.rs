@@ -65,20 +65,10 @@ pub fn drag_point(progress: f32, w: f32, h: f32, grab: f32) -> ((f32, f32), (f32
     let p = progress.clamp(0.0, 1.0);
     let grab = grab.clamp(0.0, h);
     let middle = h <= 0.0 || (grab / h - 0.5).abs() < 0.15;
-    let cy = if middle {
-        grab
-    } else if grab > h / 2.0 {
-        h
-    } else {
-        0.0
-    };
+    let cy = if middle { grab } else if grab > h / 2.0 { h } else { 0.0 };
     let lift = (3.0 * p).min(3.0 * (1.0 - p)).min(1.0);
     let mut d = (w - 2.0 * w * p, cy + (grab - cy) * lift);
-    for (ax, ay, len) in [
-        (0.0, cy, w),
-        (0.0, 0.0, (w * w + cy * cy).sqrt()),
-        (0.0, h, (w * w + (h - cy) * (h - cy)).sqrt()),
-    ] {
+    for (ax, ay, len) in [(0.0, cy, w), (0.0, 0.0, (w * w + cy * cy).sqrt()), (0.0, h, (w * w + (h - cy) * (h - cy)).sqrt())] {
         let (vx, vy) = (d.0 - ax, d.1 - ay);
         let dist = (vx * vx + vy * vy).sqrt();
         if dist > len && dist > 0.0 {
@@ -101,13 +91,7 @@ pub fn fold(progress: f32, w: f32, h: f32, grab: f32) -> Option<Fold> {
     let r = (len / 6.0).min(w * 0.085).max(0.01);
     // Far enough back from the corner that, wrapped over the bend, the corner lands where it's held.
     let a = (len + PI * r) / 2.0;
-    Some(Fold {
-        px: cx - dx * a,
-        py: cy - dy * a,
-        dx,
-        dy,
-        r,
-    })
+    Some(Fold { px: cx - dx * a, py: cy - dy * a, dx, dy, r })
 }
 
 /// Where the point (x, y) of the page goes when it's curled along `f`: the part before the fold stays
@@ -115,32 +99,15 @@ pub fn fold(progress: f32, w: f32, h: f32, grab: f32) -> Option<Fold> {
 pub fn curl_point(f: &Fold, x: f32, y: f32) -> Point {
     let s = (x - f.px) * f.dx + (y - f.py) * f.dy;
     if s <= 0.0 {
-        return Point {
-            x,
-            y,
-            z: 0.0,
-            back: false,
-            light: 1.0,
-        };
+        return Point { x, y, z: 0.0, back: false, light: 1.0 };
     }
     let (s2, z, back, light) = if s < PI * f.r {
         let th = s / f.r;
-        (
-            f.r * th.sin(),
-            f.r * (1.0 - th.cos()),
-            th > PI / 2.0,
-            0.62 + 0.38 * th.cos().abs(),
-        )
+        (f.r * th.sin(), f.r * (1.0 - th.cos()), th > PI / 2.0, 0.62 + 0.38 * th.cos().abs())
     } else {
         (PI * f.r - s, 2.0 * f.r, true, 1.0)
     };
-    Point {
-        x: x + f.dx * (s2 - s),
-        y: y + f.dy * (s2 - s),
-        z,
-        back,
-        light,
-    }
+    Point { x: x + f.dx * (s2 - s), y: y + f.dy * (s2 - s), z, back, light }
 }
 
 /// Where the point (x, y) goes when the page swings on its spine like a card, `progress` 0 flat … 1 over,
@@ -151,13 +118,7 @@ pub fn flip_point(progress: f32, w: f32, h: f32, x: f32, y: f32) -> Point {
     let z = x * s;
     let eye = 2.5 * w.max(h);
     let k = eye / (eye - z);
-    Point {
-        x: x * c * k,
-        y: h / 2.0 + (y - h / 2.0) * k,
-        z,
-        back: c < 0.0,
-        light: 0.6 + 0.4 * c.abs(),
-    }
+    Point { x: x * c * k, y: h / 2.0 + (y - h / 2.0) * k, z, back: c < 0.0, light: 0.6 + 0.4 * c.abs() }
 }
 
 /// How far a held page has turned: dragging a whole page width towards the spine turns it over. `along`
@@ -165,21 +126,13 @@ pub fn flip_point(progress: f32, w: f32, h: f32, x: f32, y: f32) -> Point {
 /// the flat page (true) or of the page already turned over, being pulled back (false).
 pub fn held_progress(along: f32, w: f32, forward: bool) -> f32 {
     let moved = if w > 0.0 { along / w } else { 0.0 };
-    if forward {
-        moved.clamp(0.0, 1.0)
-    } else {
-        (1.0 + moved).clamp(0.0, 1.0)
-    }
+    if forward { moved.clamp(0.0, 1.0) } else { (1.0 + moved).clamp(0.0, 1.0) }
 }
 
 /// Where a page let go of settles: over if it was dragged a little way from where it started.
 pub fn settle(progress: f32, forward: bool) -> f32 {
     if forward {
-        if progress > 0.2 {
-            1.0
-        } else {
-            0.0
-        }
+        if progress > 0.2 { 1.0 } else { 0.0 }
     } else if progress < 0.8 {
         0.0
     } else {
@@ -224,18 +177,11 @@ mod tests {
         let f = fold(0.5, W, H, H * 0.92).unwrap();
         let corner = curl_point(&f, W, H);
         assert!(corner.back, "the corner shows the back of the paper");
-        assert!(
-            corner.x < W * 0.6,
-            "the corner has moved towards the spine: {corner:?}"
-        );
+        assert!(corner.x < W * 0.6, "the corner has moved towards the spine: {corner:?}");
         for j in 0..=18 {
             let y = H * j as f32 / 18.0;
             let p = curl_point(&f, 0.0, y);
-            assert_eq!(
-                (p.x, p.y, p.back),
-                (0.0, y, false),
-                "the bound edge never moves"
-            );
+            assert_eq!((p.x, p.y, p.back), (0.0, y, false), "the bound edge never moves");
         }
     }
 
@@ -245,10 +191,7 @@ mod tests {
             let f = fold(1.0, W, H, grab).unwrap();
             grid(|x, y| {
                 let p = curl_point(&f, x, y);
-                assert!(
-                    p.x <= 0.5,
-                    "({x}, {y}) still shows at {p:?} (held at {grab})"
-                );
+                assert!(p.x <= 0.5, "({x}, {y}) still shows at {p:?} (held at {grab})");
             });
         }
     }
@@ -285,10 +228,7 @@ mod tests {
         assert_eq!(flip_point(0.25, W, H, 0.0, H / 2.0).x, 0.0);
         assert!(flip_point(0.75, W, H, W, H / 2.0).back);
         let over = flip_point(1.0, W, H, W, 0.0);
-        assert!(
-            (over.x + W).abs() < 0.5 && (over.y).abs() < 0.5,
-            "lies flat on the other side: {over:?}"
-        );
+        assert!((over.x + W).abs() < 0.5 && (over.y).abs() < 0.5, "lies flat on the other side: {over:?}");
     }
 
     #[test]

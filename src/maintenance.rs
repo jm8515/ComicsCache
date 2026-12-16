@@ -37,14 +37,10 @@ pub fn trash_file(core: &Core, path: &Path, library_id: Option<i64>) -> Result<i
     let dir = trash_dir_for(core, path);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-    let dest = dir.join(format!(
-        "{stamp}-{}",
-        path.file_name().unwrap_or_default().to_string_lossy()
-    ));
+    let dest = dir.join(format!("{stamp}-{}", path.file_name().unwrap_or_default().to_string_lossy()));
     let size = std::fs::metadata(path).map(|m| m.len() as i64).unwrap_or(0);
     if std::fs::rename(path, &dest).is_err() {
-        std::fs::copy(path, &dest)
-            .map_err(|e| format!("Couldn't move {} to the trash: {e}", path.display()))?;
+        std::fs::copy(path, &dest).map_err(|e| format!("Couldn't move {} to the trash: {e}", path.display()))?;
         std::fs::remove_file(path).map_err(|e| e.to_string())?;
     }
     core.db
@@ -91,20 +87,8 @@ pub struct TrashItem {
 pub fn trash_items(core: &Core) -> Vec<TrashItem> {
     core.db
         .with(|c| {
-            let mut st = c.prepare(
-                "SELECT id,original_path,trash_path,size,deleted_at FROM trash ORDER BY id DESC",
-            )?;
-            let v = st
-                .query_map([], |r| {
-                    Ok(TrashItem {
-                        id: r.get(0)?,
-                        original_path: r.get(1)?,
-                        trash_path: r.get(2)?,
-                        size: r.get(3)?,
-                        deleted_at: r.get(4)?,
-                    })
-                })?
-                .collect::<Result<_, _>>()?;
+            let mut st = c.prepare("SELECT id,original_path,trash_path,size,deleted_at FROM trash ORDER BY id DESC")?;
+            let v = st.query_map([], |r| Ok(TrashItem { id: r.get(0)?, original_path: r.get(1)?, trash_path: r.get(2)?, size: r.get(3)?, deleted_at: r.get(4)? }))?.collect::<Result<_, _>>()?;
             Ok(v)
         })
         .unwrap_or_default()
@@ -114,9 +98,7 @@ pub fn missing_books(core: &Core) -> Vec<(i64, String)> {
     core.db
         .with(|c| {
             let mut st = c.prepare("SELECT id,path FROM books WHERE missing=1 ORDER BY path")?;
-            let v = st
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-                .collect::<Result<_, _>>()?;
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
             Ok(v)
         })
         .unwrap_or_default()
@@ -124,16 +106,10 @@ pub fn missing_books(core: &Core) -> Vec<(i64, String)> {
 
 /// Puts a trashed file back where it was and rescans its folder.
 pub fn restore(core: &Core, trash_id: i64) -> Result<String, String> {
-    let item = trash_items(core)
-        .into_iter()
-        .find(|t| t.id == trash_id)
-        .ok_or("That item is no longer in the trash")?;
+    let item = trash_items(core).into_iter().find(|t| t.id == trash_id).ok_or("That item is no longer in the trash")?;
     let orig = PathBuf::from(&item.original_path);
     if orig.exists() {
-        return Err(format!(
-            "{} already exists; move it away first",
-            orig.display()
-        ));
+        return Err(format!("{} already exists; move it away first", orig.display()));
     }
     if let Some(parent) = orig.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -146,25 +122,11 @@ pub fn restore(core: &Core, trash_id: i64) -> Result<String, String> {
         .tx(|c| {
             c.execute("DELETE FROM trash WHERE id=?1", [trash_id])?;
             // Un-delete the book record when it still exists so progress is kept.
-            c.execute(
-                "UPDATE books SET deleted_at=NULL, missing=0 WHERE path=?1",
-                [&item.original_path],
-            )?;
+            c.execute("UPDATE books SET deleted_at=NULL, missing=0 WHERE path=?1", [&item.original_path])?;
             Ok(())
         })
         .map_err(|e| e.to_string())?;
-    let lib: Option<i64> = core
-        .db
-        .with(|c| {
-            c.query_row(
-                "SELECT library_id FROM books WHERE path=?1",
-                [&item.original_path],
-                |r| r.get(0),
-            )
-            .optional()
-        })
-        .ok()
-        .flatten();
+    let lib: Option<i64> = core.db.with(|c| c.query_row("SELECT library_id FROM books WHERE path=?1", [&item.original_path], |r| r.get(0)).optional()).ok().flatten();
     if let (Some(lib), Some(folder)) = (lib, orig.parent()) {
         let _ = crate::scanner::scan_library(core, &JobCtx::detached(), lib, Some(folder));
     }
@@ -178,19 +140,13 @@ pub fn empty_trash(core: &Core) -> Result<String, String> {
     let mut n = 0;
     for t in &items {
         if std::fs::remove_file(&t.trash_path).is_ok() || !Path::new(&t.trash_path).exists() {
-            let _ = core
-                .db
-                .with(|c| c.execute("DELETE FROM trash WHERE id=?1", [t.id]));
+            let _ = core.db.with(|c| c.execute("DELETE FROM trash WHERE id=?1", [t.id]));
             n += 1;
         }
     }
-    let _ = core
-        .db
-        .with(|c| c.execute("DELETE FROM books WHERE deleted_at IS NOT NULL", []));
+    let _ = core.db.with(|c| c.execute("DELETE FROM books WHERE deleted_at IS NOT NULL", []));
     let forgotten = crate::scanner::forget_missing(core, None).map_err(|e| e.to_string())?;
-    Ok(format!(
-        "Deleted {n} trashed files and forgot {forgotten} missing books"
-    ))
+    Ok(format!("Deleted {n} trashed files and forgot {forgotten} missing books"))
 }
 
 // ------------------------------------------------------------------ backup, export, import
@@ -199,23 +155,17 @@ pub fn backup_database(core: &Core, dest: &Path) -> Result<String, String> {
     if dest.exists() {
         std::fs::remove_file(dest).map_err(|e| e.to_string())?;
     }
-    core.db
-        .with(|c| c.execute("VACUUM INTO ?1", [dest.to_string_lossy()]))
-        .map_err(|e| format!("Backup failed: {e}"))?;
+    core.db.with(|c| c.execute("VACUUM INTO ?1", [dest.to_string_lossy()])).map_err(|e| format!("Backup failed: {e}"))?;
     Ok(format!("Saved a backup to {}", dest.display()))
 }
 
 pub fn default_backup_path(core: &Core) -> PathBuf {
-    core.data_dir.join("backups").join(format!(
-        "comicscache-{}.db",
-        chrono::Local::now().format("%Y%m%d-%H%M%S")
-    ))
+    core.data_dir.join("backups").join(format!("comicscache-{}.db", chrono::Local::now().format("%Y%m%d-%H%M%S")))
 }
 
 /// Stages a backup to replace the current database on the next start.
 pub fn stage_restore(core: &Core, backup: &Path) -> Result<String, String> {
-    let c = rusqlite::Connection::open(backup)
-        .map_err(|e| format!("That file isn't a ComicsCache backup: {e}"))?;
+    let c = rusqlite::Connection::open(backup).map_err(|e| format!("That file isn't a ComicsCache backup: {e}"))?;
     let ok: Result<i64, _> = c.query_row("SELECT COUNT(*) FROM libraries", [], |r| r.get(0));
     if ok.is_err() {
         return Err("That file isn't a ComicsCache backup".into());
@@ -232,13 +182,7 @@ pub fn apply_pending_restore(data_dir: &Path) -> Option<String> {
         return None;
     }
     let db = data_dir.join(crate::legacy::DB_FILE);
-    let _ = std::fs::rename(
-        &db,
-        data_dir.join(format!(
-            "comicscache-before-restore-{}.db",
-            chrono::Local::now().format("%Y%m%d-%H%M%S")
-        )),
-    );
+    let _ = std::fs::rename(&db, data_dir.join(format!("comicscache-before-restore-{}.db", chrono::Local::now().format("%Y%m%d-%H%M%S"))));
     let _ = std::fs::remove_file(data_dir.join("comicscache.db-wal"));
     let _ = std::fs::remove_file(data_dir.join("comicscache.db-shm"));
     std::fs::rename(&pending, &db).ok()?;
@@ -302,34 +246,20 @@ pub fn export_json(core: &Core, dest: &Path) -> Result<String, String> {
 /// Imports reading progress, collections and read lists from an export, matching books by path.
 pub fn import_json(core: &Core, src: &Path) -> Result<String, String> {
     let raw = std::fs::read_to_string(src).map_err(|e| e.to_string())?;
-    let v: serde_json::Value =
-        serde_json::from_str(&raw).map_err(|e| format!("That isn't a ComicsCache export: {e}"))?;
+    let v: serde_json::Value = serde_json::from_str(&raw).map_err(|e| format!("That isn't a ComicsCache export: {e}"))?;
     let book_by_path: HashMap<String, i64> = core
         .db
         .with(|c| {
             let mut st = c.prepare("SELECT path,id FROM books")?;
-            let m = st
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-                .collect::<Result<_, _>>()?;
+            let m = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
             Ok(m)
         })
         .map_err(|e| e.to_string())?;
     let mut progress = 0;
     for p in v["read_progress"].as_array().cloned().unwrap_or_default() {
-        if let (Some(uid), Some(bid)) = (
-            p["user_id"].as_i64(),
-            p["path"].as_str().and_then(|x| book_by_path.get(x)),
-        ) {
+        if let (Some(uid), Some(bid)) = (p["user_id"].as_i64(), p["path"].as_str().and_then(|x| book_by_path.get(x))) {
             if crate::auth::get_user(&core.db, uid).is_some() {
-                let _ = crate::repo::set_progress(
-                    &core.db,
-                    uid,
-                    *bid,
-                    p["page"].as_i64().unwrap_or(0),
-                    p["completed"].as_i64().unwrap_or(0) == 1,
-                    p["locator"].as_str().unwrap_or(""),
-                    "import",
-                );
+                let _ = crate::repo::set_progress(&core.db, uid, *bid, p["page"].as_i64().unwrap_or(0), p["completed"].as_i64().unwrap_or(0) == 1, p["locator"].as_str().unwrap_or(""), "import");
                 progress += 1;
             }
         }
@@ -337,33 +267,19 @@ pub fn import_json(core: &Core, src: &Path) -> Result<String, String> {
     let mut lists = 0;
     for r in v["readlists"].as_array().cloned().unwrap_or_default() {
         let name = r["name"].as_str().unwrap_or("Imported");
-        let Some(bid) = r["path"].as_str().and_then(|x| book_by_path.get(x)) else {
-            continue;
-        };
-        let rl = crate::repo::create_readlist(&core.db, name, "").or_else(|_| {
-            core.db
-                .with(|c| {
-                    c.query_row("SELECT id FROM readlists WHERE name=?1", [name], |r| {
-                        r.get(0)
-                    })
-                })
-                .map_err(|e| e.to_string())
-        })?;
+        let Some(bid) = r["path"].as_str().and_then(|x| book_by_path.get(x)) else { continue };
+        let rl = crate::repo::create_readlist(&core.db, name, "").or_else(|_| core.db.with(|c| c.query_row("SELECT id FROM readlists WHERE name=?1", [name], |r| r.get(0))).map_err(|e| e.to_string()))?;
         let _ = crate::repo::add_to_readlist(&core.db, rl, *bid);
         lists += 1;
     }
-    Ok(format!(
-        "Imported {progress} reading positions and {lists} read-list entries"
-    ))
+    Ok(format!("Imported {progress} reading positions and {lists} read-list entries"))
 }
 
 // ------------------------------------------------------------------ diagnostics and updates
 
 pub fn system_info(core: &Core) -> serde_json::Value {
     let st = crate::repo::stats(&core.db);
-    let db_size = std::fs::metadata(&core.db.path)
-        .map(|m| m.len())
-        .unwrap_or(0);
+    let db_size = std::fs::metadata(&core.db.path).map(|m| m.len()).unwrap_or(0);
     serde_json::json!({
         "version": env!("CARGO_PKG_VERSION"),
         "os": std::env::consts::OS,
@@ -386,39 +302,22 @@ pub fn system_info(core: &Core) -> serde_json::Value {
 pub fn diagnostic_bundle(core: &Core, dest: &Path) -> Result<String, String> {
     let f = std::fs::File::create(dest).map_err(|e| e.to_string())?;
     let mut z = zip::ZipWriter::new(f);
-    let opt = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated);
+    let opt = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     let mut put = |name: &str, data: &str| -> Result<(), String> {
         z.start_file(name, opt).map_err(|e| e.to_string())?;
         z.write_all(data.as_bytes()).map_err(|e| e.to_string())
     };
-    put(
-        "settings.json",
-        &serde_json::to_string_pretty(&core.settings().sanitized()).unwrap(),
-    )?;
-    put(
-        "system.json",
-        &serde_json::to_string_pretty(&system_info(core)).unwrap(),
-    )?;
-    let libs: Vec<serde_json::Value> = crate::repo::libraries(&core.db)
-        .iter()
-        .map(|l| serde_json::json!({"id": l.id, "settings": l.settings}))
-        .collect();
-    put(
-        "libraries.json",
-        &serde_json::to_string_pretty(&libs).unwrap(),
-    )?;
+    put("settings.json", &serde_json::to_string_pretty(&core.settings().sanitized()).unwrap())?;
+    put("system.json", &serde_json::to_string_pretty(&system_info(core)).unwrap())?;
+    let libs: Vec<serde_json::Value> = crate::repo::libraries(&core.db).iter().map(|l| serde_json::json!({"id": l.id, "settings": l.settings})).collect();
+    put("libraries.json", &serde_json::to_string_pretty(&libs).unwrap())?;
     put("jobs.json", &serde_json::to_string_pretty(&table_json(core, "SELECT kind,title,status,started_at,finished_at,message FROM job_log ORDER BY id DESC LIMIT 300")).unwrap())?;
     if let Some(dir) = crate::logging::log_dir() {
         for i in ["", ".1"] {
             let p = dir.join(format!("comicscache{i}.log"));
             if let Ok(text) = std::fs::read_to_string(&p) {
                 // Logs are redacted when written; run them through again in case of older lines.
-                let red: String = text
-                    .lines()
-                    .map(crate::logging::redact)
-                    .collect::<Vec<_>>()
-                    .join("\n");
+                let red: String = text.lines().map(crate::logging::redact).collect::<Vec<_>>().join("\n");
                 put(&format!("logs/comicscache{i}.log"), &red)?;
             }
         }
@@ -428,11 +327,7 @@ pub fn diagnostic_bundle(core: &Core, dest: &Path) -> Result<String, String> {
 }
 
 fn version_tuple(v: &str) -> Vec<u64> {
-    v.trim_start_matches('v')
-        .split(['.', '-'])
-        .take(3)
-        .map(|x| x.parse().unwrap_or(0))
-        .collect()
+    v.trim_start_matches('v').split(['.', '-']).take(3).map(|x| x.parse().unwrap_or(0)).collect()
 }
 
 pub fn is_newer(remote: &str, local: &str) -> bool {
@@ -452,10 +347,7 @@ pub fn store_package(flatpak_id: Option<&str>, snap: Option<&str>) -> Option<&'s
 }
 
 pub fn check_for_update(core: &Core) -> Result<String, String> {
-    let (flatpak, snap) = (
-        std::env::var("FLATPAK_ID").ok(),
-        std::env::var("SNAP_NAME").ok(),
-    );
+    let (flatpak, snap) = (std::env::var("FLATPAK_ID").ok(), std::env::var("SNAP_NAME").ok());
     if let Some(store) = store_package(flatpak.as_deref(), snap.as_deref()) {
         *core.update_available.lock().unwrap() = None;
         return Ok(format!("Updates come from {store}"));
@@ -500,22 +392,12 @@ pub fn find_duplicate_files(core: &Core, job: &JobCtx) -> Result<Vec<DuplicateGr
     for (n, (id, path, size)) in rows.iter().enumerate() {
         job.check()?;
         job.progress(n, rows.len());
-        let Ok(h) = crate::scanner::full_hash(Path::new(path)) else {
-            continue;
-        };
-        let g = by_hash.entry(h.clone()).or_insert(DuplicateGroup {
-            hash: h,
-            book_ids: vec![],
-            paths: vec![],
-            size: *size,
-        });
+        let Ok(h) = crate::scanner::full_hash(Path::new(path)) else { continue };
+        let g = by_hash.entry(h.clone()).or_insert(DuplicateGroup { hash: h, book_ids: vec![], paths: vec![], size: *size });
         g.book_ids.push(*id);
         g.paths.push(path.clone());
     }
-    let mut groups: Vec<DuplicateGroup> = by_hash
-        .into_values()
-        .filter(|g| g.book_ids.len() > 1)
-        .collect();
+    let mut groups: Vec<DuplicateGroup> = by_hash.into_values().filter(|g| g.book_ids.len() > 1).collect();
     groups.sort_by(|a, b| b.size.cmp(&a.size));
     Ok(groups)
 }
@@ -531,31 +413,19 @@ pub fn hash_pages(core: &Core, job: &JobCtx, only_missing: bool) -> Result<Strin
         .db
         .with(|c| {
             let mut st = c.prepare(sql)?;
-            let v = st
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-                .collect::<Result<_, _>>()?;
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
             Ok(v)
         })
         .map_err(|e| e.to_string())?;
     for (n, (id, path, fmt)) in books.iter().enumerate() {
         job.check()?;
         job.progress(n, books.len());
-        let Ok(mut src) = formats::open_as(
-            Path::new(path),
-            Format::from_str(fmt).unwrap_or(Format::Cbz),
-        ) else {
-            continue;
-        };
+        let Ok(mut src) = formats::open_as(Path::new(path), Format::from_str(fmt).unwrap_or(Format::Cbz)) else { continue };
         let names: Vec<String> = src.pages().iter().map(|p| p.name.clone()).collect();
         let mut rows = Vec::new();
         for (i, name) in names.iter().enumerate() {
             if let Ok(bytes) = src.page(i) {
-                rows.push((
-                    i as i64,
-                    name.clone(),
-                    crate::auth::sha256_hex(&bytes),
-                    bytes.len() as i64,
-                ));
+                rows.push((i as i64, name.clone(), crate::auth::sha256_hex(&bytes), bytes.len() as i64));
             }
         }
         core.db
@@ -601,9 +471,7 @@ pub fn remove_duplicate_page(core: &Core, job: &JobCtx, hash: &str) -> Result<St
         .db
         .with(|c| {
             let mut st = c.prepare("SELECT DISTINCT book_id FROM pages WHERE hash=?1")?;
-            let v = st
-                .query_map([hash], |r| r.get(0))?
-                .collect::<Result<_, _>>()?;
+            let v = st.query_map([hash], |r| r.get(0))?.collect::<Result<_, _>>()?;
             Ok(v)
         })
         .map_err(|e| e.to_string())?;
@@ -611,20 +479,13 @@ pub fn remove_duplicate_page(core: &Core, job: &JobCtx, hash: &str) -> Result<St
     for (i, bid) in books.iter().enumerate() {
         job.check()?;
         job.progress(i, books.len());
-        let Some(b) = crate::repo::book(&core.db, *bid) else {
-            continue;
-        };
+        let Some(b) = crate::repo::book(&core.db, *bid) else { continue };
         let path = PathBuf::from(&b.path);
         let mut src = formats::open(&path)?;
-        let ci = src
-            .entry("ComicInfo.xml")
-            .map(|x| String::from_utf8_lossy(&x).to_string());
+        let ci = src.entry("ComicInfo.xml").map(|x| String::from_utf8_lossy(&x).to_string());
         let pages = formats::all_pages(src.as_mut())?;
         drop(src);
-        let kept: Vec<(String, Vec<u8>)> = pages
-            .into_iter()
-            .filter(|(_, d)| crate::auth::sha256_hex(d) != hash)
-            .collect();
+        let kept: Vec<(String, Vec<u8>)> = pages.into_iter().filter(|(_, d)| crate::auth::sha256_hex(d) != hash).collect();
         if kept.is_empty() {
             continue;
         }
@@ -640,9 +501,7 @@ pub fn remove_duplicate_page(core: &Core, job: &JobCtx, hash: &str) -> Result<St
         n += 1;
     }
     bump_version();
-    Ok(format!(
-        "Removed the page from {n} books (originals are in the trash)"
-    ))
+    Ok(format!("Removed the page from {n} books (originals are in the trash)"))
 }
 
 // ------------------------------------------------------------------ conversions and tagging
@@ -656,9 +515,7 @@ pub fn convert_book_to_cbz(core: &Core, book_id: i64) -> Result<String, String> 
         return Ok(format!("{} isn't a RAR archive", b.file_name));
     }
     let mut src = formats::open_as(&path, Format::Cbr)?;
-    let ci = src
-        .entry("ComicInfo.xml")
-        .map(|x| String::from_utf8_lossy(&x).to_string());
+    let ci = src.entry("ComicInfo.xml").map(|x| String::from_utf8_lossy(&x).to_string());
     let pages = formats::all_pages(src.as_mut())?;
     drop(src);
     let dest = path.with_extension("cbz");
@@ -669,9 +526,7 @@ pub fn convert_book_to_cbz(core: &Core, book_id: i64) -> Result<String, String> 
     formats::write_cbz(&tmp, &pages, ci.as_deref())?;
     trash_file(core, &path, Some(b.library_id))?;
     std::fs::rename(&tmp, &dest).map_err(|e| e.to_string())?;
-    let size = std::fs::metadata(&dest)
-        .map(|m| m.len() as i64)
-        .unwrap_or(0);
+    let size = std::fs::metadata(&dest).map(|m| m.len() as i64).unwrap_or(0);
     core.db
         .with(|c| c.execute("UPDATE books SET path=?2, file_name=?3, format='cbz', size=?4, mtime=0, updated_at=?5 WHERE id=?1", params![book_id, dest.to_string_lossy(), dest.file_name().unwrap_or_default().to_string_lossy(), size, now()]))
         .map_err(|e| e.to_string())?;
@@ -679,11 +534,7 @@ pub fn convert_book_to_cbz(core: &Core, book_id: i64) -> Result<String, String> 
     Ok(format!("Converted {} to CBZ", b.file_name))
 }
 
-pub fn convert_library_to_cbz(
-    core: &Core,
-    job: &JobCtx,
-    library_id: Option<i64>,
-) -> Result<String, String> {
+pub fn convert_library_to_cbz(core: &Core, job: &JobCtx, library_id: Option<i64>) -> Result<String, String> {
     require_file_changes(core)?;
     let ids: Vec<i64> = core
         .db
@@ -706,11 +557,7 @@ pub fn convert_library_to_cbz(
 }
 
 /// Renames files whose extension doesn't match their real format (e.g. a ZIP named .cbr).
-pub fn fix_extensions(
-    core: &Core,
-    job: &JobCtx,
-    library_id: Option<i64>,
-) -> Result<String, String> {
+pub fn fix_extensions(core: &Core, job: &JobCtx, library_id: Option<i64>) -> Result<String, String> {
     require_file_changes(core)?;
     let rows: Vec<(i64, String)> = core
         .db
@@ -725,19 +572,10 @@ pub fn fix_extensions(
         job.check()?;
         job.progress(n, rows.len());
         let p = PathBuf::from(path);
-        let (Some(real), by_ext) = (formats::sniff(&p), Format::from_extension(&p)) else {
-            continue;
-        };
-        let ext = p
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase();
+        let (Some(real), by_ext) = (formats::sniff(&p), Format::from_extension(&p)) else { continue };
+        let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
         // .zip and .rar are fine as they are; only fix comic extensions that lie.
-        if by_ext == Some(real)
-            || (ext == "zip" && real == Format::Cbz)
-            || (ext == "rar" && real == Format::Cbr)
-        {
+        if by_ext == Some(real) || (ext == "zip" && real == Format::Cbz) || (ext == "rar" && real == Format::Cbr) {
             continue;
         }
         let new_path = p.with_extension(real.proper_extension());
@@ -745,17 +583,7 @@ pub fn fix_extensions(
             continue;
         }
         if std::fs::rename(&p, &new_path).is_ok() {
-            let _ = core.db.with(|c| {
-                c.execute(
-                    "UPDATE books SET path=?2, file_name=?3, format=?4 WHERE id=?1",
-                    params![
-                        id,
-                        new_path.to_string_lossy(),
-                        new_path.file_name().unwrap_or_default().to_string_lossy(),
-                        real.as_str()
-                    ],
-                )
-            });
+            let _ = core.db.with(|c| c.execute("UPDATE books SET path=?2, file_name=?3, format=?4 WHERE id=?1", params![id, new_path.to_string_lossy(), new_path.file_name().unwrap_or_default().to_string_lossy(), real.as_str()]));
             fixed += 1;
         }
     }
@@ -774,22 +602,8 @@ pub fn comicinfo_for_book(core: &Core, book_id: i64) -> Option<ComicInfo> {
     ci.set("Summary", &b.summary);
     ci.set("Writer", &b.writers);
     ci.set("Penciller", &b.artists);
-    ci.set(
-        "Publisher",
-        if b.publisher.is_empty() {
-            &s.publisher
-        } else {
-            &b.publisher
-        },
-    );
-    ci.set(
-        "Genre",
-        if b.genres.is_empty() {
-            &s.genres
-        } else {
-            &b.genres
-        },
-    );
+    ci.set("Publisher", if b.publisher.is_empty() { &s.publisher } else { &b.publisher });
+    ci.set("Genre", if b.genres.is_empty() { &s.genres } else { &b.genres });
     ci.set("Tags", &b.tags);
     ci.set("StoryArc", &b.story_arc);
     ci.set("Characters", &b.characters);
@@ -811,16 +625,13 @@ pub fn comicinfo_for_book(core: &Core, book_id: i64) -> Option<ComicInfo> {
         ci.set("Manga", "YesAndRightToLeft");
     }
     if let Some(a) = b.age_rating.or(s.age_rating) {
-        ci.set(
-            "AgeRating",
-            match a {
-                0..=9 => "Everyone",
-                10..=12 => "Everyone 10+",
-                13..=16 => "Teen",
-                17 => "Mature 17+",
-                _ => "Adults Only 18+",
-            },
-        );
+        ci.set("AgeRating", match a {
+            0..=9 => "Everyone",
+            10..=12 => "Everyone 10+",
+            13..=16 => "Teen",
+            17 => "Mature 17+",
+            _ => "Adults Only 18+",
+        });
     }
     if let Some(cv) = &b.comicvine_id {
         ci.set("Notes", format!("Tagged with ComicsCache [Issue ID {cv}]"));
@@ -833,28 +644,13 @@ pub fn meta_tag_book(core: &Core, book_id: i64) -> Result<String, String> {
     require_file_changes(core)?;
     let b = crate::repo::book(&core.db, book_id).ok_or("That book no longer exists")?;
     if !matches!(b.format.as_str(), "cbz" | "cbr") {
-        return Err(format!(
-            "{} is a {} file; only CBZ/CBR can carry ComicInfo.xml",
-            b.file_name,
-            b.format.to_uppercase()
-        ));
+        return Err(format!("{} is a {} file; only CBZ/CBR can carry ComicInfo.xml", b.file_name, b.format.to_uppercase()));
     }
     let mut ci = comicinfo_for_book(core, book_id).ok_or("Missing metadata")?;
     // Enrich from ComicVine when the book is linked and a key is set.
-    if let (Some(cvid), Ok(cv)) = (
-        b.comicvine_id.clone(),
-        crate::metadata::comicvine::ComicVine::from_settings(&core.db, &core.settings()),
-    ) {
-        if let (Ok((_, raw)), Ok(Some(s))) =
-            (cv.issue(&cvid), crate::repo::series(&core.db, b.series_id))
-        {
-            crate::metadata::comicvine::issue_to_comicinfo(
-                &mut ci,
-                &s.name,
-                s.year,
-                &s.publisher,
-                &raw,
-            );
+    if let (Some(cvid), Ok(cv)) = (b.comicvine_id.clone(), crate::metadata::comicvine::ComicVine::from_settings(&core.db, &core.settings())) {
+        if let (Ok((_, raw)), Ok(Some(s))) = (cv.issue(&cvid), crate::repo::series(&core.db, b.series_id)) {
+            crate::metadata::comicvine::issue_to_comicinfo(&mut ci, &s.name, s.year, &s.publisher, &raw);
         }
     }
     let path = PathBuf::from(&b.path);
@@ -865,15 +661,10 @@ pub fn meta_tag_book(core: &Core, book_id: i64) -> Result<String, String> {
     match result {
         Ok(dest) => {
             let _ = std::fs::remove_file(&backup);
-            let size = std::fs::metadata(&dest)
-                .map(|m| m.len() as i64)
-                .unwrap_or(0);
+            let size = std::fs::metadata(&dest).map(|m| m.len() as i64).unwrap_or(0);
             let _ = core.db.with(|c| c.execute("UPDATE books SET path=?2, file_name=?3, format='cbz', size=?4, mtime=0 WHERE id=?1", params![book_id, dest.to_string_lossy(), dest.file_name().unwrap_or_default().to_string_lossy(), size]));
             bump_version();
-            Ok(format!(
-                "Wrote ComicInfo.xml into {}",
-                dest.file_name().unwrap_or_default().to_string_lossy()
-            ))
+            Ok(format!("Wrote ComicInfo.xml into {}", dest.file_name().unwrap_or_default().to_string_lossy()))
         }
         Err(e) => {
             // Put the original back untouched.
@@ -899,37 +690,21 @@ pub fn read_characters(core: &Core, job: &JobCtx) -> Result<String, String> {
     for (n, (id, path)) in rows.iter().enumerate() {
         job.check()?;
         job.progress(n, rows.len());
-        let Ok(mut src) = formats::open(Path::new(path)) else {
-            continue;
-        };
-        let Some(raw) = src.entry("ComicInfo.xml") else {
-            continue;
-        };
-        let Ok(ci) = ComicInfo::parse(&String::from_utf8_lossy(&raw)) else {
-            continue;
-        };
+        let Ok(mut src) = formats::open(Path::new(path)) else { continue };
+        let Some(raw) = src.entry("ComicInfo.xml") else { continue };
+        let Ok(ci) = ComicInfo::parse(&String::from_utf8_lossy(&raw)) else { continue };
         let chars = ci.get("Characters").trim().to_string();
         if !chars.is_empty() {
-            let _ = core.db.with(|c| {
-                c.execute(
-                    "UPDATE books SET characters=?2 WHERE id=?1",
-                    params![id, chars],
-                )
-            });
+            let _ = core.db.with(|c| c.execute("UPDATE books SET characters=?2 WHERE id=?1", params![id, chars]));
             let _ = crate::repo::index_book(&core.db, *id);
             found += 1;
         }
     }
-    core.db
-        .set_setting("characters_backfilled", "1")
-        .map_err(|e| e.to_string())?;
+    core.db.set_setting("characters_backfilled", "1").map_err(|e| e.to_string())?;
     if found > 0 {
         bump_version();
     }
-    Ok(format!(
-        "Read characters for {found} of {} books",
-        rows.len()
-    ))
+    Ok(format!("Read characters for {found} of {} books", rows.len()))
 }
 
 /// Re-reads ISBN barcodes for every book in a library that has none yet.
@@ -946,25 +721,15 @@ pub fn scan_isbn_barcodes(core: &Core, job: &JobCtx, library_id: i64) -> Result<
     for (n, (id, path)) in rows.iter().enumerate() {
         job.check()?;
         job.progress(n, rows.len());
-        let Ok(mut src) = formats::open(Path::new(path)) else {
-            continue;
-        };
+        let Ok(mut src) = formats::open(Path::new(path)) else { continue };
         if let Some(code) = crate::barcode::find_isbn_in_book(src.as_mut()) {
-            let _ = core.db.with(|c| {
-                c.execute(
-                    "UPDATE books SET isbn=?2 WHERE id=?1 AND locked=0",
-                    params![id, code],
-                )
-            });
+            let _ = core.db.with(|c| c.execute("UPDATE books SET isbn=?2 WHERE id=?1 AND locked=0", params![id, code]));
             let _ = crate::repo::index_book(&core.db, *id);
             found += 1;
         }
     }
     bump_version();
-    Ok(format!(
-        "Found {found} ISBN barcodes in {} books",
-        rows.len()
-    ))
+    Ok(format!("Found {found} ISBN barcodes in {} books", rows.len()))
 }
 
 #[cfg(test)]
@@ -980,10 +745,7 @@ mod tests {
 
     #[test]
     fn store_copies_skip_the_github_update_check() {
-        assert_eq!(
-            store_package(Some("app.comicscache.ComicsCache"), None),
-            Some("Flatpak")
-        );
+        assert_eq!(store_package(Some("app.comicscache.ComicsCache"), None), Some("Flatpak"));
         assert_eq!(store_package(None, Some("comicscache")), Some("Snap"));
         assert_eq!(store_package(Some(""), Some("")), None);
         assert_eq!(store_package(None, None), None);
@@ -1008,9 +770,7 @@ mod tests {
     fn file_changes_need_permission() {
         let dir = tempfile::tempdir().unwrap();
         let core = Core::for_test(dir.path());
-        assert!(convert_book_to_cbz(&core, 1)
-            .unwrap_err()
-            .contains("switched off"));
+        assert!(convert_book_to_cbz(&core, 1).unwrap_err().contains("switched off"));
     }
 
     #[test]
@@ -1028,10 +788,7 @@ mod tests {
         let mut z = zip::ZipArchive::new(std::fs::File::open(&d).unwrap()).unwrap();
         let mut text = String::new();
         use std::io::Read;
-        z.by_name("settings.json")
-            .unwrap()
-            .read_to_string(&mut text)
-            .unwrap();
+        z.by_name("settings.json").unwrap().read_to_string(&mut text).unwrap();
         assert!(!text.contains("very-secret-key"));
         assert!(text.contains("[set]"));
     }
