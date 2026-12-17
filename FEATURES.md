@@ -122,6 +122,10 @@ outside service or device (no account, hardware or network was available) · ☐
   `$Type`, `$Arc`) with zero-padding and safe file names.
 - ☑ CBR→CBZ conversion: in the background after library scans (setting) and during post-processing.
 - ☑ Wrong extensions fixed automatically (a ZIP named .cbr becomes .cbz).
+- ☑ Create your own CBZ (desktop, **Create CBZ**): pages from a folder of images, picked images (reorder, remove,
+  sort), a scanned PDF or a CBR/CBZ; optional ComicInfo.xml form with a ComicVine fill; saved into the library's
+  folder and file formats (and scanned at once) when the details name a series, otherwise where you choose. Runs
+  as a job, never replaces a file, never touches the sources. CBZ only: writing RAR needs WinRAR's licensed tool.
 - ☑ Duplicate files (by size, then SHA-256) and duplicate pages (page hashes) with page removal across books.
 - ☑ Trash bin with restore; optional "forget missing books after each scan".
 - ☑ Scanning on start-up, on an interval or manually; exclude patterns; file-type list; "ignore modified times"
