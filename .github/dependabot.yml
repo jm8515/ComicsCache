@@ -63,6 +63,14 @@ updates:
       # Gradle plugin than this project uses; it broke the app build (see PR #38). Move by hand.
       - dependency-name: "com.squareup.okhttp3:*"
         update-types: ["version-update:semver-major"]
+      # Kotlin 2.5 makes GitHub's code scan of the Android code fail: CodeQL can't read it yet
+      # (github/codeql#23167). Stay on 2.4.x until it can, then delete these three entries.
+      - dependency-name: "org.jetbrains.kotlin*"
+        versions: [">= 2.5.0"]
+      - dependency-name: "jvm"
+        versions: [">= 2.5.0"]
+      - dependency-name: "plugin.serialization"
+        versions: [">= 2.5.0"]
 
   # Docker: the base images in the root Dockerfile (Rust build image and Debian runtime).
   - package-ecosystem: "docker"

@@ -1,6 +1,7 @@
 plugins {
-    kotlin("jvm") version "2.5.0"
-    kotlin("plugin.serialization") version "2.5.0"
+    // Kotlin 2.4.x until CodeQL reads Kotlin 2.5; see the note in ../build.gradle.kts.
+    kotlin("jvm") version "2.4.21"
+    kotlin("plugin.serialization") version "2.4.21"
     `java-library`
 }
 
