@@ -226,7 +226,18 @@ outside service or device (no account, hardware or network was available) · ☐
   WCAG AA contrast in all 14 themes on the desktop (tested) and use themed colours on the web. The window, web app and Android sign-in show the ComicsCache name.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
-- ☑ ComiDex fonts built in: the desktop window draws with Bangers, Archivo and Space Mono (not egui's default
+- ☑ Lighter small button labels (December 2026): small buttons (rows, toolbars, table cells) on the desktop and in
+  the Android app use Archivo SemiBold, uppercase with ComiDex's label tracking, instead of heavy display text, which
+  was hard to read that small. Regular buttons, the web app's buttons, headings, big numbers and the logo keep
+  Bangers. Android bundles the font in
+  `res/font`. The ComiDex design system's own `Button` component still names `--font-display`; that change belongs
+  in the design system itself.
+- ◐ Own title bar on the desktop (December 2026): no system title bar; minimize, maximize/restore and close are
+  ComiDex-styled buttons at the right end of the top bar and the reader's toolbar. Dragging the bar moves the
+  window, double-clicking maximizes/restores, and the outer 6 px (14 px at corners) resize it. Settings › Interface
+  › "Use the system title bar" brings the native frame back on the next start. Checked in screenshots on Linux;
+  not yet tried by hand on Windows.
+- ☑ ComiDex fonts built in: the desktop window draws with Bangers, Archivo (Regular and SemiBold) and Space Mono (not egui's default
   font), and the web app, Docker image and website serve the fonts and Lucide icons themselves instead of from
   Google Fonts and unpkg, so blockers and offline use don't drop them. Licences ship as `FONT-LICENSES.txt`.
 - ☑ One name everywhere: the program, binary, Android app (`app.comicscache.android`), Docker image and user,

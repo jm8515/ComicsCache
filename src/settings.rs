@@ -107,6 +107,8 @@ pub struct AppSettings {
     pub start_in_tray: bool,
     /// Closing the window hides it to the notification area; the server and downloads keep running (Windows).
     pub close_to_tray: bool,
+    /// Use the system's own title bar instead of ComicsCache's window buttons in the top bar (read at start).
+    pub system_title_bar: bool,
     pub maintenance_mode: bool,
     pub thumbnail_size: u32,
     pub page_hash_on_scan: bool,
@@ -178,6 +180,7 @@ impl Default for AppSettings {
             start_at_login: false,
             start_in_tray: true,
             close_to_tray: false,
+            system_title_bar: false,
             maintenance_mode: false,
             thumbnail_size: 300,
             page_hash_on_scan: false,

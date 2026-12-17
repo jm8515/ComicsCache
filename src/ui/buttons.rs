@@ -4,7 +4,8 @@
 //! - chunky ink border (`border-base` 3px, `border-thin` 2px on small buttons), `radius-sm` corners;
 //! - hard, unblurred ink shadow (`shadow-pop` 4px, `shadow-pop-sm` 2px on small buttons);
 //! - hover lifts the button up-left and the shadow grows, pressing slams it into the page;
-//! - uppercase, tracked display text.
+//! - uppercase, tracked display text (Bangers); small buttons use Archivo SemiBold instead, ComiDex's
+//!   label role, because heavy display text is hard to read at that size.
 //!
 //! Every action in the window uses these instead of text links or frameless buttons. Colours come
 //! from the active theme (`pal()`), so all 8 themes restyle them.
@@ -40,6 +41,8 @@ pub struct Metrics {
     pub height: f32,
     pub pad_x: f32,
     pub font: f32,
+    /// Lighter label face (Archivo SemiBold) instead of display text (Bangers), for small sizes.
+    pub light: bool,
     /// Shadow offset at rest; hover adds `lift`, pressing drops it to 1px.
     pub shadow: f32,
     pub lift: f32,
@@ -48,8 +51,8 @@ pub struct Metrics {
 
 pub fn metrics(size: Size) -> Metrics {
     match size {
-        Size::Md => Metrics { height: 34.0, pad_x: 16.0, font: 15.0, shadow: 4.0, lift: 2.0, press: 3.0 },
-        Size::Sm => Metrics { height: 26.0, pad_x: 10.0, font: 12.5, shadow: 2.0, lift: 1.0, press: 1.5 },
+        Size::Md => Metrics { height: 34.0, pad_x: 16.0, font: 15.0, light: false, shadow: 4.0, lift: 2.0, press: 3.0 },
+        Size::Sm => Metrics { height: 26.0, pad_x: 10.0, font: 12.5, light: true, shadow: 2.0, lift: 1.0, press: 1.5 },
     }
 }
 
@@ -68,6 +71,11 @@ pub fn colors_in(p: &Palette, variant: Variant) -> (Color32, Color32) {
         Variant::Ghost => (Color32::TRANSPARENT, p.text),
     }
 }
+
+/// Letter spacing of small button labels, as a share of the font size (ComiDex's `--tracking-label`).
+pub const LABEL_TRACKING: f32 = 0.08;
+/// Letter spacing of display-text button labels, as a share of the font size.
+pub const DISPLAY_TRACKING: f32 = 0.04;
 
 /// The text a button shows: ComiDex buttons are always uppercase.
 pub fn label_text(text: &str) -> String {
@@ -138,9 +146,13 @@ impl Widget for DexButton {
             fg = c;
         }
         let label = label_text(&self.text);
-        let font = crate::ui::widgets::display_font(m.font);
+        let (font, tracking) = if m.light {
+            (crate::ui::widgets::label_font(m.font), LABEL_TRACKING)
+        } else {
+            (crate::ui::widgets::display_font(m.font), DISPLAY_TRACKING)
+        };
         let mut job = egui::text::LayoutJob::default();
-        job.append(&label, 0.0, egui::TextFormat { font_id: font, color: fg, extra_letter_spacing: m.font * 0.04, ..Default::default() });
+        job.append(&label, 0.0, egui::TextFormat { font_id: font, color: fg, extra_letter_spacing: m.font * tracking, ..Default::default() });
         let galley = ui.fonts_mut(|f| f.layout_job(job));
         let width = if self.square { m.height } else { (galley.size().x + m.pad_x * 2.0).max(self.min_width) };
         let shadow_room = if flat { 0.0 } else { m.shadow };
@@ -179,9 +191,13 @@ impl Widget for DexButton {
         }
         let pos = rect.center() - galley.size() / 2.0;
         let color = fade(fg);
-        // Display text is heavy in ComiDex; draw it twice, half a pixel apart, for weight.
-        painter.galley(pos, galley.clone(), color);
-        painter.galley(pos + Vec2::new(0.5, 0.0), galley, color);
+        if m.light {
+            painter.galley(pos, galley, color);
+        } else {
+            // Display text is heavy in ComiDex; draw it twice, half a pixel apart, for weight.
+            painter.galley(pos, galley.clone(), color);
+            painter.galley(pos + Vec2::new(0.5, 0.0), galley, color);
+        }
         if enabled {
             resp.on_hover_cursor(egui::CursorIcon::PointingHand)
         } else {
@@ -204,6 +220,7 @@ mod tests {
     fn small_buttons_are_lighter_than_page_buttons() {
         let (sm, md) = (metrics(Size::Sm), metrics(Size::Md));
         assert!(sm.height < md.height && sm.font < md.font);
+        assert!(sm.light && !md.light, "only small buttons use the lighter label face");
         assert_eq!(md.shadow, 4.0, "shadow-pop");
         assert_eq!(sm.shadow, 2.0, "shadow-pop-sm");
     }
