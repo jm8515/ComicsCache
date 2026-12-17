@@ -78,6 +78,14 @@ back instead of starting a second copy. Upgrading or uninstalling asks a running
 uninstalling removes the sign-in entry. On Linux, **Start when I sign in** adds `~/.config/autostart/comicscache.desktop`
 (there's no tray icon there, so the window opens).
 
+### The window's title bar
+
+The desktop window has no system title bar. Minimize, maximize/restore and close sit at the right end of the
+ComicsCache top bar (and of the reader's toolbar), in the theme's colours. Drag an empty part of the top bar to move
+the window (Windows snapping still works), double-click it to maximize or restore, and drag any edge or corner to
+resize. The taskbar still shows the ComicsCache name. If you'd rather have the system's own title bar back, tick
+**Settings › Interface › Use the system title bar**; it takes effect the next time ComicsCache starts.
+
 ### Desktop from source (Windows, macOS, Linux)
 
 1. Install Rust from <https://rustup.rs> (on Windows also install "Visual Studio Build Tools" with the C++ workload;
@@ -197,21 +205,26 @@ are only read, and an existing file is never replaced. See the [Create your own 
 ### Look and themes
 
 The desktop window, the web app and the Android app all use the **ComiDex** design system (in `src/design-system/`):
-newsprint paper, thick black ink borders, hard offset shadows and four-colour comic inks. It has 8 themes:
-Light, Noir, Steel, Bolt, Knight, Wildcard, Tycoon and Carnival. Pick the desktop theme under
+newsprint paper, thick black ink borders, hard offset shadows and four-colour comic inks. It has 14 themes:
+Light, Noir, Steel, Bolt, Knight, Wildcard, Tycoon, Sovereign, Quartet, Webslinger, Snikt, Devourer, Sentinel and
+Hardboiled. Light is the plain comic-page look and Noir its dark twin; Hardboiled is stark black and white with one
+spot of red, after Frank Miller's crime comics; the others take their colours from comic characters. Hardboiled
+replaced Carnival, and anyone who had picked Carnival now gets Hardboiled. Pick the desktop theme under
 **Settings › Interface › Theme**. In the web app, use the **Theme** menu in the top bar (each browser
 remembers its own choice). The reader stays dark in every theme. Text on the ink sidebar and top bar uses
-ComiDex `paper-50`, so it stays readable in the dark themes (Noir, Knight, Wildcard and Tycoon) too. In an open
+ComiDex `paper-50`, so it stays readable in the dark themes (Noir, Knight, Wildcard, Tycoon, Sovereign, Snikt, Devourer, Sentinel and Hardboiled) too. In an open
 dropdown, the chosen option sits on the yellow highlight in ink text in every theme, on the desktop and on the web.
 
-The ComiDex fonts (Bangers for headings and buttons, Archivo for text, Space Mono for numbers and paths) and the
+The ComiDex fonts (Bangers for headings and the logo, Archivo SemiBold for small button labels, Archivo for text, Space Mono
+for numbers and paths) and the
 Lucide icons are built into the program, so nothing needs installing. The desktop window draws with them directly
 (on Windows and Linux alike), and the web app and the website serve their own copies instead of loading them from
 Google Fonts, so they still show offline, in Docker without internet access, and in browsers that block Google
 Fonts (uBlock Origin, Brave, Helium). The files and their licences (SIL OFL 1.1 and ISC) are in `assets/`.
 
 Every action is a ComiDex button, never a bare text link: a chunky ink border, a hard ink shadow that grows
-when you hover and drops when you press, and uppercase labels. There are five kinds, the same on every
+when you hover and drops when you press, and uppercase labels in Bangers. Small buttons (rows, toolbars, table cells) use Archivo SemiBold
+instead, ComiDex's label style, because Bangers is hard to read that small. There are five kinds, the same on every
 platform: **primary** (red, the one main action of a screen), **secondary** (yellow, also used while jobs are
 running), **outline** (paper, the everyday button), **ink** (black) and **ghost** (no border). In the desktop
 code they are `DexButton` in `src/ui/buttons.rs`; on Android, `DexButton` in `ui/theme/DexButton.kt`; the web

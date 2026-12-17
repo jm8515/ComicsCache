@@ -72,7 +72,8 @@ pub fn groups(core: &crate::ctx::Core) -> Value {
             {"key": "ui_theme", "label": "Desktop theme", "kind": "select", "options": crate::design::THEMES.iter().map(|t| t.0).collect::<Vec<_>>()},
             b("update_check", "set.update_check", ""), txt("update_url", "set.update_url"),
             b("start_at_login", "set.start_at_login", "set.start_at_login_help"), b("start_in_tray", "set.start_in_tray", "set.start_in_tray_help"),
-            b("close_to_tray", "set.close_to_tray", "set.close_to_tray_help")]},
+            b("close_to_tray", "set.close_to_tray", "set.close_to_tray_help"),
+            b("system_title_bar", "set.system_title_bar", "set.system_title_bar_help")]},
         {"id": "maintenance", "title": t("nav.maintenance"), "fields": [
             b("maintenance_mode", "maint.mode", "maint.mode_help"), b("page_hash_on_scan", "set.page_hash", "set.page_hash_help")]}
     ])

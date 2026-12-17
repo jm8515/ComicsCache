@@ -45,7 +45,7 @@
 - **Logo:** none provided. The wordmark is plain type — "COMICCOLLECT" in Bangers, yellow on ink with a red offset shadow (or ink on yellow halftone). No drawn mark; replace if a real logo arrives.
 
 ## THEMES
-Eight themes (the most the system holds), all driven by the same tokens: set `data-theme` on `<html>` (or any wrapper) and every component and `--md-sys-color-*` role recolors.
+Fourteen themes, all driven by the same tokens: set `data-theme` on `<html>` (or any wrapper) and every component and `--md-sys-color-*` role recolors.
 
 | id | name | mode | primary action | selection (secondary-container) | tertiary |
 | --- | --- | --- | --- | --- | --- |
@@ -56,7 +56,13 @@ Eight themes (the most the system holds), all driven by the same tokens: set `da
 | `knight` | Knight | ink | Signal gold `#F2C230` (ink text) | Cowl grey `#BFC7D2` | Slate blue `#7D8DA6` |
 | `wildcard` | Wildcard | ink | Suit purple `#8E3FD6` | Acid green `#8EE05F` | Flower orange `#F7931E` |
 | `tycoon` | Tycoon | ink | Armor green `#1F7A33` | Armor violet `#C9A8E8` | Royal purple `#8A5CC7` |
-| `carnival` | Carnival | paper | Garish red `#D0202E` | Loud yellow `#FFD400` | Cowl purple `#6B2C91`; purple ink and sidebar |
+| `sovereign` | Sovereign | ink | Cloak green `#4CAF5C` (ink text) | Armor steel `#AEB8C2` | Clasp gold `#C9A227`; green-black page |
+| `quartet` | Quartet | paper | Team blue `#1E5BB8` | Cosmic sky `#A9D2FF` | Flame orange `#B8501A`; cool white page, navy sidebar |
+| `webslinger` | Webslinger | paper | Suit blue `#1A47A8` | Suit red `#FF7A7A` | Web red `#C8102E`; navy sidebar |
+| `snikt` | Snikt | ink | Mask yellow `#FFC72C` (ink text) | Suit blue `#6FA0FF` | Claw silver `#B8BFC8`; blue-black page |
+| `devourer` | Devourer | ink | Cosmic blue `#5B8CFF` (ink text) | Helmet magenta `#E58CE5` | Armor violet `#A47BE0`; deep-space page |
+| `sentinel` | Sentinel | ink | Shield red `#FF5A5F` (ink text) | Star white `#E9EEF5` | Shield blue `#6F9BFF`; navy page |
+| `hardboiled` | Hardboiled | ink | Stark white `#FFFFFF` (black text) | Spot red `#E10600` (white text) | Grey `#BDBDBD`; pure black page, white ink and white hard shadows |
 
 - The `pow-red-*`, `zap-yellow-*` and `process-cyan-*` ramps are re-filled per theme from that theme's primary, secondary and tertiary, so the names mean *role ramps* outside Light. New code should use the semantic or M3 tokens, never the ramp names.
 - Text on primary flips per theme (`text-on-accent`: white, or ink in Knight); text on selection is `text-on-yellow` (ink in every theme).
@@ -91,7 +97,7 @@ ComiDex fits inside Material Design 3: every M3 system token is defined with bra
 - **display:** Badge, Tag, ProgressBar, SpeechBubble, ComicCover
 - **navigation:** Tabs
 - **feedback:** Dialog, Toast, Tooltip
-- **foundations:** Material3 (M3 token map, showcase card), Themes (all eight side by side)
+- **foundations:** Material3 (M3 token map, showcase card), Themes (all of them side by side)
 
 ### Intentional additions
 - **Icon** — wrapper over the Lucide font so components share one glyph API.

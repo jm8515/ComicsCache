@@ -13,6 +13,7 @@ mod series;
 mod settings;
 pub mod tray;
 pub mod widgets;
+pub mod window_frame;
 
 use crate::auth::Access;
 use crate::ctx::CoreRef;
@@ -323,7 +324,7 @@ impl App {
                 s
             }
         };
-        let builder = egui::ViewportBuilder::default().with_title(title).with_inner_size([size.width, size.height]).with_min_inner_size(WindowSize::MIN).with_maximized(size.maximized);
+        let builder = egui::ViewportBuilder::default().with_title(title).with_inner_size([size.width, size.height]).with_min_inner_size(WindowSize::MIN).with_maximized(size.maximized).with_decorations(window_frame::decorations());
         if std::mem::take(&mut self.reader_win.focus) {
             ctx.send_viewport_cmd_to(reader_viewport(), egui::ViewportCommand::Focus);
         }
@@ -343,6 +344,7 @@ impl App {
                 self.close_reader(&rctx);
             } else {
                 reader::show(self, rui);
+                window_frame::edge_resize(&rctx);
             }
         });
         if self.reader_win.embedded {
@@ -475,13 +477,16 @@ impl App {
             .exact_size(54.0)
             .frame(egui::Frame::NONE.fill(pal().panel).inner_margin(egui::Margin::symmetric(14, 8)).stroke(egui::Stroke::new(pal().border, pal().line)))
             .show(root, |ui| {
+                // With ComicsCache's own frame, the bar's empty space moves the window.
+                window_frame::drag_area(ui, ui.max_rect().expand2(egui::vec2(14.0, 8.0)));
                 ui.horizontal_centered(|ui| {
                     let back = ui.add_enabled(!self.back.is_empty(), DexButton::icon(Variant::Outline, "⬅").small());
                     if back.on_hover_text(t("action.back")).clicked() {
                         self.go_back();
                     }
-                    ui.label(RichText::new("📖").color(pal().accent).size(20.0));
-                    ui.label(RichText::new("COMICSCACHE").font(widgets::display_font(24.0)).color(pal().accent));
+                    // Not selectable, so dragging the logo moves the window instead of selecting its text.
+                    ui.add(egui::Label::new(RichText::new("📖").color(pal().accent).size(20.0)).selectable(false));
+                    ui.add(egui::Label::new(RichText::new("COMICSCACHE").font(widgets::display_font(24.0)).color(pal().accent)).selectable(false));
                     ui.add_space(24.0);
                     let resp = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(t("search.hint")).desired_width(360.0).margin(egui::vec2(10.0, 6.0)));
                     if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !self.search.trim().is_empty() {
@@ -490,6 +495,8 @@ impl App {
                         self.go(Page::Search);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        window_frame::controls(ui, pal().text);
+                        ui.spacing_mut().item_spacing.x = 8.0;
                         let label = format!("👤 {}", self.user.username);
                         dex_menu(ui, DexButton::outline(label).small(), |ui| {
                             ui.label(RichText::new(if self.user.is_admin { t("user.admin") } else { t("user.reader") }).color(pal().muted));
@@ -774,6 +781,7 @@ impl eframe::App for App {
                 reader::show(self, root);
                 self.toasts(ctx);
                 self.modals(ctx);
+                window_frame::edge_resize(ctx);
                 self.screenshot_step(ctx);
                 return;
             }
@@ -810,6 +818,7 @@ impl eframe::App for App {
         }
         self.toasts(ctx);
         self.modals(ctx);
+        window_frame::edge_resize(ctx);
         self.screenshot_step(ctx);
     }
 }

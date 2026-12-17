@@ -20,12 +20,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import app.comicscache.android.R
 import app.comicscache.core.api.ComicsCacheApi
 import app.comicscache.core.theme.ComiDexTheme
 import kotlinx.serialization.json.jsonArray
@@ -112,9 +114,12 @@ private fun scheme(t: ComiDexTheme): ColorScheme {
 /**
  * ComiDex type: display text is heavy, uppercase-friendly and tracked (Bangers on the web),
  * body text is plain sans (Archivo), and numbers and paths are monospaced (Space Mono). The app
- * uses the phone's own fonts in those roles.
+ * uses the phone's own fonts in those roles, except small button labels: those use Archivo SemiBold, built
+ * into the app (res/font, SIL Open Font License), the same face as the desktop app's small buttons. It is
+ * ComiDex's label role and reads more easily at small sizes than heavy display text.
  */
 private val Display = FontFamily.SansSerif
+internal val LabelFace = FontFamily(Font(R.font.archivo_semibold, FontWeight.SemiBold))
 private val Mono = FontFamily.Monospace
 
 private val ComiDexType = Typography(

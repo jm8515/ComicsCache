@@ -505,6 +505,8 @@
   "set.start_in_tray_help": "At sign-in, stay as an icon in the notification area instead of opening the window",
   "set.close_to_tray": "Closing keeps it running",
   "set.close_to_tray_help": "Closing the window hides it in the notification area; the server and downloads keep going. Quit from the tray icon",
+  "set.system_title_bar": "Use the system title bar",
+  "set.system_title_bar_help": "Show the system's own title bar instead of the window buttons in the top bar. Takes effect the next time ComicsCache starts",
   "set.url": "Address",
   "set.use_trash": "Use the trash bin",
   "set.use_trash_help": "Deleted files can be restored until the trash is emptied",
@@ -677,5 +679,9 @@
   "make.up": "Move up",
   "make.will_save": "It will be saved as",
   "make.with_details": "Write a ComicInfo.xml with these details",
-  "nav.make": "Create CBZ"
+  "nav.make": "Create CBZ",
+  "window.minimize": "Minimize",
+  "window.maximize": "Maximize",
+  "window.restore": "Restore down",
+  "window.close": "Close"
 }

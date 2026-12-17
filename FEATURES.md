@@ -223,13 +223,25 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☐ (optional) Tray app. The desktop window already runs the server while open; a tray icon isn't built.
 - ☑ Ready for translation: interface text comes from `i18n/en.json`; drop `<code>.json` files into the data
   folder's `i18n` folder. A test checks every key has English text.
-- ☑ ComiDex design system: one set of tokens styles the desktop window, the web app and the Android app, with 8
-  switchable themes. Sidebar and top-bar text uses `paper-50`, so it reads in Noir and the other dark themes
-  (a test checks the contrast in all 8). Dropdown options, including the chosen one on the yellow highlight, pass
-  WCAG AA contrast in all 8 themes on the desktop (tested) and use themed colours on the web. The window, web app and Android sign-in show the ComicsCache name.
+- ☑ ComiDex design system: one set of tokens styles the desktop window, the web app and the Android app, with 14
+  switchable themes (added December 2026: Sovereign, Quartet, Webslinger, Snikt, Devourer, Sentinel, and Hardboiled,
+  which replaced Carnival; a saved Carnival choice opens Hardboiled on the desktop, web and Android). A test checks that text on buttons, highlights, pages and cards passes WCAG AA in every theme. Sidebar and top-bar text uses `paper-50`, so it reads in Noir and the other dark themes
+  (a test checks the contrast in all 14). Dropdown options, including the chosen one on the yellow highlight, pass
+  WCAG AA contrast in all 14 themes on the desktop (tested) and use themed colours on the web. The window, web app and Android sign-in show the ComicsCache name.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
-- ☑ ComiDex fonts built in: the desktop window draws with Bangers, Archivo and Space Mono (not egui's default
+- ☑ Lighter small button labels (December 2026): small buttons (rows, toolbars, table cells) on the desktop and in
+  the Android app use Archivo SemiBold, uppercase with ComiDex's label tracking, instead of heavy display text, which
+  was hard to read that small. Regular buttons, the web app's buttons, headings, big numbers and the logo keep
+  Bangers. Android bundles the font in
+  `res/font`. The ComiDex design system's own `Button` component still names `--font-display`; that change belongs
+  in the design system itself.
+- ◐ Own title bar on the desktop (December 2026): no system title bar; minimize, maximize/restore and close are
+  ComiDex-styled buttons at the right end of the top bar and the reader's toolbar. Dragging the bar moves the
+  window, double-clicking maximizes/restores, and the outer 6 px (14 px at corners) resize it. Settings › Interface
+  › "Use the system title bar" brings the native frame back on the next start. Checked in screenshots on Linux;
+  not yet tried by hand on Windows.
+- ☑ ComiDex fonts built in: the desktop window draws with Bangers, Archivo (Regular and SemiBold) and Space Mono (not egui's default
   font), and the web app, Docker image and website serve the fonts and Lucide icons themselves instead of from
   Google Fonts and unpkg, so blockers and offline use don't drop them. Licences ship as `FONT-LICENSES.txt`.
 - ☑ One name everywhere: the program, binary, Android app (`app.comicscache.android`), Docker image and user,

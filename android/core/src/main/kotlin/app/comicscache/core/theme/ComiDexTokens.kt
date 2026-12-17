@@ -26,9 +26,12 @@ data class ComiDexTheme(val id: String, val name: String, val colors: Map<String
 /**
  * Reads the ComiDex design system's `tokens.json` (src/design-system/tokens.json, copied into
  * the app's assets at build time) so the app uses the very same colours as the web and desktop
- * apps, in all eight themes. References like `{paper-100}` are followed; `rgba()` keeps its alpha.
+ * apps, in every theme. References like `{paper-100}` are followed; `rgba()` keeps its alpha.
  */
 object ComiDexTokens {
+    /** Themes that were renamed or replaced: a saved old id opens its successor. */
+    val RENAMED = mapOf("carnival" to "hardboiled")
+
     fun parse(tokensJson: String): List<ComiDexTheme> {
         val root = Json.parseToJsonElement(tokensJson).jsonObject
         val color = root["color"]!!.jsonObject

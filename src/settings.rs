@@ -107,6 +107,8 @@ pub struct AppSettings {
     pub start_in_tray: bool,
     /// Closing the window hides it to the notification area; the server and downloads keep running (Windows).
     pub close_to_tray: bool,
+    /// Use the system's own title bar instead of ComicsCache's window buttons in the top bar (read at start).
+    pub system_title_bar: bool,
     pub maintenance_mode: bool,
     pub thumbnail_size: u32,
     pub page_hash_on_scan: bool,
@@ -178,6 +180,7 @@ impl Default for AppSettings {
             start_at_login: false,
             start_in_tray: true,
             close_to_tray: false,
+            system_title_bar: false,
             maintenance_mode: false,
             thumbnail_size: 300,
             page_hash_on_scan: false,
@@ -211,6 +214,8 @@ impl AppSettings {
         if OLD_UPDATE_URLS.contains(&s.update_url.as_str()) {
             s.update_url = UPDATE_URL.into();
         }
+        // A theme that was renamed or replaced (Carnival became Hardboiled) opens its successor.
+        s.ui_theme = crate::design::theme_id(&s.ui_theme).to_string();
         s
     }
 
@@ -277,6 +282,16 @@ mod tests {
         s.save(&db).unwrap();
         let back = AppSettings::load(&db);
         assert!(back.start_at_login && back.close_to_tray);
+    }
+
+    #[test]
+    fn a_saved_carnival_theme_moves_to_hardboiled() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open_temp(dir.path()).unwrap();
+        db.set_setting("app", r#"{"ui_theme": "carnival"}"#).unwrap();
+        assert_eq!(AppSettings::load(&db).ui_theme, "hardboiled");
+        db.set_setting("app", r#"{"ui_theme": "snikt"}"#).unwrap();
+        assert_eq!(AppSettings::load(&db).ui_theme, "snikt", "a current theme stays");
     }
 
     #[test]
