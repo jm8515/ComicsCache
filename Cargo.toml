@@ -30,7 +30,7 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 unrar = "0.5"
 lopdf = { version = "0.47", default-features = false }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
-walkdir = "2"
+walkdir = "3"
 roxmltree = "0.21"
 
 # Security
