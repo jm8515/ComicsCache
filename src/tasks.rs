@@ -152,6 +152,15 @@ pub fn convert_cbr(core: &Core, library_id: Option<i64>) -> Option<u64> {
     core.jobs.submit(format!("cbr:{library_id:?}"), "Conversion", "Convert CBR to CBZ", Priority::Low, move |job| crate::maintenance::convert_library_to_cbz(&c, job, library_id))
 }
 
+/// "Create a CBZ": builds a new comic file as a job (see `maker`).
+pub fn make_cbz(core: &Core, req: crate::maker::Request) -> Option<u64> {
+    let c = arc(core);
+    let key = format!("make:{:?}", req.dest);
+    core.jobs.submit(key, "Create CBZ", "Create a CBZ file", Priority::High, move |job| {
+        crate::maker::make(&c, job, &req).map(|p| format!("Created {}", p.display()))
+    })
+}
+
 pub fn fix_extensions(core: &Core, library_id: Option<i64>) -> Option<u64> {
     let c = arc(core);
     core.jobs.submit(format!("ext:{library_id:?}"), "Maintenance", "Fix wrong file extensions", Priority::Low, move |job| crate::maintenance::fix_extensions(&c, job, library_id))

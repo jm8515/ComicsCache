@@ -22,6 +22,7 @@ mod instance;
 mod jobs;
 mod legacy;
 mod logging;
+mod maker;
 mod maintenance;
 mod metadata;
 mod models;
