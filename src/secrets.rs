@@ -72,13 +72,9 @@ pub fn encrypt(plain: &str) -> String {
         return String::new();
     }
     remember(plain);
-    let cipher = ChaCha20Poly1305::new(Key::from_slice(&key()));
     // A fresh random nonce for every value (never a fixed one).
     let nonce: [u8; 12] = rand::random();
-    let ct = cipher.encrypt(Nonce::from_slice(&nonce), plain.as_bytes()).expect("encrypt");
-    let mut out = nonce.to_vec();
-    out.extend(ct);
-    format!("{PREFIX}{}", base64::engine::general_purpose::STANDARD.encode(out))
+    seal(&key(), nonce, plain)
 }
 
 /// Decrypts a stored value. Plain (legacy or empty) values are returned unchanged.
@@ -86,21 +82,36 @@ pub fn decrypt(stored: &str) -> String {
     let Some(b64) = stored.strip_prefix(PREFIX) else {
         return stored.to_string();
     };
-    let Ok(raw) = base64::engine::general_purpose::STANDARD.decode(b64) else {
-        return String::new();
-    };
-    if raw.len() < 13 {
-        return String::new();
-    }
-    let cipher = ChaCha20Poly1305::new(Key::from_slice(&key()));
-    match cipher.decrypt(Nonce::from_slice(&raw[..12]), &raw[12..]) {
-        Ok(p) => {
-            let s = String::from_utf8_lossy(&p).to_string();
+    match open(&key(), b64) {
+        Some(s) => {
             remember(&s);
             s
         }
-        Err(_) => String::new(),
+        None => String::new(),
     }
+}
+
+/// Encrypts `plain` as `enc:v1:` + base64(nonce ‖ ciphertext ‖ tag).
+fn seal(key: &[u8; 32], nonce: [u8; 12], plain: &str) -> String {
+    let cipher = ChaCha20Poly1305::new(&Key::from(*key));
+    let ct = cipher.encrypt(&Nonce::from(nonce), plain.as_bytes()).expect("encrypt");
+    let mut out = nonce.to_vec();
+    out.extend(ct);
+    format!("{PREFIX}{}", base64::engine::general_purpose::STANDARD.encode(out))
+}
+
+/// Reverses `seal` for the base64 part. Bad base64, a value too short to hold a nonce,
+/// a wrong key or tampered bytes all give `None` (never a panic).
+fn open(key: &[u8; 32], b64: &str) -> Option<String> {
+    let raw = base64::engine::general_purpose::STANDARD.decode(b64).ok()?;
+    // The first 12 bytes are the nonce; the rest is ciphertext + tag and can't be empty.
+    let (nonce, ct) = (raw.first_chunk::<12>()?, raw.get(12..)?);
+    if ct.is_empty() {
+        return None;
+    }
+    let cipher = ChaCha20Poly1305::new(&Key::from(*key));
+    let p = cipher.decrypt(&Nonce::from(*nonce), ct).ok()?;
+    Some(String::from_utf8_lossy(&p).to_string())
 }
 
 /// For display: "abcd…" style masking.
@@ -124,5 +135,37 @@ mod tests {
         assert_eq!(decrypt(&e), "hunter22");
         assert_eq!(decrypt("plain"), "plain");
         assert_eq!(encrypt(""), "");
+    }
+
+    const TEST_KEY: [u8; 32] = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+        31,
+    ];
+    const TEST_NONCE: [u8; 12] = [0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB];
+    /// "hunter22" sealed with TEST_KEY and TEST_NONCE, made outside this code (Python's
+    /// `cryptography` ChaCha20Poly1305). Values saved by earlier versions use this same layout.
+    const SAVED_EARLIER: &str = "enc:v1:oKGio6SlpqeoqaqrZN4WKyiU8J+76mkM7V9BHM0CH8AtdWV8";
+
+    #[test]
+    fn same_bytes_as_earlier_versions() {
+        assert_eq!(seal(&TEST_KEY, TEST_NONCE, "hunter22"), SAVED_EARLIER);
+        let b64 = SAVED_EARLIER.strip_prefix(PREFIX).unwrap();
+        assert_eq!(open(&TEST_KEY, b64).as_deref(), Some("hunter22"));
+    }
+
+    #[test]
+    fn short_or_damaged_values_give_empty_not_panic() {
+        let b64 = |bytes: &[u8]| base64::engine::general_purpose::STANDARD.encode(bytes);
+        for len in [0usize, 1, 11, 12] {
+            assert_eq!(open(&TEST_KEY, &b64(&vec![7u8; len])), None, "length {len}");
+            assert_eq!(decrypt(&format!("{PREFIX}{}", b64(&vec![7u8; len]))), "");
+        }
+        assert_eq!(decrypt("enc:v1:not base64!"), "");
+        // One flipped byte fails the tag check.
+        let mut raw = base64::engine::general_purpose::STANDARD.decode(&SAVED_EARLIER[PREFIX.len()..]).unwrap();
+        *raw.last_mut().unwrap() ^= 1;
+        assert_eq!(open(&TEST_KEY, &b64(&raw)), None);
+        // The wrong key fails too.
+        assert_eq!(open(&[9u8; 32], &SAVED_EARLIER[PREFIX.len()..]), None);
     }
 }
