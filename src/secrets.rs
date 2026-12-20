@@ -137,34 +137,37 @@ mod tests {
         assert_eq!(encrypt(""), "");
     }
 
-    const TEST_KEY: [u8; 32] = [
-        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
-        31,
-    ];
-    const TEST_NONCE: [u8; 12] = [0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB];
-    /// "hunter22" sealed with TEST_KEY and TEST_NONCE, made outside this code (Python's
-    /// `cryptography` ChaCha20Poly1305). Values saved by earlier versions use this same layout.
+    /// Key bytes 0, 1, 2 … 31, used only by these tests.
+    fn test_key() -> [u8; 32] {
+        core::array::from_fn(|i| i as u8)
+    }
+    /// "hunter22" sealed with `test_key()`, made outside this code (Python's `cryptography`
+    /// ChaCha20Poly1305). Values saved by earlier versions use this same layout:
+    /// base64(12-byte nonce ‖ ciphertext ‖ 16-byte tag).
     const SAVED_EARLIER: &str = "enc:v1:oKGio6SlpqeoqaqrZN4WKyiU8J+76mkM7V9BHM0CH8AtdWV8";
 
     #[test]
     fn same_bytes_as_earlier_versions() {
-        assert_eq!(seal(&TEST_KEY, TEST_NONCE, "hunter22"), SAVED_EARLIER);
         let b64 = SAVED_EARLIER.strip_prefix(PREFIX).unwrap();
-        assert_eq!(open(&TEST_KEY, b64).as_deref(), Some("hunter22"));
+        assert_eq!(open(&test_key(), b64).as_deref(), Some("hunter22"));
+        // Sealing again with the saved value's own nonce must give back the very same bytes.
+        let raw = base64::engine::general_purpose::STANDARD.decode(b64).unwrap();
+        let saved_nonce = *raw.first_chunk::<12>().unwrap();
+        assert_eq!(seal(&test_key(), saved_nonce, "hunter22"), SAVED_EARLIER);
     }
 
     #[test]
     fn short_or_damaged_values_give_empty_not_panic() {
         let b64 = |bytes: &[u8]| base64::engine::general_purpose::STANDARD.encode(bytes);
         for len in [0usize, 1, 11, 12] {
-            assert_eq!(open(&TEST_KEY, &b64(&vec![7u8; len])), None, "length {len}");
+            assert_eq!(open(&test_key(), &b64(&vec![7u8; len])), None, "length {len}");
             assert_eq!(decrypt(&format!("{PREFIX}{}", b64(&vec![7u8; len]))), "");
         }
         assert_eq!(decrypt("enc:v1:not base64!"), "");
         // One flipped byte fails the tag check.
         let mut raw = base64::engine::general_purpose::STANDARD.decode(&SAVED_EARLIER[PREFIX.len()..]).unwrap();
         *raw.last_mut().unwrap() ^= 1;
-        assert_eq!(open(&TEST_KEY, &b64(&raw)), None);
+        assert_eq!(open(&test_key(), &b64(&raw)), None);
         // The wrong key fails too.
         assert_eq!(open(&[9u8; 32], &SAVED_EARLIER[PREFIX.len()..]), None);
     }
