@@ -44,7 +44,9 @@ base64 = "0.23"
 tiny_http = "0.12"
 ureq = { version = "2", features = ["json"] }
 urlencoding = "2"
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+# aws-lc-rs is rustls' recommended crypto provider (the ring one is deprecated: no post-quantum key
+# exchange). The built-in torrent client already pulls it in, so this adds no new dependency.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging"] }
 webpki-roots = "1.0"
 md5 = "0.8"
 # Built-in torrent client (rqbit's engine, Apache-2.0) and the async runtime it needs

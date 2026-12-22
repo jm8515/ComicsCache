@@ -157,7 +157,7 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ KOReader progress sync (kosync protocol, partial-MD5 and file-name matching).
 - ☐ Mihon (Tachiyomi) compatibility: removed at your request.
 - ◐ Notifications on snatch / download / failure: Discord, Telegram, Pushover, Slack, Gotify, e-mail (SMTP over
-  TLS), an Apprise API server, or any JSON webhook. Apprise itself is a Python program, so it's supported
+  TLS 1.2/1.3 through rustls with the aws-lc-rs provider, which adds post-quantum key exchange), an Apprise API server, or any JSON webhook. Apprise itself is a Python program, so it's supported
   through its HTTP API instead of being built in.
 
 ## 9. Platform & administration
