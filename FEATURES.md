@@ -216,7 +216,8 @@ outside service or device (no account, hardware or network was available) · ☐
 - ◐ Flatpak and snap of the desktop app (`packaging/`, `snap/snapcraft.yaml`, `.github/workflows/linux-packages.yml`):
   desktop file, AppStream metadata and icons; Flatpak on the freedesktop 26.08 runtime, snap on core24 with the
   GNOME extension, strict confinement (home, removable media, network). Copies run from a store skip the GitHub
-  update check. Built only in CI (not tried on a desktop yet); not submitted to Flathub or the Snap Store.
+  update check. Built only in CI (not tried on a desktop yet). Version tags upload the snaps to the Snap Store's edge channel
+  (name `comicscache` registered; not yet uploaded or on stable); not submitted to Flathub.
 - ☑ `docker/` folder (renamed from `deploy/`): step-by-step Docker, Docker Compose, Podman and
   Podman Quadlet (systemd) instructions, a compose file driven by `.env`, the full list of environment variables
   (`docker/ENVIRONMENT.md`), and how to move an older `deploy/` setup across.

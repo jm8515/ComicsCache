@@ -108,14 +108,20 @@ The CI builds both packages too: open **Actions › Linux packages**, pick a run
 
 1. Sign in at https://snapcraft.io with an Ubuntu One account (create one if needed) and accept the developer
    terms.
-2. Register the name, once: `snapcraft login`, then `snapcraft register comicscache`.
-3. Upload a build to the `edge` channel to try it: `snapcraft upload --release=edge comicscache_0.1.1_amd64.snap`
-   (and the arm64 file). New snaps are reviewed before they become public.
-4. When it works, move it to `stable` on the snap's **Releases** page, or `snapcraft release comicscache <revision> stable`.
-5. Optional: ask on https://forum.snapcraft.io (category *store-requests*) for `removable-media` to be connected
+2. Register the name, once: `snapcraft login`, then `snapcraft register comicscache` (done: the name is
+   registered).
+3. Give CI upload rights, once: on any machine with snapcraft, run
+   `snapcraft export-login --snaps=comicscache --acls package_access,package_push,package_update,package_release creds.txt`,
+   paste the file's contents into a repository secret named `SNAPCRAFT_STORE_CREDENTIALS` (Settings › Secrets
+   and variables › Actions), then delete `creds.txt`. The login expires (pick the date with `--expires`); make a
+   new one the same way when uploads start failing with an authentication error.
+4. Each version tag (`v1.2.3`) makes the **Linux packages** workflow build both snaps (amd64, arm64) and upload
+   them to the `edge` channel. New snaps are reviewed before they become public. Try it with
+   `sudo snap install comicscache --edge`.
+5. When it works, move it to `stable` on the snap's **Releases** page, or
+   `snapcraft release comicscache <revision> stable` (one revision per architecture).
+6. Optional: ask on https://forum.snapcraft.io (category *store-requests*) for `removable-media` to be connected
    automatically, so people don't need the `snap connect` command.
-
-Uploads from CI can be automated later with a `SNAPCRAFT_STORE_CREDENTIALS` secret (`snapcraft export-login`).
 
 ## Flathub
 

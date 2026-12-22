@@ -78,3 +78,7 @@ For the Linux packages, add the release at the top of `<releases>` in
 `packaging/linux/app.comicscache.ComicsCache.metainfo.xml` (version and date). Flathub and the Snap Store show
 it, and the **Linux packages** workflow fails until the newest entry matches `Cargo.toml`. See
 [packaging/README.md](../packaging/README.md).
+
+The tag also uploads the snaps (amd64, arm64) to the Snap Store's `edge` channel. After installing it with
+`sudo snap install comicscache --edge` and checking it starts, move both revisions to `stable` on
+https://snapcraft.io/comicscache/releases.

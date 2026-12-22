@@ -3,7 +3,9 @@
 #   flatpak install --user ./comicscache.flatpak
 # and the snap with
 #   sudo snap install --dangerous ./comicscache_*.snap
-# Nothing is uploaded to Flathub or the Snap Store; see packaging/README.md for that.
+# On a version tag (v1.2.3) the snaps are also uploaded to the Snap Store's edge channel, using the
+# SNAPCRAFT_STORE_CREDENTIALS secret (made with `snapcraft export-login`); move a tested revision to stable by
+# hand. Nothing is uploaded to Flathub. See packaging/README.md.
 name: Linux packages
 
 on:
@@ -127,3 +129,13 @@ jobs:
           name: comicscache-snap-${{ matrix.arch }}
           path: ${{ steps.build.outputs.snap }}
           if-no-files-found: error
+      # Releases only: pull requests and pushes to main never reach the store. The edge channel is for trying a
+      # build; promote it to stable on snapcraft.io (Releases) or with `snapcraft release`.
+      - name: Upload to the Snap Store (edge)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: snapcore/action-publish@v1
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        with:
+          snap: ${{ steps.build.outputs.snap }}
+          release: edge
