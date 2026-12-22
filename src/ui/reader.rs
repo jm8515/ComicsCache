@@ -283,7 +283,7 @@ impl ReaderState {
     }
 
     fn aspect(&self, i: usize) -> Option<f32> {
-        self.tex.get(&i).map(|t| t.size()[0] as f32 / t.size()[1] as f32)
+        self.tex.get(&i).map(|t| t.resolution()[0] as f32 / t.resolution()[1] as f32)
     }
 
     fn is_wide(&self, i: usize) -> bool {
@@ -496,12 +496,15 @@ pub fn show(app: &mut App, root: &mut egui::Ui) {
     if r.show_bar {
         egui::Panel::top("reader-top").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show(root, |ui| {
         reader_chrome(ui);
+            super::window_frame::drag_area(ui, ui.max_rect().expand2(egui::vec2(12.0, 8.0)));
             ui.horizontal(|ui| {
                 if ui.button(format!("⬅ {}", t("action.close"))).clicked() {
                     close = true;
                 }
-                ui.label(RichText::new(format!("{}  {}", r.series_name, r.book.display_title())).strong().color(pal().reader_text));
+                ui.add(egui::Label::new(RichText::new(format!("{}  {}", r.series_name, r.book.display_title())).strong().color(pal().reader_text)).selectable(false));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    super::window_frame::controls(ui, pal().reader_text);
+                    ui.spacing_mut().item_spacing.x = 8.0;
                     fullscreen_button(ui, ctx, &mut r.fs_entered);
                     if ui.button("➕").clicked() {
                         r.zoom = (r.zoom * 1.2).min(5.0);
@@ -631,7 +634,7 @@ fn draw_page(ui: &egui::Ui, r: &ReaderState, i: usize, rect: Rect) {
 /// top-left corner, and the spread's size, for a reading area of `avail`.
 fn layout(r: &ReaderState, start: usize, avail: Vec2) -> (Vec<(usize, Rect)>, Vec2) {
     let pages = r.spread(start);
-    let sizes: Vec<Vec2> = pages.iter().map(|&i| r.tex.get(&i).map(|t| Vec2::new(t.size()[0] as f32, t.size()[1] as f32)).unwrap_or(Vec2::new(avail.y * 0.66, avail.y))).collect();
+    let sizes: Vec<Vec2> = pages.iter().map(|&i| r.tex.get(&i).map(|t| Vec2::new(t.resolution()[0] as f32, t.resolution()[1] as f32)).unwrap_or(Vec2::new(avail.y * 0.66, avail.y))).collect();
     // Fit the whole spread as one picture.
     let total = Vec2::new(sizes.iter().map(|s| s.x / s.y).sum::<f32>(), 1.0);
     let size = fitted_size(r.fit, total * 1000.0, avail, r.zoom);
@@ -936,15 +939,18 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
     let mut show_bar = r.show_bar;
     egui::Panel::top("epub-top").frame(egui::Frame::NONE.fill(pal().reader_surface).inner_margin(egui::Margin::symmetric(12, 8))).show_collapsible(root, &mut show_bar, |ui| {
         reader_chrome(ui);
+        super::window_frame::drag_area(ui, ui.max_rect().expand2(egui::vec2(12.0, 8.0)));
         ui.horizontal(|ui| {
             if ui.button(format!("⬅ {}", t("action.close"))).clicked() {
                 close = true;
             }
-            ui.label(RichText::new(if r.book.title.is_empty() { &r.book.file_name } else { &r.book.title }).strong());
+            ui.add(egui::Label::new(RichText::new(if r.book.title.is_empty() { &r.book.file_name } else { &r.book.title }).strong()).selectable(false));
             if ev.book {
                 ui.label(RichText::new(ev.pages.label()).color(pal().reader_muted));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                super::window_frame::controls(ui, pal().reader_text);
+                ui.spacing_mut().item_spacing.x = 8.0;
                 fullscreen_button(ui, ctx, &mut r.fs_entered);
                 let layout = if ev.book { t("reader.book_pages") } else { t("reader.scroll") };
                 egui::ComboBox::from_id_salt("epub-layout").selected_text(layout).show_ui(ui, |ui| {
@@ -1055,7 +1061,7 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
                                     ev.images.insert(path.clone(), tex);
                                 }
                                 if let Some(Some(tex)) = ev.images.get(path) {
-                                    let s = tex.size_vec2();
+                                    let s = tex.resolution_vec2();
                                     let w = s.x.min(col);
                                     ui.add(egui::Image::new(egui::load::SizedTexture::new(tex.id(), Vec2::new(w, s.y * w / s.x))));
                                 }

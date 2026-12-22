@@ -13,7 +13,7 @@ pub const SITE: &str = "https://comicscache.app";
 pub const PAGES: &[&str] = &[
     "install", "docker", "android", "downloading", "comicvine", "indexers", "prowlarr", "sabnzbd", "nzbget",
     "builtin-torrent", "qbittorrent", "transmission", "deluge", "rtorrent", "blackhole", "jdownloader",
-    "jdownloader-folder", "watch-folder", "web-app", "troubleshooting",
+    "jdownloader-folder", "watch-folder", "web-app", "troubleshooting", "home-page",
 ];
 
 /// The help website's address: `COMICSCACHE_HELP_URL` if it's set to a plain http(s) address, otherwise [`SITE`].

@@ -152,6 +152,15 @@ pub fn convert_cbr(core: &Core, library_id: Option<i64>) -> Option<u64> {
     core.jobs.submit(format!("cbr:{library_id:?}"), "Conversion", "Convert CBR to CBZ", Priority::Low, move |job| crate::maintenance::convert_library_to_cbz(&c, job, library_id))
 }
 
+/// "Create a CBZ": builds a new comic file as a job (see `maker`).
+pub fn make_cbz(core: &Core, req: crate::maker::Request) -> Option<u64> {
+    let c = arc(core);
+    let key = format!("make:{:?}", req.dest);
+    core.jobs.submit(key, "Create CBZ", "Create a CBZ file", Priority::High, move |job| {
+        crate::maker::make(&c, job, &req).map(|p| format!("Created {}", p.display()))
+    })
+}
+
 pub fn fix_extensions(core: &Core, library_id: Option<i64>) -> Option<u64> {
     let c = arc(core);
     core.jobs.submit(format!("ext:{library_id:?}"), "Maintenance", "Fix wrong file extensions", Priority::Low, move |job| crate::maintenance::fix_extensions(&c, job, library_id))
@@ -186,6 +195,11 @@ pub fn meta_tag(core: &Core, book_ids: Vec<i64>) -> Option<u64> {
         }
         Ok(format!("Tagged {ok} book(s)"))
     })
+}
+
+pub fn read_characters(core: &Core) -> Option<u64> {
+    let c = arc(core);
+    core.jobs.submit("characters".to_string(), "Metadata", "Read characters from ComicInfo.xml", Priority::Low, move |job| crate::maintenance::read_characters(&c, job))
 }
 
 pub fn isbn_scan(core: &Core, library_id: i64) -> Option<u64> {
@@ -284,6 +298,10 @@ pub fn start_scheduler(core: CoreRef) {
                     }
                     if st.update_check {
                         update_check(&core);
+                    }
+                    // Books scanned before characters were read get them once, from ComicInfo.xml.
+                    if core.db.setting("characters_backfilled").is_none() {
+                        read_characters(&core);
                     }
                     // Torrents left unfinished (or seeding) last time carry on.
                     crate::downloader::torrent::resume_if_needed(&core);

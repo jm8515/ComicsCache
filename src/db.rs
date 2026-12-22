@@ -479,6 +479,18 @@ pub fn migrate(c: &Connection) -> DbResult<()> {
     // User groups and hide/allow rules. Not tied to a version number: every statement is
     // idempotent, so it runs on each start and merges cleanly with other schema changes.
     c.execute_batch(crate::groups::SCHEMA)?;
+    // Home page widget layouts, and the characters each book features (both idempotent too).
+    c.execute_batch(crate::home::SCHEMA)?;
+    add_column(c, "books", "characters", "TEXT NOT NULL DEFAULT ''")?;
+    Ok(())
+}
+
+/// Adds a column unless the table already has it, so the change can run on every start.
+fn add_column(c: &Connection, table: &str, column: &str, decl: &str) -> DbResult<()> {
+    let has: bool = c.query_row(&format!("SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name=?1"), [column], |r| r.get::<_, i64>(0)).map(|n| n > 0)?;
+    if !has {
+        c.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {decl}"))?;
+    }
     Ok(())
 }
 

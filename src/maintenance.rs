@@ -232,7 +232,7 @@ pub fn export_json(core: &Core, dest: &Path) -> Result<String, String> {
         "users": table_json(core, "SELECT id,username,email,is_admin,age_rating_max,labels_allow,labels_exclude FROM users"),
         "libraries": table_json(core, "SELECT id,name,root_path,settings_json FROM libraries"),
         "series": table_json(core, "SELECT * FROM series"),
-        "books": table_json(core, "SELECT id,series_id,path,number,title,summary,release_date,writers,artists,publisher,genres,tags,age_rating,isbn,comicvine_id,story_arc,is_annual,locked FROM books WHERE deleted_at IS NULL"),
+        "books": table_json(core, "SELECT id,series_id,path,number,title,summary,release_date,writers,artists,publisher,genres,tags,age_rating,isbn,comicvine_id,story_arc,is_annual,locked,characters FROM books WHERE deleted_at IS NULL"),
         "read_progress": table_json(core, "SELECT p.user_id, b.path, p.page, p.completed, p.locator, p.updated_at FROM read_progress p JOIN books b ON b.id=p.book_id"),
         "collections": table_json(core, "SELECT c.name, s.name AS series, cs.position FROM collection_series cs JOIN collections c ON c.id=cs.collection_id JOIN series s ON s.id=cs.series_id"),
         "readlists": table_json(core, "SELECT r.name, b.path, rb.position FROM readlist_books rb JOIN readlists r ON r.id=rb.readlist_id JOIN books b ON b.id=rb.book_id"),
@@ -606,6 +606,7 @@ pub fn comicinfo_for_book(core: &Core, book_id: i64) -> Option<ComicInfo> {
     ci.set("Genre", if b.genres.is_empty() { &s.genres } else { &b.genres });
     ci.set("Tags", &b.tags);
     ci.set("StoryArc", &b.story_arc);
+    ci.set("Characters", &b.characters);
     ci.set("GTIN", &b.isbn);
     ci.set("PageCount", b.page_count.to_string());
     ci.set("LanguageISO", &s.language);
@@ -672,6 +673,38 @@ pub fn meta_tag_book(core: &Core, book_id: i64) -> Result<String, String> {
             Err(e)
         }
     }
+}
+
+/// Fills in the characters of books scanned before ComicsCache read them, from each CBZ/CBR's
+/// ComicInfo.xml. Reads only that one entry; the file is not changed. Runs once after upgrading.
+pub fn read_characters(core: &Core, job: &JobCtx) -> Result<String, String> {
+    let rows: Vec<(i64, String)> = core
+        .db
+        .with(|c| {
+            let mut st = c.prepare("SELECT id,path FROM books WHERE characters='' AND format IN ('cbz','cbr') AND locked=0 AND deleted_at IS NULL AND missing=0")?;
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+            Ok(v)
+        })
+        .map_err(|e| e.to_string())?;
+    let mut found = 0;
+    for (n, (id, path)) in rows.iter().enumerate() {
+        job.check()?;
+        job.progress(n, rows.len());
+        let Ok(mut src) = formats::open(Path::new(path)) else { continue };
+        let Some(raw) = src.entry("ComicInfo.xml") else { continue };
+        let Ok(ci) = ComicInfo::parse(&String::from_utf8_lossy(&raw)) else { continue };
+        let chars = ci.get("Characters").trim().to_string();
+        if !chars.is_empty() {
+            let _ = core.db.with(|c| c.execute("UPDATE books SET characters=?2 WHERE id=?1", params![id, chars]));
+            let _ = crate::repo::index_book(&core.db, *id);
+            found += 1;
+        }
+    }
+    core.db.set_setting("characters_backfilled", "1").map_err(|e| e.to_string())?;
+    if found > 0 {
+        bump_version();
+    }
+    Ok(format!("Read characters for {found} of {} books", rows.len()))
 }
 
 /// Re-reads ISBN barcodes for every book in a library that has none yet.

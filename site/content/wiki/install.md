@@ -22,6 +22,10 @@ Downloads, torrents and the server for your other devices only run while ComicsC
 
 Click the icon, or right-click it and pick **Open ComicsCache**, to bring the window back. Right-click › **Quit** stops ComicsCache. Starting it from the Start menu while it's already running opens the running copy's window.
 
+### The title bar
+
+ComicsCache draws its own title bar: minimize, maximize and close are at the right end of the top bar. Drag an empty part of the top bar to move the window, double-click it to maximize or restore, and drag an edge or corner to resize. To get the system's own title bar back, tick **Use the system title bar** in **Settings › Interface** and start ComicsCache again.
+
 ## Build it yourself
 
 1. Install Rust from [rustup.rs](https://rustup.rs). On Windows, also install "Visual Studio Build Tools" with the C++ workload. On Linux, install a compiler and Git:

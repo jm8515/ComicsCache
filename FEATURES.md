@@ -41,6 +41,12 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ On-the-fly conversion of WebP/BMP/other images to JPEG/PNG for clients that can't show them (`Accept`
   header aware; `?convert=png|jpeg`).
 - ☑ Per-user read progress; Keep Reading and On Deck shelves on the home page (desktop, web, OPDS, API).
+- ☑ Customizable Home page (desktop and web, per user): 2 to 12 widgets in a 4-column grid, each Small, Medium,
+  Large or Wide (bigger shows more). Widgets: Keep Reading, On Deck, Recently Added series and books,
+  Collections and Read Lists (all, or one you pick), Library stats, Publishers chart (series, issues and
+  characters per publisher; click to browse), This Week's Releases and Coming Next Week (pull list) and Wanted
+  Issues (those three for admins). Customize adds, moves, resizes and removes; Reset brings back the old four
+  shelves. API: `/api/v2/home`, `/api/v2/home/widgets/{kind}`.
 - ☑ Full-text search (SQLite FTS5) plus filters: genre, author, publisher, tag, language, age rating, read
   status, kind (issues/TPB/GN/one-shot), watched, collection; several sort orders.
 - ☑ Download single books, whole series and read lists (desktop: copy to a folder; API/web: file or ZIP).
@@ -58,6 +64,9 @@ outside service or device (no account, hardware or network was available) · ☐
 
 ## 3. Metadata
 - ☑ Embedded metadata: ComicInfo.xml (archives), EPUB OPF (title, authors, series, ISBN…), PDF document info.
+- ☑ Characters per book (ComicInfo.xml `Characters`, filled by ComicVine tagging): shown and editable on the book
+  page, searchable, written back when tagging, and counted per publisher on the Home page. Books scanned before
+  this get their characters once, in a background job, from their ComicInfo.xml.
 - ☑ Manual editing of series and book details, with a lock so scans don't overwrite edits.
 - ☑ Roll book metadata up into the series (automatic for empty fields; on demand to overwrite).
 - ☑ Choose which book's cover represents the series; thumbnails generated automatically (background loading).
@@ -113,6 +122,10 @@ outside service or device (no account, hardware or network was available) · ☐
   `$Type`, `$Arc`) with zero-padding and safe file names.
 - ☑ CBR→CBZ conversion: in the background after library scans (setting) and during post-processing.
 - ☑ Wrong extensions fixed automatically (a ZIP named .cbr becomes .cbz).
+- ☑ Create your own CBZ (desktop, **Create CBZ**): pages from a folder of images, picked images (reorder, remove,
+  sort), a scanned PDF or a CBR/CBZ; optional ComicInfo.xml form with a ComicVine fill; saved into the library's
+  folder and file formats (and scanned at once) when the details name a series, otherwise where you choose. Runs
+  as a job, never replaces a file, never touches the sources. CBZ only: writing RAR needs WinRAR's licensed tool.
 - ☑ Duplicate files (by size, then SHA-256) and duplicate pages (page hashes) with page removal across books.
 - ☑ Trash bin with restore; optional "forget missing books after each scan".
 - ☑ Scanning on start-up, on an interval or manually; exclude patterns; file-type list; "ignore modified times"
@@ -211,13 +224,25 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☐ (optional) Tray app. The desktop window already runs the server while open; a tray icon isn't built.
 - ☑ Ready for translation: interface text comes from `i18n/en.json`; drop `<code>.json` files into the data
   folder's `i18n` folder. A test checks every key has English text.
-- ☑ ComiDex design system: one set of tokens styles the desktop window, the web app and the Android app, with 8
-  switchable themes. Sidebar and top-bar text uses `paper-50`, so it reads in Noir and the other dark themes
-  (a test checks the contrast in all 8). Dropdown options, including the chosen one on the yellow highlight, pass
-  WCAG AA contrast in all 8 themes on the desktop (tested) and use themed colours on the web. The window, web app and Android sign-in show the ComicsCache name.
+- ☑ ComiDex design system: one set of tokens styles the desktop window, the web app and the Android app, with 14
+  switchable themes (added December 2026: Sovereign, Quartet, Webslinger, Snikt, Devourer, Sentinel, and Hardboiled,
+  which replaced Carnival; a saved Carnival choice opens Hardboiled on the desktop, web and Android). A test checks that text on buttons, highlights, pages and cards passes WCAG AA in every theme. Sidebar and top-bar text uses `paper-50`, so it reads in Noir and the other dark themes
+  (a test checks the contrast in all 14). Dropdown options, including the chosen one on the yellow highlight, pass
+  WCAG AA contrast in all 14 themes on the desktop (tested) and use themed colours on the web. The window, web app and Android sign-in show the ComicsCache name.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
-- ☑ ComiDex fonts built in: the desktop window draws with Bangers, Archivo and Space Mono (not egui's default
+- ☑ Lighter small button labels (December 2026): small buttons (rows, toolbars, table cells) on the desktop and in
+  the Android app use Archivo SemiBold, uppercase with ComiDex's label tracking, instead of heavy display text, which
+  was hard to read that small. Regular buttons, the web app's buttons, headings, big numbers and the logo keep
+  Bangers. Android bundles the font in
+  `res/font`. The ComiDex design system's own `Button` component still names `--font-display`; that change belongs
+  in the design system itself.
+- ◐ Own title bar on the desktop (December 2026): no system title bar; minimize, maximize/restore and close are
+  ComiDex-styled buttons at the right end of the top bar and the reader's toolbar. Dragging the bar moves the
+  window, double-clicking maximizes/restores, and the outer 6 px (14 px at corners) resize it. Settings › Interface
+  › "Use the system title bar" brings the native frame back on the next start. Checked in screenshots on Linux;
+  not yet tried by hand on Windows.
+- ☑ ComiDex fonts built in: the desktop window draws with Bangers, Archivo (Regular and SemiBold) and Space Mono (not egui's default
   font), and the web app, Docker image and website serve the fonts and Lucide icons themselves instead of from
   Google Fonts and unpkg, so blockers and offline use don't drop them. Licences ship as `FONT-LICENSES.txt`.
 - ☑ One name everywhere: the program, binary, Android app (`app.comicscache.android`), Docker image and user,
@@ -236,7 +261,7 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ ComicVine rate limiting, caching (with stale fallback) and back-off.
 - ☑ Files are never changed without "Allow ComicsCache to change my files" (Settings › Safety) or an explicit
   confirmation; removals go to the trash.
-- ☑ Secrets encrypted at rest (ChaCha20-Poly1305), passwords and API keys hashed, logs redacted (URLs in logs and errors lose their query string and any `user:password@`).
+- ☑ Secrets encrypted at rest (ChaCha20-Poly1305; a known-answer test pins the stored format so values saved by older versions keep decrypting, and short or damaged values come back empty instead of crashing), passwords and API keys hashed, logs redacted (URLs in logs and errors lose their query string and any `user:password@`).
 - ☑ Key and password fields accept paste (the desktop window is built with clipboard support) and have a show/hide
   button inside the field in the desktop window, the web app and the Android app.
 - ☑ Clear error messages and structured JSON-lines logs with rotation.

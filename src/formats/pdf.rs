@@ -97,7 +97,7 @@ impl BookSource for PdfBook {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use lopdf::{dictionary, Stream};
 

@@ -14,6 +14,7 @@ mod downloader;
 mod formats;
 mod groups;
 mod help;
+mod home;
 mod http;
 mod i18n;
 mod imaging;
@@ -21,6 +22,7 @@ mod instance;
 mod jobs;
 mod legacy;
 mod logging;
+mod maker;
 mod maintenance;
 mod metadata;
 mod models;
@@ -258,8 +260,14 @@ fn main() {
 fn run_window(core: ctx::CoreRef, args: &Args, status: String) {
     let shot = args.screenshot.clone();
     let start_page = args.page.clone();
+    ui::window_frame::set_custom(!core.settings().system_title_bar);
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1360.0, 860.0]).with_min_inner_size([900.0, 600.0]).with_title("ComicsCache"),
+        // ComicsCache draws its own title bar (window buttons in the top bar) unless the setting asks for the system's.
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([1360.0, 860.0])
+            .with_min_inner_size([900.0, 600.0])
+            .with_title("ComicsCache")
+            .with_decorations(ui::window_frame::decorations()),
         persist_window: shot.is_none(),
         ..Default::default()
     };

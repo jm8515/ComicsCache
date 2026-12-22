@@ -107,8 +107,23 @@ jobs:
             os: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
-      - uses: snapcore/action-build@v1
+      # snapcore/action-build@v1 still runs on Node.js 20, so the snap is built with the same steps by hand:
+      # LXD from Canonical's setup-lxd (a shell-only action, no Node.js), then Snapcraft in an LXD container.
+      - uses: canonical/setup-lxd@v1
+        with:
+          channel: latest/stable
+      - name: Install Snapcraft
+        run: |
+          # snapd refuses to run when / is not owned by root, which some runner images get wrong.
+          sudo chown root:root /
+          sudo snap install snapcraft --classic
+      - name: Build the snap
         id: build
+        run: |
+          snapcraft pack --use-lxd --verbosity=brief
+          snap=$(ls -1 ./*.snap | head -n 1)
+          test -n "$snap"
+          echo "snap=$snap" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
           name: comicscache-snap-${{ matrix.arch }}

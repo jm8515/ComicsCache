@@ -819,6 +819,65 @@ mod tests {
     }
 
     #[test]
+    fn home_layout_over_http() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = crate::ctx::Core::for_test(dir.path());
+        let root = crate::sample::create(dir.path()).unwrap();
+        let lib = crate::repo::create_library(&core.db, "Sample", root.to_str().unwrap(), &Default::default()).unwrap();
+        crate::scanner::scan_library(&core, &crate::jobs::JobCtx::detached(), lib, None).unwrap();
+        let admin = crate::auth::create_user(&core.db, "admin", &crate::auth::random_token(16), true).unwrap();
+        let reader = crate::auth::create_user(&core.db, "kid", &crate::auth::random_token(16), false).unwrap();
+        let key = crate::auth::create_api_key(&core.db, admin, "test").unwrap();
+        let kid_key = crate::auth::create_api_key(&core.db, reader, "kid").unwrap();
+        let port = start_on(core.clone(), "127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{port}");
+        let agent = ureq::AgentBuilder::new().build();
+        let url = |p: &str| format!("{base}/api/v2{p}");
+        let get = |p: &str, k: &str| -> serde_json::Value { agent.get(&url(p)).set("X-Api-Key", k).call().unwrap().into_json().unwrap() };
+        let put = |body: serde_json::Value, k: &str| agent.put(&url("/home")).set("X-Api-Key", k).send_json(body);
+
+        // Everyone starts with the old Home page.
+        let h = get("/home", &key);
+        assert_eq!(h["layout"]["widgets"].as_array().unwrap().len(), 4);
+        assert_eq!(h["layout"]["widgets"][0]["kind"], "keep_reading");
+        assert_eq!(h["catalog"]["max"], 12);
+        assert_eq!(get("/home", &kid_key)["catalog"]["kinds"].as_array().unwrap().len(), 8, "no downloader widgets for readers");
+
+        // Save a layout; it's per user.
+        let mine = serde_json::json!({"widgets": [{"kind": "publishers", "size": "large"}, {"kind": "library_stats", "size": "small"}, {"kind": "this_week", "size": "medium"}]});
+        put(mine.clone(), &key).unwrap();
+        assert_eq!(get("/home", &key)["layout"], mine);
+        assert_eq!(get("/home", &kid_key)["layout"]["widgets"].as_array().unwrap().len(), 4);
+        // Too few widgets, unknown kinds and admin-only widgets for readers are refused.
+        assert!(matches!(put(serde_json::json!({"widgets": [{"kind": "wanted", "size": "small"}]}), &key), Err(ureq::Error::Status(400, _))));
+        assert!(matches!(put(serde_json::json!({"widgets": [{"kind": "nope", "size": "small"}, {"kind": "wanted", "size": "small"}]}), &key), Err(ureq::Error::Status(400, _))));
+        assert!(matches!(put(mine.clone(), &kid_key), Err(ureq::Error::Status(400, _))));
+
+        // Widget data.
+        let pubs = get("/home/widgets/publishers", &key);
+        let total: i64 = pubs["publishers"].as_array().unwrap().iter().map(|p| p["series"].as_i64().unwrap()).sum();
+        assert!(total > 0);
+        let stats = get("/home/widgets/library_stats", &key);
+        assert!(stats["library"]["bytes"].as_i64().unwrap() > 0 && stats["full"] == true);
+        let kid_stats = get("/home/widgets/library_stats", &kid_key);
+        assert_eq!(kid_stats["library"]["bytes"], 0, "readers don't see library-wide numbers");
+        assert_eq!(get("/home/widgets/wanted", &kid_key)["admin_only"], true);
+        assert!(get("/home/widgets/this_week", &key)["releases"].is_array());
+        let cid = crate::repo::create_collection(&core.db, "Faves").unwrap();
+        let sid = get("/series?q=starlight", &key)["items"][0]["series"]["id"].as_i64().unwrap();
+        crate::repo::add_to_collection(&core.db, cid, sid).unwrap();
+        assert_eq!(get("/home/widgets/collections", &key)["lists"][0]["name"], "Faves");
+        let one = get(&format!("/home/widgets/collections?target={cid}"), &key);
+        assert_eq!((one["name"].as_str(), one["total"].as_i64()), (Some("Faves"), Some(1)));
+        assert_eq!(get("/home/widgets/collections/targets", &key)[0]["id"], cid);
+        assert!(matches!(agent.get(&url("/home/widgets/nope")).set("X-Api-Key", &key).call(), Err(ureq::Error::Status(404, _))));
+
+        // Reset.
+        agent.delete(&url("/home")).set("X-Api-Key", &key).call().unwrap();
+        assert_eq!(get("/home", &key)["layout"]["widgets"].as_array().unwrap().len(), 4);
+    }
+
+    #[test]
     fn cookies() {
         let mut h = HashMap::new();
         h.insert("cookie".to_string(), "x=1; cc_session=abc; y=2".to_string());

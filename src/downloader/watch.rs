@@ -225,7 +225,7 @@ pub fn refresh_pull_list(core: &Core, job: &JobCtx, week: chrono::NaiveDate) -> 
     Ok(format!("{n} releases for the week of {start}"))
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize)]
 pub struct PullRow {
     pub id: i64,
     pub series_name: String,
