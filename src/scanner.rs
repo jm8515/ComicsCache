@@ -134,8 +134,10 @@ fn is_excluded(lib: &Library, name: &str) -> bool {
     lib.settings.exclude_patterns.iter().any(|p| !p.trim().is_empty() && naming::wildcard_match(p.trim(), name))
 }
 
-fn mtime_of(md: &std::fs::Metadata) -> i64 {
-    md.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0)
+/// Seconds since 1970 from a file's modified time (0 when the platform or file system has none).
+/// Takes the time rather than a `Metadata`, since walkdir 3 has a metadata type of its own.
+fn mtime_of(modified: std::io::Result<std::time::SystemTime>) -> i64 {
+    modified.ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
 /// Quick content hash: size + first and last 64 KiB. Full hashes are computed by the duplicate finder.
@@ -247,7 +249,7 @@ pub fn scan_library(core: &Core, job: &JobCtx, library_id: i64, only: Option<&Pa
         } else {
             parent.to_string_lossy().to_string()
         };
-        groups.entry(key).or_default().push(FoundFile { path, size: md.len() as i64, mtime: mtime_of(&md) });
+        groups.entry(key).or_default().push(FoundFile { path, size: md.len() as i64, mtime: mtime_of(md.modified()) });
         seen_files += 1;
         if seen_files % 500 == 0 {
             job.message(format!("Found {seen_files} files…"));
@@ -601,6 +603,13 @@ pub fn forget_missing(core: &Core, library_id: Option<i64>) -> DbResult<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mtime_from_modified_time() {
+        let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+        assert_eq!(mtime_of(Ok(t)), 1_700_000_000);
+        assert_eq!(mtime_of(Err(std::io::Error::other("no mtime"))), 0);
+    }
 
     #[test]
     fn folder_names() {
