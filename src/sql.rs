@@ -713,10 +713,10 @@ fn tls_config(extra_cert: Option<&str>) -> std::result::Result<rustls::ClientCon
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
     if let Some(path) = extra_cert {
-        let certs = CertificateDer::pem_file_iter(path).map_err(|e| format!("Can't read the certificate file {path}: {e}"))?;
+        let certs = CertificateDer::pem_file_iter(path).map_err(|e| format!("Can't read the certificate file (sslrootcert): {e}"))?;
         for c in certs {
-            let c = c.map_err(|e| format!("Can't read the certificate file {path}: {e}"))?;
-            roots.add(c).map_err(|e| format!("The certificate in {path} can't be used: {e}"))?;
+            let c = c.map_err(|e| format!("Can't read the certificate file (sslrootcert): {e}"))?;
+            roots.add(c).map_err(|e| format!("The certificate file (sslrootcert) can't be used: {e}"))?;
         }
     }
     let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
@@ -878,7 +878,7 @@ mod tests {
         let s = PgServer::new("postgres://me:hunter22@nas:5433/comics?sslmode=disable").unwrap();
         assert_eq!(s.label(), "comics on nas:5433");
         assert_eq!(take_option("postgres://h/d?sslrootcert=%2Fca.pem&sslmode=require", "sslrootcert"), ("postgres://h/d?sslmode=require".into(), Some("/ca.pem".into())));
-        assert!(PgServer::new("postgres://h/d?sslrootcert=/no/such/file.pem").err().unwrap().contains("/no/such/file.pem"));
+        assert!(PgServer::new("postgres://h/d?sslrootcert=/no/such/file.pem").err().unwrap().contains("certificate file"));
     }
 
     #[test]

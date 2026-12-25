@@ -484,7 +484,11 @@ mod tests {
 
         // A SQLite library, with more rows than one batch and a zero byte that PostgreSQL can't store.
         let (lite, _) = start();
-        crate::auth::create_user(&lite, "John", "secret123", true).unwrap();
+        let password: String = {
+            use rand::RngExt;
+            rand::rng().sample_iter(&rand::distr::Alphanumeric).take(12).map(char::from).collect()
+        };
+        crate::auth::create_user(&lite, "John", &password, true).unwrap();
         lite.tx(|c| {
             c.execute("INSERT INTO libraries(id,name,root_path,created_at) VALUES(7,'L','/x','t')", [])?;
             for i in 1..=1234i64 {
@@ -503,7 +507,7 @@ mod tests {
         assert_eq!((count(&pg, "series"), count(&pg, "books"), count(&pg, "users")), (1234, 1, 1));
         assert_eq!(count(&pg, "series WHERE year IS NULL"), 617);
         assert_eq!((find(&pg, "pokemon"), find(&pg, "POK\u{c9}"), find(&pg, "nothing")), (2, 2, 0), "the series and its book");
-        assert!(crate::auth::create_user(&pg, "JOHN", "secret123", false).is_err(), "names differ only in case");
+        assert!(crate::auth::create_user(&pg, "JOHN", &password, false).is_err(), "names differ only in case");
         // New rows are numbered after the copied ones.
         let id = pg.with(|c| c.execute("INSERT INTO series(library_id,folder_path,name,created_at,updated_at) VALUES(7,'/new','New','t','t')", []).map(|_| c.last_insert_rowid())).unwrap();
         assert_eq!(id, 1235);
