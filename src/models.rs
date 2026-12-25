@@ -23,6 +23,8 @@ pub struct LibrarySettings {
     pub import_comicinfo: bool,
     pub import_epub_metadata: bool,
     pub import_local_artwork: bool,
+    /// Save each book's first page beside it as `<book name>.jpg` (also needs `allow_file_changes`).
+    pub save_covers: bool,
     pub import_series_json: bool,
     pub write_series_json: bool,
     pub read_isbn_barcodes: bool,
@@ -44,6 +46,7 @@ impl Default for LibrarySettings {
             import_comicinfo: true,
             import_epub_metadata: true,
             import_local_artwork: true,
+            save_covers: false,
             import_series_json: true,
             write_series_json: false,
             read_isbn_barcodes: false,

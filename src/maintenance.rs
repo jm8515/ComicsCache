@@ -56,6 +56,7 @@ pub fn delete_book(core: &Core, book_id: i64) -> Result<String, String> {
     let b = crate::repo::book(&core.db, book_id).ok_or("That book no longer exists")?;
     let p = PathBuf::from(&b.path);
     if p.exists() {
+        crate::covers::forget_beside(core, book_id, &p);
         if core.settings().use_trash {
             trash_file(core, &p, Some(b.library_id))?;
         } else {

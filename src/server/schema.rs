@@ -84,7 +84,7 @@ pub fn library_fields() -> Value {
         b("scan_on_startup", "set.scan_startup", ""), num("scan_interval_minutes", "set.scan_every", 0, 10080, "min (0 = off)"),
         list("exclude_patterns", "set.exclude"), list("file_types", "set.file_types"), txt("oneshots_folder", "set.oneshots"),
         b("force_directory_mtime", "set.force_mtime", "set.force_mtime_help"), b("import_comicinfo", "set.import_ci", ""),
-        b("import_epub_metadata", "set.import_epub", ""), b("import_local_artwork", "set.import_art", "set.import_art_help"),
+        b("import_epub_metadata", "set.import_epub", ""), b("import_local_artwork", "set.import_art", "set.import_art_help"), b("save_covers", "set.save_covers", "set.save_covers_help"),
         b("import_series_json", "set.import_json", ""), b("write_series_json", "set.write_json", "set.needs_changes"),
         b("read_isbn_barcodes", "set.isbn", "set.isbn_help"), b("hash_files", "set.hash", ""),
         b("empty_trash_after_scan", "set.empty_trash", "set.empty_trash_help"), b("convert_cbr_to_cbz", "set.auto_convert", "set.needs_changes"),

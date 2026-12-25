@@ -305,6 +305,9 @@ pub fn place_file(core: &Core, st: &crate::settings::AppSettings, file: &Path, s
         if !st.allow_file_changes {
             return Err("a better copy arrived, but replacing library files is switched off (Settings → Safety)".into());
         }
+        if let Ok(Some(id)) = core.db.with(|c| c.query_row("SELECT id FROM books WHERE path=?1", [old.to_string_lossy()], |r| r.get(0)).optional()) {
+            crate::covers::forget_beside(core, id, &old);
+        }
         crate::maintenance::trash_file(core, &old, None)?;
     }
     if dest.exists() && dest != work {
