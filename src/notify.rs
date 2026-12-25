@@ -171,14 +171,21 @@ pub fn deliver(n: &Notifier, event: Event, message: &str) -> Result<(), String> 
 trait Stream: std::io::Read + Write {}
 impl<T: std::io::Read + Write> Stream for T {}
 
-fn tls_config() -> Arc<rustls::ClientConfig> {
+/// TLS settings for the mail server connection: the aws-lc-rs provider (rustls' default, with
+/// post-quantum key exchange), rustls' safe default TLS versions (1.2 and 1.3) and the Mozilla roots.
+fn tls_config() -> Result<Arc<rustls::ClientConfig>, String> {
     let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
-    Arc::new(rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth())
+    let config = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+        .with_safe_default_protocol_versions()
+        .map_err(|e| format!("Couldn't set up TLS: {e}"))?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    Ok(Arc::new(config))
 }
 
 fn wrap_tls(tcp: TcpStream, host: &str) -> Result<Box<dyn Stream>, String> {
     let name = rustls::pki_types::ServerName::try_from(host.to_string()).map_err(|e| e.to_string())?;
-    let conn = rustls::ClientConnection::new(tls_config(), name).map_err(|e| e.to_string())?;
+    let conn = rustls::ClientConnection::new(tls_config()?, name).map_err(|e| e.to_string())?;
     Ok(Box::new(rustls::StreamOwned::new(conn, tcp)))
 }
 
@@ -266,5 +273,38 @@ mod tests {
         let raw: String = core.db.with(|c| c.query_row("SELECT config FROM notifications", [], |r| r.get(0))).unwrap();
         assert!(!raw.contains("SECRET"));
         assert_eq!(list(&core)[0].config["webhook_url"], "https://discord.example/hook/SECRET");
+    }
+
+    #[test]
+    fn tls_config_builds_with_tls12_and_tls13() {
+        let config = tls_config().expect("TLS config");
+        // Same versions the old ClientConfig::builder() allowed, so older mail servers keep working.
+        let versions: Vec<_> = config.crypto_provider().cipher_suites.iter().map(|s| s.version().version).collect();
+        assert!(versions.contains(&rustls::ProtocolVersion::TLSv1_3));
+        assert!(versions.contains(&rustls::ProtocolVersion::TLSv1_2));
+        assert!(!config.crypto_provider().kx_groups.is_empty());
+    }
+
+    #[test]
+    fn mail_connection_starts_a_tls_handshake() {
+        use std::io::Read;
+        // A local listener stands in for the mail server; it only reads what the client sends first.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut sock, _) = listener.accept().unwrap();
+            let mut buf = vec![0u8; 4096];
+            let n = sock.read(&mut buf).unwrap();
+            buf.truncate(n);
+            buf
+        });
+        let tcp = TcpStream::connect(addr).unwrap();
+        tcp.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
+        let mut stream = wrap_tls(tcp, "mail.example.com").unwrap();
+        // The first read sends the ClientHello; the fake server never answers, so the read fails.
+        let _ = stream.read(&mut [0u8; 1]);
+        let hello = server.join().unwrap();
+        assert_eq!(hello.first(), Some(&0x16), "a TLS handshake record");
+        assert!(hello.windows(16).any(|w| w == b"mail.example.com"), "the server name is sent (SNI)");
     }
 }
