@@ -412,6 +412,25 @@ mod tests {
         assert!(agent.post(&format!("{base}/api/v2/logout")).set("Authorization", &format!("Bearer {tok}")).call().is_ok());
         assert!(matches!(agent.get(&format!("{base}/api/v2/me")).set("Authorization", &format!("Bearer {tok}")).call(), Err(ureq::Error::Status(401, _))));
 
+        // Which database is in use is for admins only, and never shows a password.
+        let db = json("/api/v2/database");
+        assert_eq!(db["engine"], if core.db.server().is_some() { "postgresql" } else { "sqlite" });
+        if core.db.server().is_none() {
+            assert_eq!(db["next"], serde_json::Value::Null);
+        }
+        for (path, field) in [("test", "user"), ("postgresql", "user"), ("postgresql", "sslmode")] {
+            let body = if field == "user" { serde_json::json!({"host": "127.0.0.1"}) } else { serde_json::json!({"user": "x", "sslmode": "maybe"}) };
+            let r = agent.post(&format!("{base}/api/v2/database/{path}")).set("X-Api-Key", &key).send_json(body);
+            assert!(matches!(r, Err(ureq::Error::Status(400, _))), "{path} without a usable {field}");
+        }
+        let kid_login: serde_json::Value = agent.post(&format!("{base}/api/v2/login")).send_json(serde_json::json!({"username": "kid", "password": "secret123"})).unwrap().into_json().unwrap();
+        let kid_auth = format!("Bearer {}", kid_login["token"].as_str().unwrap());
+        assert!(matches!(agent.get(&format!("{base}/api/v2/database")).set("Authorization", &kid_auth).call(), Err(ureq::Error::Status(403, _))));
+        for path in ["test", "postgresql", "sqlite", "cancel"] {
+            let r = agent.post(&format!("{base}/api/v2/database/{path}")).set("Authorization", &kid_auth).send_json(serde_json::json!({}));
+            assert!(matches!(r, Err(ureq::Error::Status(403, _))), "{path} needs an admin");
+        }
+
         // Browsing, search and page streaming.
         let all = json("/api/v2/series?q=starlight");
         assert_eq!(all["total"], 1);

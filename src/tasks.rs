@@ -41,7 +41,7 @@ pub fn regenerate_thumbnails(core: &Core, series_id: Option<i64>) -> Option<u64>
         let ids: Vec<(i64, String, i64)> = c
             .db
             .with(|db| {
-                let mut st = db.prepare("SELECT id,path,library_id FROM books WHERE deleted_at IS NULL AND missing=0 AND (?1 IS NULL OR series_id=?1)")?;
+                let mut st = db.prepare("SELECT id,path,library_id FROM books WHERE deleted_at IS NULL AND missing=0 AND (CAST(?1 AS BIGINT) IS NULL OR series_id=?1)")?;
                 let v = st.query_map([series_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
                 Ok(v)
             })

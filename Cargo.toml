@@ -24,6 +24,9 @@ rfd = { version = "0.18", optional = true }
 
 # Storage
 rusqlite = { version = "0.44", features = ["bundled"] }
+# Optional PostgreSQL server (both MIT/Apache-2.0), encrypted through the same rustls as everything else
+postgres = "0.19"
+tokio-postgres-rustls = { version = "0.14", default-features = false }
 
 # Files, archives, images
 zip = { version = "9", default-features = false, features = ["deflate"] }

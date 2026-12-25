@@ -8,7 +8,7 @@ use crate::jobs::JobCtx;
 use crate::metadata::comicinfo::ComicInfo;
 use crate::models::{age_rating_from_text, join_list, Library, Series};
 use crate::naming;
-use rusqlite::{params, Connection, OptionalExtension};
+use crate::sql::{params, Connection, OptionalExtension};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -327,7 +327,7 @@ pub fn scan_library(core: &Core, job: &JobCtx, library_id: i64, only: Option<&Pa
             "UPDATE series SET book_count=(SELECT COUNT(*) FROM books b WHERE b.series_id=series.id AND b.deleted_at IS NULL AND b.missing=0) WHERE library_id=?1",
             [library_id],
         )?;
-        c.execute("UPDATE series SET missing = (book_count = 0) WHERE library_id=?1", [library_id])?;
+        c.execute("UPDATE series SET missing = CASE WHEN book_count = 0 THEN 1 ELSE 0 END WHERE library_id=?1", [library_id])?;
         if only.is_none() {
             c.execute("UPDATE libraries SET last_scan=?2 WHERE id=?1", params![library_id, now()])?;
         }

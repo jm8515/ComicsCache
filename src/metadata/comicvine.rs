@@ -2,7 +2,7 @@
 //! Requests are throttled (default ≥ 1.1 s apart), retried with back-off and cached in the database.
 
 use crate::db::Db;
-use rusqlite::{params, OptionalExtension};
+use crate::sql::{params, OptionalExtension};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -121,7 +121,7 @@ impl ComicVine {
         if code != 1 {
             return Err(format!("ComicVine error: {}", s(&v, "error")));
         }
-        let _ = self.db.with(|c| c.execute("INSERT OR REPLACE INTO cv_cache(key,body,fetched_at) VALUES(?1,?2,?3)", params![cache_key, body, now]));
+        let _ = self.db.with(|c| c.execute("INSERT INTO cv_cache(key,body,fetched_at) VALUES(?1,?2,?3) ON CONFLICT(key) DO UPDATE SET body=excluded.body, fetched_at=excluded.fetched_at", params![cache_key, body, now]));
         Ok(v)
     }
 

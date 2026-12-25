@@ -3,7 +3,7 @@
 //! downloaded, and they link up by themselves once the book arrives.
 
 use crate::db::{bump_version, Db};
-use rusqlite::{params, OptionalExtension};
+use crate::sql::{params, OptionalExtension};
 use serde::Serialize;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -136,7 +136,7 @@ pub fn match_books(db: &Db, cbl: &Cbl) -> Vec<Option<i64>> {
 
 /// Stores every entry of a list (replacing what was there) and puts the owned books in the read list in
 /// the list's order. Returns how many entries the library has.
-pub fn store_entries(db: &Db, readlist_id: i64, cbl: &Cbl) -> rusqlite::Result<usize> {
+pub fn store_entries(db: &Db, readlist_id: i64, cbl: &Cbl) -> crate::sql::Result<usize> {
     let matches = match_books(db, cbl);
     let owned = matches.iter().filter(|m| m.is_some()).count();
     db.tx(|c| {
@@ -189,7 +189,7 @@ impl Entry {
 
 /// Links missing entries to books that have arrived since, and drops links to books that are gone.
 /// Cheap when nothing is missing; called whenever a list's table is shown.
-pub fn relink(db: &Db, readlist_id: i64) -> rusqlite::Result<usize> {
+pub fn relink(db: &Db, readlist_id: i64) -> crate::sql::Result<usize> {
     let missing: Vec<(i64, i64, CblEntry)> = db.with(|c| {
         c.execute("UPDATE readlist_entries SET book_id=NULL WHERE readlist_id=?1 AND book_id IN (SELECT id FROM books WHERE deleted_at IS NOT NULL OR missing=1)", [readlist_id])?;
         let mut st = c.prepare("SELECT id,position,series,number,volume,year,comicvine_issue_id FROM readlist_entries WHERE readlist_id=?1 AND book_id IS NULL")?;
@@ -219,7 +219,7 @@ pub fn relink(db: &Db, readlist_id: i64) -> rusqlite::Result<usize> {
 
 const ENTRY_SELECT: &str = "SELECT e.readlist_id,e.id,e.position,e.series,e.number,e.volume,e.year,e.comicvine_issue_id,e.book_id,COALESCE(d.status,'') FROM readlist_entries e LEFT JOIN downloads d ON d.id=e.download_id";
 
-fn entry_from_row(r: &rusqlite::Row) -> rusqlite::Result<(i64, Entry)> {
+fn entry_from_row(r: &crate::sql::Row) -> crate::sql::Result<(i64, Entry)> {
     Ok((r.get(0)?, Entry { id: r.get(1)?, position: r.get(2)?, series: r.get(3)?, number: r.get(4)?, volume: r.get(5)?, year: r.get(6)?, comicvine_issue_id: r.get(7)?, book_id: r.get(8)?, status: r.get(9)? }))
 }
 

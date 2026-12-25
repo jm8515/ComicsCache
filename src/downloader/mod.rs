@@ -15,7 +15,7 @@ use crate::jobs::JobCtx;
 use crate::models::{Issue, Series};
 use crate::naming;
 use indexers::Release;
-use rusqlite::{params, OptionalExtension};
+use crate::sql::{params, OptionalExtension};
 
 /// How well a release title fits an issue. None means "not this issue".
 pub fn score_release(r: &Release, series: &Series, issue: &Issue, min_mb: u32, max_mb: u32, prefer_torrent: bool) -> Option<i64> {

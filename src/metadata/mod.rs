@@ -8,7 +8,7 @@ pub mod seriesjson;
 
 use crate::db::{now, Db, DbResult};
 use crate::models::{Book, Series};
-use rusqlite::params;
+use crate::sql::params;
 
 /// Book fields that can be edited by hand or filled from metadata sources.
 pub fn save_book_metadata(db: &Db, b: &Book) -> DbResult<()> {

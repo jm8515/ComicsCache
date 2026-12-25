@@ -3,7 +3,8 @@
 Website and help: https://comicscache.app · Source code: https://github.com/jm8515/ComicsCache
 
 One self-hosted program that is both a **comic / manga / eBook library server and reader** and an **automated
-comic downloader and library manager**. It has one database, one user system and one API. Anything the downloader
+comic downloader and library manager**. It has one database (SQLite, or PostgreSQL if you prefer), one user system
+and one API. Anything the downloader
 post-processes shows up in the library straight away.
 
 - Read CBZ, CBR (RAR4/RAR5), PDF, EPUB and MOBI in a fast desktop reader, a phone-friendly web reader, or any
@@ -28,6 +29,8 @@ post-processes shows up in the library straight away.
 - Finished downloads are renamed, tagged, converted to CBZ and filed into the right series folder automatically.
 - Make your own CBZ in the desktop app from a folder of images, images you pick, a scanned PDF or a CBR, with
   optional ComicInfo details (typed in or filled from ComicVine), filed straight into your library.
+- The library is stored in a SQLite file, with nothing to set up, or on your own PostgreSQL server (13 or newer).
+  Switching copies the library across, in either direction (see [PostgreSQL](#use-postgresql-instead-of-sqlite)).
 
 | Home | Reader | Series |
 |---|---|---|
@@ -60,6 +63,23 @@ you don't need Rust:
 The Windows installer installs for just you without an admin prompt (or for all users if you pick that), adds a
 Start menu shortcut, an optional desktop shortcut and an uninstaller (Settings › Apps). Your library, settings and
 database stay in `%APPDATA%\ComicsCache`, so upgrading or uninstalling doesn't touch them.
+
+### Use PostgreSQL instead of SQLite
+
+SQLite is the default and needs no setup. To keep the library on a PostgreSQL server (13 or newer):
+
+1. Make a user and an empty UTF-8 database that the user owns. In `psql`, as an administrator:
+   `CREATE ROLE comicscache LOGIN PASSWORD 'choose-one';` then
+   `CREATE DATABASE comicscache OWNER comicscache ENCODING 'UTF8' TEMPLATE template0;`
+2. In ComicsCache open **Maintenance › Database › Use PostgreSQL…** (window or web page), fill in the server, press
+   **Test connection**, then **Copy my library and switch**.
+3. Restart ComicsCache. It copies everything into the empty database; `comicscache.db` stays as it was.
+
+**Go back to SQLite** on the same page brings the library back. For Docker and servers, set `COMICSCACHE_DATABASE_URL`
+instead (see [docker/ENVIRONMENT.md](docker/ENVIRONMENT.md)). Backups are SQLite files with either database, so a
+backup made on one can be restored on the other. Only one running ComicsCache can use a database at a time. The
+[PostgreSQL wiki page](https://comicscache.app/wiki/postgresql/) has install steps for each kind of Linux and for
+encrypted connections.
 
 ### Keep it running in the background (Windows)
 

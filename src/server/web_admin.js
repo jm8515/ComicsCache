@@ -328,7 +328,7 @@ async function ntForm(id, kindOverride) {
 
 // ---------------------------------------------------------------- maintenance
 async function maintTab(box, sc) {
-  const [values, trash] = await Promise.all([api('/api/v2/settings'), api('/api/v2/maintenance/trash')]);
+  const [values, trash, db] = await Promise.all([api('/api/v2/settings'), api('/api/v2/maintenance/trash'), api('/api/v2/database')]);
   await groupForm(box, sc.groups.find(g => g.id == 'maintenance'), values);
   const tools = document.createElement('div'); tools.className = 'panel';
   const run = (name, confirmText) => `act(()=>${confirmText ? `confirm('${confirmText}')&&` : ''}send('POST','/api/v2/maintenance/action/${name}${confirmText ? '?confirm=true' : ''}'))`;
@@ -338,6 +338,39 @@ async function maintTab(box, sc) {
     <h3>Trash bin</h3>${trash.map(t => `<div class=item><div class=grow>${esc(t.original_path)}<div class=muted>${esc(t.deleted_at)}</div></div><button onclick="act(()=>send('POST','/api/v2/maintenance/trash/${t.id}/restore')).then(()=>route())">Restore</button></div>`).join('') || '<p class=muted>The trash is empty.</p>'}
     ${trash.length ? `<div class=acts><button class=danger onclick="if(confirm('Delete trashed files for good?'))act(()=>send('POST','/api/v2/maintenance/trash/empty?confirm=true')).then(()=>route())">Empty trash</button></div>` : ''}`;
   box.appendChild(tools);
+  box.appendChild(databasePanel(db));
+}
+
+// Which database is in use, and switching between SQLite and PostgreSQL at the next start.
+const DB_FIELDS = [
+  { key: 'host', label: 'Server', kind: 'text', help: 'Name or address; localhost when left empty' },
+  { key: 'port', label: 'Port', kind: 'number', min: 1, max: 65535 },
+  { key: 'database', label: 'Database name', kind: 'text' },
+  { key: 'user', label: 'User', kind: 'text' },
+  { key: 'password', label: 'Password', kind: 'secret' },
+  { key: 'sslmode', label: 'Encryption', kind: 'select', options: [['prefer', 'When the server offers it'], ['require', 'Always'], ['disable', 'Off']] },
+  { key: 'certificate', label: 'Certificate file', kind: 'text', help: 'Only if the server signed its own: the path on the machine that runs ComicsCache' },
+];
+function databasePanel(db) {
+  const name = e => e == 'postgresql' ? 'PostgreSQL' : 'SQLite';
+  const p = document.createElement('div'); p.className = 'panel'; p.id = 'dbpanel';
+  let h = `<h3>Database</h3><p>Stored in <b>${name(db.engine)}</b><br><span class=muted>${esc(db.location)}</span></p>`;
+  if (db.set_by_environment) h += '<p class=muted>Set by COMICSCACHE_DATABASE_URL, so change it there.</p>';
+  else if (db.next) h += `<p>After a restart: <b>${name(db.next)}</b></p><div class=acts><button onclick="dbAct('cancel')">Keep using the current one</button></div>`;
+  else if (db.engine == 'postgresql') h += `<p class=muted>Going back copies your library into a SQLite file at the next start. The copy on the server stays as it is.</p><div class=acts><button onclick="dbAct('sqlite')">Go back to SQLite</button></div>`;
+  else h += `<details><summary>Use PostgreSQL…</summary><p class=muted>Make an empty database on a PostgreSQL server (13 or newer) first. Your library is copied into it at the next start, and the SQLite file stays as it is.</p>
+    ${DB_FIELDS.map(f => field(f, { port: 5432, database: 'comicscache', sslmode: 'prefer' }[f.key], 'db_')).join('')}
+    <div class=acts><button onclick="dbAct('test', true)">Test connection</button><button class=primary onclick="dbAct('postgresql', true)">Copy my library and switch</button></div></details>`;
+  p.innerHTML = h;
+  return p;
+}
+async function dbAct(what, form) {
+  const body = form ? readFields(DB_FIELDS, 'db_') : {};
+  if (form) body.port = String(body.port || '');
+  const buttons = document.querySelectorAll('#dbpanel button'); buttons.forEach(b => b.disabled = true);
+  const r = await act(() => send('POST', '/api/v2/database/' + what, body));
+  buttons.forEach(b => b.disabled = false);
+  if (r && what != 'test') $('#dbpanel').replaceWith(databasePanel(await api('/api/v2/database')));
 }
 
 addEventListener('hashchange', route); route();
