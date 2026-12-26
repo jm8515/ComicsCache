@@ -629,7 +629,17 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
 
         // ------------------------------------------------ collections and read lists
         ("GET", ["collections"]) => {
-            Ok(Reply::json(&serde_json::to_value(repo::collections_for(db, &req.access()?)).unwrap()))
+            // `cover_series`: whose covers make up the collection's mosaic.
+            let access = req.access()?;
+            let rows: Vec<Value> = repo::collections_for(db, &access)
+                .iter()
+                .map(|c| {
+                    let mut v = serde_json::to_value(c).unwrap();
+                    v["cover_series"] = json!(crate::covers::collection_mosaic(db, &access, c.id).iter().map(|s| s.series.id).collect::<Vec<_>>());
+                    v
+                })
+                .collect();
+            Ok(Reply::json(&json!(rows)))
         }
         ("POST", ["collections"]) => {
             req.admin()?;
@@ -658,7 +668,17 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             Ok(Reply::ok())
         }
         ("GET", ["readlists"]) => {
-            Ok(Reply::json(&serde_json::to_value(repo::readlists_for(db, &req.access()?)).unwrap()))
+            // `cover_books`: whose covers make up the list's mosaic.
+            let access = req.access()?;
+            let rows: Vec<Value> = repo::readlists_for(db, &access)
+                .iter()
+                .map(|l| {
+                    let mut v = serde_json::to_value(l).unwrap();
+                    v["cover_books"] = json!(crate::covers::readlist_mosaic(db, &access, l.id));
+                    v
+                })
+                .collect();
+            Ok(Reply::json(&json!(rows)))
         }
         ("POST", ["readlists"]) => {
             req.admin()?;
@@ -689,7 +709,11 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                 return Err(Reply::not_found());
             }
             let mut items = crate::metadata::cbl::entries(db, rid);
-            if !access.is_admin {
+            // Worked out before hidden books are blanked below, so their covers don't show either.
+            let from_comicvine: std::collections::HashSet<i64> = items.iter().filter(|e| crate::covers::entry_cover(&core.data_dir, e).is_some()).map(|e| e.id).collect();
+            if access.is_admin {
+                crate::covers::queue_for_list(core, rid, &items);
+            } else {
                 let (visible, _) = repo::list_books(db, &access, &BookFilter { readlist_id: Some(rid), ..Default::default() }, 0, 10000).map_err(db_err)?;
                 let visible: std::collections::HashSet<i64> = visible.iter().map(|b| b.book.id).collect();
                 for e in &mut items {
@@ -697,8 +721,20 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
                 }
             }
             let owned = items.iter().filter(|e| e.owned()).count();
-            let rows: Vec<Value> = items.iter().map(|e| json!({"entry": e, "label": e.label(), "owned": e.owned()})).collect();
+            let cover = |e: &crate::metadata::cbl::Entry| match e.book_id {
+                Some(b) => Some(format!("/api/v2/books/{b}/thumbnail")),
+                None => from_comicvine.contains(&e.id).then(|| format!("/api/v2/readlists/{rid}/entries/{}/cover", e.id)),
+            };
+            let rows: Vec<Value> = items.iter().map(|e| json!({"entry": e, "label": e.label(), "owned": e.owned(), "cover": cover(e)})).collect();
             Ok(Reply::json(&json!({"items": rows, "total": items.len(), "owned": owned})))
+        }
+        ("GET", ["readlists", rid, "entries", eid, "cover"]) => {
+            // Only for issues not in the library; owned ones have a book thumbnail, with its own access check.
+            let access = req.access()?;
+            let rid = id(rid)?;
+            let entry = crate::metadata::cbl::entry(db, id(eid)?).filter(|(r, _)| *r == rid && repo::readlists_for(db, &access).iter().any(|l| l.id == rid)).map(|(_, e)| e);
+            let p = entry.and_then(|e| crate::covers::entry_cover(&core.data_dir, &e)).ok_or_else(Reply::not_found)?;
+            Ok(Reply::file(&p, "image/jpeg", None).with_header("Cache-Control", "private, max-age=86400"))
         }
         ("POST", ["readlists", rid, "entries", eid, "search"]) => {
             req.admin()?;

@@ -7,6 +7,7 @@
 mod auth;
 mod autostart;
 mod barcode;
+mod covers;
 mod ctx;
 mod db;
 mod design;

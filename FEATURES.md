@@ -59,6 +59,12 @@ outside service or device (no account, hardware or network was available) · ☐
   UTF-8 or UTF-16 files). Every issue is kept in order, owned or not: a table in the window and the web page
   (Read lists) marks what you own, and for each missing issue Find searches the indexers and Download sends the
   result you pick to a download client (filed into the library when done). New books link in by themselves.
+- ☑ Cover mosaics: every read list and collection shows its first four covers (the first cover alone when there
+  are fewer), in the window and on the web's Read lists and Collections pages. Each issue of a list has its cover
+  beside it.
+- ◐ Issues of an imported list that you don't own get their cover from ComicVine, when the `.cbl` names the
+  ComicVine issue: 100 are looked up per request and pictures are fetched at most one a second, then kept in the
+  data folder. Tested against a stand-in server, not the live site. Without a cover, the row shows a placeholder.
 - ☑ One-shots folder option.
 - ☑ Import books from outside the libraries straight into a chosen series folder (Series › Manage).
 
@@ -71,6 +77,9 @@ outside service or device (no account, hardware or network was available) · ☐
 - ☑ Roll book metadata up into the series (automatic for empty fields; on demand to overwrite).
 - ☑ Choose which book's cover represents the series; thumbnails generated automatically (background loading).
 - ☑ Local artwork: `cover.jpg`/`folder.jpg` for series and `<book name>.jpg` for books.
+- ☑ Save covers next to books (per library, off by default; needs "Allow ComicsCache to change my files"): the next
+  scan writes each book's first page beside it as `<book name>.jpg`, full size. Pictures you put there yourself are
+  never written over; a saved cover is renewed when its book changes and removed when ComicsCache deletes the book.
 - ☑ ISBN barcodes (EAN-13) read from the first and last pages (own decoder; tested on generated barcodes).
 - ◐ ComicVine (your API key; ≥1.1 s between requests, cached, back-off on 420/429): parsing is tested, but no
   key was available for live calls.

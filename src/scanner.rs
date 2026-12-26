@@ -271,6 +271,8 @@ pub fn scan_library(core: &Core, job: &JobCtx, library_id: i64, only: Option<&Pa
     let mut report = ScanReport::default();
     let total = groups.len();
     let mut seen_paths: HashSet<String> = HashSet::new();
+    // Books already in the library get their cover saved too, unless the folder turns out to be read-only.
+    let mut save_covers = crate::covers::wanted(core, &lib);
     for (i, (key, files)) in groups.iter().enumerate() {
         job.check()?;
         job.progress(i, total);
@@ -290,6 +292,18 @@ pub fn scan_library(core: &Core, job: &JobCtx, library_id: i64, only: Option<&Pa
                 None => true,
             };
             if !changed {
+                if save_covers && local_book_artwork(&f.path).is_none() {
+                    let id = existing[&p].0;
+                    job.message(format!("Saving the cover of {}", f.path.file_name().unwrap_or_default().to_string_lossy()));
+                    let saved = formats::open(&f.path).and_then(|mut src| crate::covers::save_beside(core, id, &f.path, src.as_mut(), false).map_err(|e| {
+                        save_covers = false;
+                        report.errors.push(e.clone());
+                        e
+                    }));
+                    if let Err(e) = saved {
+                        log::warn!(target: "comicscache::scanner", "{e}");
+                    }
+                }
                 continue;
             }
             job.message(format!("Reading {}", f.path.file_name().unwrap_or_default().to_string_lossy()));
@@ -473,6 +487,11 @@ fn import_book(core: &Core, lib: &Library, series_id: i64, f: &FoundFile, existi
     }
     let _ = crate::repo::index_book(db, id);
     make_book_thumbnail(core, lib, id, &path, src.as_mut(), true);
+    if crate::covers::wanted(core, lib) {
+        if let Err(e) = crate::covers::save_beside(core, id, &path, src.as_mut(), true) {
+            log::warn!(target: "comicscache::scanner", "{e}");
+        }
+    }
     if lib.settings.read_isbn_barcodes && x.isbn.is_empty() && !x.is_text {
         if let Some(isbn) = crate::barcode::find_isbn_in_book(src.as_mut()) {
             let _ = db.with(|c| c.execute("UPDATE books SET isbn=?2 WHERE id=?1 AND locked=0", params![id, isbn]));
@@ -527,6 +546,8 @@ pub fn make_book_thumbnail(core: &Core, lib: &Library, book_id: i64, path: &Path
         .import_local_artwork
         .then(|| local_book_artwork(path))
         .flatten()
+        // A cover saved from the book itself is only a copy; the book has the current one.
+        .filter(|p| !crate::covers::is_ours(&core.db, book_id, p))
         .and_then(|p| std::fs::read(p).ok())
         .or_else(|| if src.pages().is_empty() { None } else { src.page(0).ok() });
     let Some(bytes) = bytes else { return };

@@ -17,6 +17,9 @@ post-processes shows up in the library straight away.
 - An imported ComicRack (.cbl) reading list shows every issue it names, in order, in the window and the web page:
   issues you own are marked and open in the reader; for each missing one, Find searches your indexers and you
   pick a result to download. It's filed into the library and the list marks it owned by itself.
+- Read lists and collections show a mosaic of their covers, and every issue in a list has its cover beside it;
+  issues you don't own yet get theirs from ComicVine when the list names them. Covers can also be saved next to
+  the books as `<book name>.jpg` (a library setting). See [Cover art](https://comicscache.app/wiki/cover-art/).
 - Watch series on ComicVine, follow the weekly pull list and story arcs, search Newznab/Torznab indexers and
   send releases to SABnzbd, NZBGet, qBittorrent, Transmission, Deluge, rTorrent, a blackhole folder or the
   built-in torrent client.

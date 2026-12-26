@@ -1029,7 +1029,7 @@
             "description": "Not found"
           }
         },
-        "summary": "All collections.",
+        "summary": "All collections; cover_series holds up to 4 series whose covers make the mosaic.",
         "tags": [
           "Collections"
         ]
@@ -1622,6 +1622,130 @@
         "summary": "Snatch/download/failure history.",
         "tags": [
           "Downloader"
+        ]
+      }
+    },
+    "/api/v2/home": {
+      "delete": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Reset your layout to the default four shelves.",
+        "tags": [
+          "Home"
+        ]
+      },
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Your Home page layout (2 to 12 widgets, each with a kind and size) and the widget catalog.",
+        "tags": [
+          "Home"
+        ]
+      },
+      "put": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Save your layout; body {widgets: [{kind, size: small|medium|large|wide, target?}]}.",
+        "tags": [
+          "Home"
+        ]
+      }
+    },
+    "/api/v2/home/widgets/{kind}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "What one widget shows; ?target= picks one collection or read list.",
+        "tags": [
+          "Home"
+        ]
+      }
+    },
+    "/api/v2/home/widgets/{kind}/targets": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Collections or read lists a widget can be set to show.",
+        "tags": [
+          "Home"
         ]
       }
     },
@@ -3250,7 +3374,7 @@
             "description": "Not found"
           }
         },
-        "summary": "All read lists.",
+        "summary": "All read lists; cover_books holds up to 4 books whose covers make the mosaic.",
         "tags": [
           "Read lists"
         ]
@@ -3316,7 +3440,7 @@
             "description": "Not found"
           }
         },
-        "summary": "Import a ComicRack .cbl file (send the XML as the body).",
+        "summary": "Import a ComicRack .cbl file (send the file as the body); keeps every issue, owned or not. Returns {id, message}.",
         "tags": [
           "Read lists"
         ]
@@ -3541,6 +3665,174 @@
           }
         },
         "summary": "Download the read list as a ZIP.",
+        "tags": [
+          "Read lists"
+        ]
+      }
+    },
+    "/api/v2/readlists/{id}/entries": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Every issue of an imported .cbl list in order, with owned or missing, any download's status and the address of its cover (null when there is none).",
+        "tags": [
+          "Read lists"
+        ]
+      }
+    },
+    "/api/v2/readlists/{id}/entries/{entry_id}/cover": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "ComicVine cover (JPEG) of an issue that isn't in the library.",
+        "tags": [
+          "Read lists"
+        ]
+      }
+    },
+    "/api/v2/readlists/{id}/entries/{entry_id}/download": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Download one result of the last search; body {index}.",
+        "tags": [
+          "Read lists"
+        ]
+      }
+    },
+    "/api/v2/readlists/{id}/entries/{entry_id}/search": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Search the indexers for a missing issue; returns results, best first.",
         "tags": [
           "Read lists"
         ]
@@ -4537,6 +4829,191 @@
         "summary": "Counts for the home page. Admins get libraries, series, books, pages, bytes, watched and wanted; other users get the series and books they can open.",
         "tags": [
           "Search"
+        ]
+      }
+    },
+    "/api/v2/torrents": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "The built-in torrent client: whether it runs, its port and folder, and each torrent with live progress, speeds and peers.",
+        "tags": [
+          "Downloader"
+        ]
+      },
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Add a torrent to the built-in client: JSON {\"link\": \"magnet:?xt=…\"} (or a .torrent web address), or a .torrent file as the body with Content-Type application/x-bittorrent and ?name=. Returns the download's id and a job; finished comics are imported into the library.",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/torrents/{id}/pause": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Pause a built-in torrent (by download id).",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/torrents/{id}/remove": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Remove a built-in torrent; {\"delete_files\": true} also deletes its copy in the torrent folder (never the library's).",
+        "tags": [
+          "Downloader"
+        ]
+      }
+    },
+    "/api/v2/torrents/{id}/resume": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Resume a paused built-in torrent.",
+        "tags": [
+          "Downloader"
         ]
       }
     },
