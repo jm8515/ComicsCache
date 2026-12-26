@@ -238,6 +238,8 @@ pub enum ThumbKey {
     Book(i64),
     /// A series, with the book whose cover stands in when the series has no artwork of its own.
     Series(i64, Option<i64>),
+    /// An issue that isn't in the library, by ComicVine id. Ask only once its cover has been downloaded.
+    Issue(u64),
 }
 
 enum Slot {
@@ -284,6 +286,7 @@ impl Thumbs {
                 while let Ok(key) = req_rx.recv() {
                     let img = match key {
                         ThumbKey::Book(id) => book_thumb(&core, id),
+                        ThumbKey::Issue(cv) => crate::covers::issue_cover_path(&core.data_dir, &cv.to_string()).and_then(|p| load_color_image(&p)),
                         ThumbKey::Series(sid, cover) => {
                             let p = crate::imaging::series_thumb_path(&core.data_dir, sid);
                             load_color_image(&p).or_else(|| cover.and_then(|b| book_thumb(&core, b)))
@@ -395,6 +398,54 @@ pub fn paint_cover(ui: &Ui, tex: &TextureHandle, rect: Rect) {
         Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(1.0, f.min(1.0)))
     };
     egui::Image::new(egui::load::SizedTexture::new(tex.id(), rect.size())).uv(uv).paint_at(ui, rect);
+}
+
+/// Paints one cover, or the ComiDex placeholder with the title's initials when there is none (yet).
+pub fn cover_or_placeholder(ui: &Ui, thumbs: &mut Thumbs, key: Option<ThumbKey>, title: &str, rect: Rect) {
+    match key.and_then(|k| thumbs.get(k)) {
+        Some(t) => paint_cover(ui, &t, rect),
+        None => placeholder(ui, rect, title),
+    }
+}
+
+/// A read list's or collection's picture: four covers, two by two, or the first cover alone when there
+/// are fewer than four. Same ink border as a cover card.
+pub fn mosaic(ui: &Ui, thumbs: &mut Thumbs, keys: &[ThumbKey], title: &str, rect: Rect) {
+    let p = pal();
+    if keys.len() < 4 {
+        cover_or_placeholder(ui, thumbs, keys.first().copied(), title, rect);
+    } else {
+        ui.painter().rect_filled(rect, CornerRadius::ZERO, p.line);
+        let gap = p.border_thin;
+        let cell = (rect.size() - Vec2::splat(gap)) / 2.0;
+        for (i, key) in keys.iter().take(4).enumerate() {
+            let at = rect.min + Vec2::new((i % 2) as f32 * (cell.x + gap), (i / 2) as f32 * (cell.y + gap));
+            cover_or_placeholder(ui, thumbs, Some(*key), title, Rect::from_min_size(at, cell));
+        }
+    }
+    ui.painter().rect_stroke(rect, CornerRadius::ZERO, Stroke::new(p.border_thin, p.line), StrokeKind::Outside);
+}
+
+/// One read list or collection in the list at the side of the page: its mosaic, name and size.
+pub fn mosaic_row(ui: &mut Ui, thumbs: &mut Thumbs, keys: &[ThumbKey], title: &str, subtitle: &str, selected: bool) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(220.0, 76.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, title));
+    if !ui.is_rect_visible(rect) {
+        return resp;
+    }
+    let p = pal();
+    ui.painter().rect_filled(rect, CornerRadius::same(p.radius_sm), if selected { p.accent_dim } else { p.card });
+    let edge = if selected || resp.hovered() || resp.has_focus() { p.accent } else { p.line };
+    ui.painter().rect_stroke(rect, CornerRadius::same(p.radius_sm), Stroke::new(p.border_thin, edge), StrokeKind::Inside);
+    let cover = Rect::from_min_size(rect.min + Vec2::new(8.0, 8.0), Vec2::new(40.0, 60.0));
+    mosaic(ui, thumbs, keys, title, cover);
+    let left = cover.right() + 10.0;
+    let width = rect.right() - left - 8.0;
+    let name = truncated(ui, title, 14.0, p.text, width);
+    ui.painter().galley(Pos2::new(left, rect.center().y - 19.0), name, p.text);
+    let sub = truncated(ui, subtitle, 12.0, p.muted, width);
+    ui.painter().galley(Pos2::new(left, rect.center().y + 3.0), sub, p.muted);
+    resp.on_hover_text(title).on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 pub const CARD_W: f32 = 148.0;

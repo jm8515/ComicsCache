@@ -589,6 +589,11 @@ mod tests {
         assert_eq!(rows[1]["entry"]["book_id"], b0);
         assert_eq!(get(&format!("/readlists/{crl}/books"))["items"][0]["book"]["id"], b0, "owned books are readable in order");
         let listed = get("/readlists");
+        assert_eq!(listed.as_array().unwrap().iter().find(|l| l["id"] == rl).unwrap()["cover_books"][0], b1, "the mosaic follows the reading order");
+        assert_eq!(entries["items"][1]["cover"], format!("/api/v2/books/{b0}/thumbnail"));
+        let waiting = entries["items"].as_array().unwrap().iter().find(|e| e["owned"] == false).unwrap();
+        assert!(waiting["cover"].is_null(), "no cover known for the missing issue");
+        assert_eq!(status(agent.get(&url(&format!("/readlists/{crl}/entries/{}/cover", waiting["entry"]["id"]))).set("X-Api-Key", &key).call()), 404);
         let listed = listed.as_array().unwrap().iter().find(|r| r["id"] == crl).unwrap().clone();
         assert_eq!((listed["book_count"].as_i64(), listed["entry_count"].as_i64()), (Some(1), Some(3)));
         let missing = rows[0]["entry"]["id"].as_i64().unwrap();

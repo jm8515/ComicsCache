@@ -155,6 +155,13 @@ impl ComicVine {
         Ok(out)
     }
 
+    /// Cover picture addresses for up to 100 issues in one request, as (issue id, address).
+    pub fn issue_images(&self, ids: &[String]) -> Result<Vec<(String, String)>, String> {
+        let v = self.get("issues", &[("filter", &format!("id:{}", ids.join("|"))), ("field_list", "id,image")])?;
+        let found = v["results"].as_array().map(|a| a.iter().map(|i| (s(i, "id"), i.get("image").map(|m| s(m, "medium_url")).unwrap_or_default())).collect::<Vec<_>>());
+        Ok(found.unwrap_or_default().into_iter().filter(|(_, url)| url.starts_with("http")).collect())
+    }
+
     pub fn issue(&self, id: &str) -> Result<(CvIssue, Value), String> {
         let v = self.get(&format!("issue/4000-{id}"), &[])?;
         Ok((parse_issue(&v["results"]), v["results"].clone()))

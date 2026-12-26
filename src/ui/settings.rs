@@ -458,6 +458,7 @@ fn library_form(ui: &mut egui::Ui, l: &mut Library) {
         check(ui, t("set.import_ci"), &mut s.import_comicinfo, "");
         check(ui, t("set.import_epub"), &mut s.import_epub_metadata, "");
         check(ui, t("set.import_art"), &mut s.import_local_artwork, t("set.import_art_help"));
+        check(ui, t("set.save_covers"), &mut s.save_covers, t("set.save_covers_help"));
         check(ui, t("set.import_json"), &mut s.import_series_json, "");
         check(ui, t("set.write_json"), &mut s.write_series_json, t("set.needs_changes"));
         check(ui, t("set.isbn"), &mut s.read_isbn_barcodes, t("set.isbn_help"));

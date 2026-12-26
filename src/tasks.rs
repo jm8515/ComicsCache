@@ -52,6 +52,11 @@ pub fn regenerate_thumbnails(core: &Core, series_id: Option<i64>) -> Option<u64>
             let Some(l) = crate::repo::library(&c.db, *lib) else { continue };
             if let Ok(mut src) = crate::formats::open(std::path::Path::new(path)) {
                 crate::scanner::make_book_thumbnail(&c, &l, *id, std::path::Path::new(path), src.as_mut(), true);
+                if crate::covers::wanted(&c, &l) {
+                    if let Err(e) = crate::covers::save_beside(&c, *id, std::path::Path::new(path), src.as_mut(), true) {
+                        log::warn!(target: "comicscache::covers", "{e}");
+                    }
+                }
             }
         }
         crate::db::bump_version();
@@ -253,6 +258,7 @@ pub fn import_cbl_list(core: &Core, raw: &str) -> Result<(i64, String), String> 
         }
     };
     let owned = crate::metadata::cbl::store_entries(&core.db, rl, &cbl).map_err(|e| e.to_string())?;
+    crate::covers::queue_for_list(core, rl, &crate::metadata::cbl::entries(&core.db, rl));
     let total = cbl.entries.len();
     Ok((rl, format!("Created \"{name}\" with {total} issues: {owned} in your library, {} missing", total - owned)))
 }

@@ -26,6 +26,9 @@ struct Finder {
     results: Option<Result<Vec<Found>, String>>,
 }
 
+/// The big mosaic beside the name of the open list.
+const HEAD_COVER: egui::Vec2 = egui::vec2(104.0, 154.0);
+
 #[derive(Default)]
 pub struct State {
     pub dirty: bool,
@@ -36,6 +39,11 @@ pub struct State {
     col_series: Vec<SeriesCard>,
     rl_books: Vec<BookCard>,
     rl_entries: Vec<Entry>,
+    /// Entries not in the library whose ComicVine cover has been downloaded, with that issue's id.
+    rl_covers: HashMap<i64, u64>,
+    /// The covers in each collection's and read list's mosaic.
+    col_mosaics: HashMap<i64, Vec<ThumbKey>>,
+    rl_mosaics: HashMap<i64, Vec<ThumbKey>>,
     show: Show,
     finders: HashMap<i64, Finder>,
     new_name: String,
@@ -47,13 +55,19 @@ fn refresh(app: &mut App) {
     let st = &mut app.lists;
     st.collections = crate::repo::collections_for(db, &app.access);
     st.readlists = crate::repo::readlists_for(db, &app.access);
+    st.col_mosaics = st.collections.iter().map(|c| (c.id, crate::covers::collection_mosaic(db, &app.access, c.id).iter().map(|s| series_info(s).key).collect())).collect();
+    st.rl_mosaics = st.readlists.iter().map(|l| (l.id, crate::covers::readlist_mosaic(db, &app.access, l.id).into_iter().map(ThumbKey::Book).collect())).collect();
     if let Some(c) = st.selected_collection {
         st.col_series = crate::repo::list_series(db, &app.access, &crate::repo::SeriesFilter { collection_id: Some(c), ..Default::default() }, 0, 10000).map(|x| x.0).unwrap_or_default();
     }
     if let Some(r) = st.selected_readlist {
         st.rl_books = crate::repo::list_books(db, &app.access, &crate::repo::BookFilter { readlist_id: Some(r), ..Default::default() }, 0, 10000).map(|x| x.0).unwrap_or_default();
         st.rl_entries = crate::metadata::cbl::entries(db, r);
-        if !app.access.is_admin {
+        // Worked out before hidden books are blanked below, so their covers don't show either.
+        st.rl_covers = st.rl_entries.iter().filter(|e| crate::covers::entry_cover(&app.core.data_dir, e).is_some()).filter_map(|e| Some((e.id, e.comicvine_issue_id.as_deref()?.trim().parse().ok()?))).collect();
+        if app.access.is_admin {
+            crate::covers::queue_for_list(&app.core, r, &st.rl_entries);
+        } else {
             let visible: std::collections::HashSet<i64> = st.rl_books.iter().map(|b| b.book.id).collect();
             for e in &mut st.rl_entries {
                 e.book_id = e.book_id.filter(|b| visible.contains(b));
@@ -81,36 +95,43 @@ pub fn show_collections(app: &mut App, ui: &mut egui::Ui) {
     ui.horizontal_top(|ui| {
         ui.vertical(|ui| {
             ui.set_width(230.0);
-            for c in app.lists.collections.clone() {
-                let sel = app.lists.selected_collection == Some(c.id);
-                if ui.add(egui::Button::new(format!("{}  ({})", c.name, c.series_count)).fill(if sel { pal().accent_dim } else { pal().card }).min_size(egui::vec2(220.0, 30.0))).clicked() {
-                    app.lists.selected_collection = Some(c.id);
-                }
-            }
-            if app.lists.collections.is_empty() {
-                muted(ui, t("lists.no_collections"));
-            }
-            if app.is_admin() {
-                ui.add_space(8.0);
-                ui.add(egui::TextEdit::singleline(&mut app.lists.new_name).hint_text(t("lists.new_collection")).desired_width(220.0));
-                if dex_button(ui, t("lists.create")).clicked() {
-                    let r = crate::repo::create_collection(&app.core.db, &app.lists.new_name);
-                    match r {
-                        Ok(id) => {
-                            app.lists.selected_collection = Some(id);
-                            app.lists.new_name.clear();
-                        }
-                        Err(e) => app.toast_err(e),
+            egui::ScrollArea::vertical().id_salt("lists-side").auto_shrink([false, true]).show(ui, |ui| {
+                for c in app.lists.collections.clone() {
+                    let sel = app.lists.selected_collection == Some(c.id);
+                    let keys = app.lists.col_mosaics.get(&c.id).cloned().unwrap_or_default();
+                    if mosaic_row(ui, &mut app.thumbs, &keys, &c.name, &format!("{} {}", c.series_count, t("lists.series")), sel).clicked() {
+                        app.lists.selected_collection = Some(c.id);
                     }
                 }
-                muted(ui, t("lists.collection_help"));
-            }
+                if app.lists.collections.is_empty() {
+                    muted(ui, t("lists.no_collections"));
+                }
+                if app.is_admin() {
+                    ui.add_space(8.0);
+                    ui.add(egui::TextEdit::singleline(&mut app.lists.new_name).hint_text(t("lists.new_collection")).desired_width(220.0));
+                    if dex_button(ui, t("lists.create")).clicked() {
+                        let r = crate::repo::create_collection(&app.core.db, &app.lists.new_name);
+                        match r {
+                            Ok(id) => {
+                                app.lists.selected_collection = Some(id);
+                                app.lists.new_name.clear();
+                            }
+                            Err(e) => app.toast_err(e),
+                        }
+                    }
+                    muted(ui, t("lists.collection_help"));
+                }
+            });
         });
         ui.separator();
         ui.vertical(|ui| {
             if let Some(cid) = app.lists.selected_collection {
                 if let Some(c) = app.lists.collections.iter().find(|c| c.id == cid).cloned() {
                     ui.horizontal(|ui| {
+                        let (rect, _) = ui.allocate_exact_size(HEAD_COVER, egui::Sense::hover());
+                        let keys = app.lists.col_mosaics.get(&cid).cloned().unwrap_or_default();
+                        mosaic(ui, &mut app.thumbs, &keys, &c.name, rect.shrink(2.0));
+                        ui.add_space(8.0);
                         ui.label(RichText::new(&c.name).size(18.0).strong().color(pal().text));
                         if app.is_admin() && dex_button(ui, t("action.delete")).clicked() {
                             app.confirm = Some(Confirm { title: t("lists.delete_collection").into(), body: c.name.clone(), button: t("action.delete").into(), action: ConfirmAction::DeleteCollection(cid) });
@@ -148,46 +169,53 @@ pub fn show_readlists(app: &mut App, ui: &mut egui::Ui) {
     ui.horizontal_top(|ui| {
         ui.vertical(|ui| {
             ui.set_width(230.0);
-            for l in app.lists.readlists.clone() {
-                let sel = app.lists.selected_readlist == Some(l.id);
-                let count = if l.entry_count > 0 { format!("{}/{}", l.book_count, l.entry_count) } else { l.book_count.to_string() };
-                if ui.add(egui::Button::new(format!("{}  ({count})", l.name)).fill(if sel { pal().accent_dim } else { pal().card }).min_size(egui::vec2(220.0, 30.0))).clicked() {
-                    app.lists.selected_readlist = Some(l.id);
-                }
-            }
-            if app.lists.readlists.is_empty() {
-                muted(ui, t("lists.none"));
-            }
-            if app.is_admin() {
-                ui.add_space(8.0);
-                ui.add(egui::TextEdit::singleline(&mut app.lists.new_name).hint_text(t("lists.new_readlist")).desired_width(220.0));
-                if dex_button(ui, t("lists.create")).clicked() {
-                    match crate::repo::create_readlist(&app.core.db, &app.lists.new_name, "") {
-                        Ok(id) => {
-                            app.lists.selected_readlist = Some(id);
-                            app.lists.new_name.clear();
-                        }
-                        Err(e) => app.toast_err(e),
+            egui::ScrollArea::vertical().id_salt("lists-side").auto_shrink([false, true]).show(ui, |ui| {
+                for l in app.lists.readlists.clone() {
+                    let sel = app.lists.selected_readlist == Some(l.id);
+                    let count = if l.entry_count > 0 { format!("{}/{}", l.book_count, l.entry_count) } else { l.book_count.to_string() };
+                    let keys = app.lists.rl_mosaics.get(&l.id).cloned().unwrap_or_default();
+                    if mosaic_row(ui, &mut app.thumbs, &keys, &l.name, &format!("{count} {}", t("lists.issues")), sel).clicked() {
+                        app.lists.selected_readlist = Some(l.id);
                     }
                 }
-                if dex_button(ui, t("lists.import_cbl")).clicked() {
-                    if let Some(p) = rfd::FileDialog::new().add_filter("ComicRack reading list", &["cbl"]).pick_file() {
-                        let r = std::fs::read(&p).map_err(|e| e.to_string()).and_then(|raw| crate::tasks::import_cbl_list(&app.core, &crate::metadata::cbl::decode(&raw)));
-                        if let Ok((id, _)) = &r {
-                            app.lists.selected_readlist = Some(*id);
-                            app.lists.show = Show::All;
-                        }
-                        app.report(r.map(|x| x.1));
-                    }
+                if app.lists.readlists.is_empty() {
+                    muted(ui, t("lists.none"));
                 }
-                muted(ui, t("lists.readlist_help"));
-            }
+                if app.is_admin() {
+                    ui.add_space(8.0);
+                    ui.add(egui::TextEdit::singleline(&mut app.lists.new_name).hint_text(t("lists.new_readlist")).desired_width(220.0));
+                    if dex_button(ui, t("lists.create")).clicked() {
+                        match crate::repo::create_readlist(&app.core.db, &app.lists.new_name, "") {
+                            Ok(id) => {
+                                app.lists.selected_readlist = Some(id);
+                                app.lists.new_name.clear();
+                            }
+                            Err(e) => app.toast_err(e),
+                        }
+                    }
+                    if dex_button(ui, t("lists.import_cbl")).clicked() {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("ComicRack reading list", &["cbl"]).pick_file() {
+                            let r = std::fs::read(&p).map_err(|e| e.to_string()).and_then(|raw| crate::tasks::import_cbl_list(&app.core, &crate::metadata::cbl::decode(&raw)));
+                            if let Ok((id, _)) = &r {
+                                app.lists.selected_readlist = Some(*id);
+                                app.lists.show = Show::All;
+                            }
+                            app.report(r.map(|x| x.1));
+                        }
+                    }
+                    muted(ui, t("lists.readlist_help"));
+                }
+            });
         });
         ui.separator();
         ui.vertical(|ui| {
             let Some(rid) = app.lists.selected_readlist else { return };
             let Some(l) = app.lists.readlists.iter().find(|c| c.id == rid).cloned() else { return };
             ui.horizontal(|ui| {
+                let (rect, _) = ui.allocate_exact_size(HEAD_COVER, egui::Sense::hover());
+                let keys = app.lists.rl_mosaics.get(&rid).cloned().unwrap_or_default();
+                mosaic(ui, &mut app.thumbs, &keys, &l.name, rect.shrink(2.0));
+                ui.add_space(8.0);
                 ui.label(RichText::new(&l.name).size(18.0).strong().color(pal().text));
                 if primary_button(ui, &format!("▶ {}", t("lists.read"))).clicked() {
                     let next = app.lists.rl_books.iter().find(|b| !b.progress.as_ref().map(|p| p.completed).unwrap_or(false)).or(app.lists.rl_books.first());
@@ -222,11 +250,7 @@ pub fn show_readlists(app: &mut App, ui: &mut egui::Ui) {
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(format!("{:>3}", n + 1)).monospace().color(pal().muted));
                             let (rect, resp) = ui.allocate_exact_size(egui::vec2(40.0, 60.0), egui::Sense::click());
-                            if let Some(tex) = app.thumbs.get(ThumbKey::Book(b.book.id)) {
-                                paint_cover(ui, &tex, rect);
-                            } else {
-                                ui.painter().rect_filled(rect, 4, pal().panel);
-                            }
+                            cover_or_placeholder(ui, &mut app.thumbs, Some(ThumbKey::Book(b.book.id)), &b.series_name, rect);
                             if resp.clicked() {
                                 action = Some((b.book.id, "read"));
                             }
@@ -318,12 +342,10 @@ fn entry_table(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context, rid: i64) 
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
                     ui.add_sized([36.0, 22.0], egui::Label::new(RichText::new(format!("{:>3}", e.position)).monospace().color(pal().muted)));
-                    let (rect, resp) = ui.allocate_exact_size(egui::vec2(30.0, 45.0), egui::Sense::click());
-                    match e.book_id.and_then(|b| app.thumbs.get(ThumbKey::Book(b))) {
-                        Some(tex) => paint_cover(ui, &tex, rect),
-                        None => {
-                            ui.painter().rect_filled(rect, 4, pal().panel);
-                        }
+                    let (rect, resp) = ui.allocate_exact_size(egui::vec2(48.0, 72.0), egui::Sense::click());
+                    let key = e.book_id.map(ThumbKey::Book).or_else(|| app.lists.rl_covers.get(&e.id).map(|cv| ThumbKey::Issue(*cv)));
+                    if ui.is_rect_visible(rect) {
+                        cover_or_placeholder(ui, &mut app.thumbs, key, &e.series, rect);
                     }
                     if resp.clicked() {
                         read = e.book_id;
