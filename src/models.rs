@@ -1,6 +1,6 @@
 //! Typed rows shared by the UI, the server and the background jobs.
 
-use rusqlite::Row;
+use crate::sql::Row;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -66,7 +66,7 @@ pub struct Library {
 
 impl Library {
     pub const COLS: &'static str = "id,name,root_path,settings_json,last_scan";
-    pub fn from_row(r: &Row) -> rusqlite::Result<Self> {
+    pub fn from_row(r: &Row) -> crate::sql::Result<Self> {
         let js: String = r.get(3)?;
         Ok(Library {
             id: r.get(0)?,
@@ -111,7 +111,7 @@ pub struct Series {
 
 impl Series {
     pub const COLS: &'static str = "s.id,s.library_id,s.folder_path,s.name,s.sort_name,s.year,s.volume,s.publisher,s.status,s.summary,s.age_rating,s.language,s.reading_direction,s.genres,s.tags,s.labels,s.total_issues,s.cover_book_id,s.comicvine_id,s.gcd_id,s.monitored,s.paused,s.series_type,s.locked,s.book_count,s.missing,s.last_refreshed";
-    pub fn from_row(r: &Row) -> rusqlite::Result<Self> {
+    pub fn from_row(r: &Row) -> crate::sql::Result<Self> {
         Ok(Series {
             id: r.get(0)?,
             library_id: r.get(1)?,
@@ -194,7 +194,7 @@ pub struct Book {
 
 impl Book {
     pub const COLS: &'static str = "b.id,b.series_id,b.library_id,b.path,b.file_name,b.format,b.size,b.mtime,b.file_hash,b.page_count,b.number,b.number_sort,b.title,b.summary,b.release_date,b.writers,b.artists,b.publisher,b.genres,b.tags,b.age_rating,b.isbn,b.comicvine_id,b.story_arc,b.is_annual,b.is_text,b.locked,b.missing,b.deleted_at,b.characters";
-    pub fn from_row(r: &Row) -> rusqlite::Result<Self> {
+    pub fn from_row(r: &Row) -> crate::sql::Result<Self> {
         Ok(Book {
             id: r.get(0)?,
             series_id: r.get(1)?,
@@ -316,7 +316,7 @@ pub struct Issue {
 
 impl Issue {
     pub const COLS: &'static str = "i.id,i.series_id,i.comicvine_id,i.number,i.number_sort,i.title,i.store_date,i.cover_date,i.status,i.book_id,i.is_annual";
-    pub fn from_row(r: &Row) -> rusqlite::Result<Self> {
+    pub fn from_row(r: &Row) -> crate::sql::Result<Self> {
         Ok(Issue {
             id: r.get(0)?,
             series_id: r.get(1)?,

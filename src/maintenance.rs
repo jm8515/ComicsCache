@@ -7,7 +7,7 @@ use crate::db::{bump_version, now};
 use crate::formats::{self, Format};
 use crate::jobs::JobCtx;
 use crate::metadata::comicinfo::ComicInfo;
-use rusqlite::{params, OptionalExtension};
+use crate::sql::{params, OptionalExtension};
 use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -156,6 +156,10 @@ pub fn backup_database(core: &Core, dest: &Path) -> Result<String, String> {
     if dest.exists() {
         std::fs::remove_file(dest).map_err(|e| e.to_string())?;
     }
+    if core.db.server().is_some() {
+        crate::storage::backup(&core.db, dest).map_err(|e| format!("Backup failed: {e}"))?;
+        return Ok(format!("Saved a backup to {}", dest.display()));
+    }
     core.db.with(|c| c.execute("VACUUM INTO ?1", [dest.to_string_lossy()])).map_err(|e| format!("Backup failed: {e}"))?;
     Ok(format!("Saved a backup to {}", dest.display()))
 }
@@ -176,7 +180,7 @@ pub fn stage_restore(core: &Core, backup: &Path) -> Result<String, String> {
     Ok("The backup will be restored the next time ComicsCache starts".into())
 }
 
-/// Applies a staged restore (called at start-up, before the database opens).
+/// Applies a staged restore to the SQLite file (called at start-up, before the database opens).
 pub fn apply_pending_restore(data_dir: &Path) -> Option<String> {
     let pending = data_dir.join("restore-pending.db");
     if !pending.exists() {
@@ -280,12 +284,13 @@ pub fn import_json(core: &Core, src: &Path) -> Result<String, String> {
 
 pub fn system_info(core: &Core) -> serde_json::Value {
     let st = crate::repo::stats(&core.db);
-    let db_size = std::fs::metadata(&core.db.path).map(|m| m.len()).unwrap_or(0);
+    let db_size = core.db.size();
     serde_json::json!({
         "version": env!("CARGO_PKG_VERSION"),
         "os": std::env::consts::OS,
         "arch": std::env::consts::ARCH,
         "cpus": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1),
+        "database": if core.db.server().is_some() { "PostgreSQL" } else { "SQLite" },
         "database_bytes": db_size,
         "libraries": st.libraries,
         "series": st.series,
@@ -455,7 +460,7 @@ pub struct DuplicatePage {
 pub fn duplicate_pages(core: &Core, min_books: i64) -> Vec<DuplicatePage> {
     core.db
         .with(|c| {
-            let mut st = c.prepare("SELECT hash, COUNT(DISTINCT book_id) AS n, MAX(size), MIN(book_id), MIN(page_index) FROM pages GROUP BY hash HAVING n >= ?1 ORDER BY n DESC LIMIT 200")?;
+            let mut st = c.prepare("SELECT hash, COUNT(DISTINCT book_id) AS n, MAX(size), MIN(book_id), MIN(page_index) FROM pages GROUP BY hash HAVING COUNT(DISTINCT book_id) >= ?1 ORDER BY n DESC LIMIT 200")?;
             let v = st
                 .query_map([min_books], |r| Ok(DuplicatePage { hash: r.get(0)?, count: r.get(1)?, size: r.get(2)?, example_book: r.get(3)?, example_index: r.get(4)? }))?
                 .collect::<Result<_, _>>()?;
@@ -540,7 +545,7 @@ pub fn convert_library_to_cbz(core: &Core, job: &JobCtx, library_id: Option<i64>
     let ids: Vec<i64> = core
         .db
         .with(|c| {
-            let mut st = c.prepare("SELECT id FROM books WHERE format='cbr' AND deleted_at IS NULL AND missing=0 AND (?1 IS NULL OR library_id=?1)")?;
+            let mut st = c.prepare("SELECT id FROM books WHERE format='cbr' AND deleted_at IS NULL AND missing=0 AND (CAST(?1 AS BIGINT) IS NULL OR library_id=?1)")?;
             let v = st.query_map([library_id], |r| r.get(0))?.collect::<Result<_, _>>()?;
             Ok(v)
         })
@@ -563,7 +568,7 @@ pub fn fix_extensions(core: &Core, job: &JobCtx, library_id: Option<i64>) -> Res
     let rows: Vec<(i64, String)> = core
         .db
         .with(|c| {
-            let mut st = c.prepare("SELECT id,path FROM books WHERE deleted_at IS NULL AND missing=0 AND (?1 IS NULL OR library_id=?1)")?;
+            let mut st = c.prepare("SELECT id,path FROM books WHERE deleted_at IS NULL AND missing=0 AND (CAST(?1 AS BIGINT) IS NULL OR library_id=?1)")?;
             let v = st.query_map([library_id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
             Ok(v)
         })

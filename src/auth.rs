@@ -6,7 +6,7 @@ use crate::models::{split_list, User};
 use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 use rand::distr::Alphanumeric;
 use rand::RngExt;
-use rusqlite::{params, OptionalExtension};
+use crate::sql::{params, OptionalExtension};
 use sha2::{Digest, Sha256};
 
 pub fn hash_password(pw: &str) -> String {
@@ -350,13 +350,13 @@ impl Access {
             let any = self
                 .labels_allow
                 .iter()
-                .map(|l| format!("{norm} LIKE '%,{},%'", sql_escape(l)))
+                .map(|l| format!("instr({norm}, ',{},') > 0", sql_escape(l)))
                 .collect::<Vec<_>>()
                 .join(" OR ");
             parts.push(format!("({any})"));
         }
         for l in &self.labels_exclude {
-            parts.push(format!("{norm} NOT LIKE '%,{},%'", sql_escape(l)));
+            parts.push(format!("instr({norm}, ',{},') = 0", sql_escape(l)));
         }
         // Hide rules on whole series.
         for r in &self.hide {
@@ -369,11 +369,11 @@ impl Access {
         let book_level_hide = self.hide.iter().any(|r| r.field.checks_books());
         if !self.allow.is_empty() || book_level_hide {
             let empty_ok = if self.allow.is_empty() {
-                "1".to_string()
+                "1=1".to_string()
             } else {
                 let any: Vec<String> = self.allow.iter().filter_map(|r| groups::series_match(r, "s")).collect();
                 if any.is_empty() {
-                    "0".into()
+                    "1=0".into()
                 } else {
                     format!("({})", any.join(" OR "))
                 }
@@ -428,7 +428,7 @@ impl Access {
 }
 
 fn sql_escape(s: &str) -> String {
-    s.replace('\'', "''").replace('%', "").replace('_', "")
+    s.replace('\'', "''")
 }
 
 #[cfg(test)]
@@ -473,8 +473,8 @@ mod tests {
         let s = a.series_sql();
         assert!(s.contains("s.library_id IN (1,2)"));
         assert!(s.contains("s.age_rating <= 13"));
-        assert!(s.contains("NOT LIKE '%,adult,%'"));
+        assert!(s.contains("',adult,') = 0"));
         let allow = Access { labels_allow: vec!["kids".into()], ..Default::default() };
-        assert!(allow.series_sql().contains("LIKE '%,kids,%'"));
+        assert!(allow.series_sql().contains("',kids,') > 0"));
     }
 }

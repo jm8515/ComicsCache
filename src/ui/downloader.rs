@@ -204,7 +204,7 @@ fn watchlist(app: &mut App, ui: &mut egui::Ui) {
                         app.go(Page::Series(s.id));
                     }
                     if small_dex_button(ui, if s.paused { t("series.resume") } else { t("series.pause") }).clicked() {
-                        let _ = core.db.with(|c| c.execute("UPDATE series SET paused=?2 WHERE id=?1", rusqlite::params![s.id, !s.paused]));
+                        let _ = core.db.with(|c| c.execute("UPDATE series SET paused=?2 WHERE id=?1", crate::sql::params![s.id, !s.paused]));
                         crate::db::bump_version();
                     }
                     if small_dex_button(ui, t("series.refresh")).clicked() {
@@ -386,12 +386,12 @@ fn arcs(app: &mut App, ui: &mut egui::Ui) {
             ui.horizontal_wrapped(|ui| {
                 let mut want = a.want_missing;
                 if ui.checkbox(&mut want, t("dl.arc_want")).changed() {
-                    let _ = core.db.with(|c| c.execute("UPDATE story_arcs SET want_missing=?2 WHERE id=?1", rusqlite::params![aid, want]));
+                    let _ = core.db.with(|c| c.execute("UPDATE story_arcs SET want_missing=?2 WHERE id=?1", crate::sql::params![aid, want]));
                     let _ = watch::link_arc(&core, aid);
                 }
                 let mut folder = a.use_arc_folder;
                 if ui.checkbox(&mut folder, t("dl.arc_folder")).on_hover_text(t("dl.arc_folder_help")).changed() {
-                    let _ = core.db.with(|c| c.execute("UPDATE story_arcs SET use_arc_folder=?2 WHERE id=?1", rusqlite::params![aid, folder]));
+                    let _ = core.db.with(|c| c.execute("UPDATE story_arcs SET use_arc_folder=?2 WHERE id=?1", crate::sql::params![aid, folder]));
                     crate::db::bump_version();
                 }
                 if a.comicvine_id.is_some() && dex_button(ui, t("series.refresh")).clicked() {

@@ -3,7 +3,7 @@
 
 use crate::ctx::Core;
 use crate::secrets;
-use rusqlite::params;
+use crate::sql::params;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};

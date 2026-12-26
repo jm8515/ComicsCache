@@ -37,9 +37,17 @@ do everything the desktop can.
 (`VACUUM INTO`), and fast enough for hundreds of thousands of rows when indexed. WAL mode lets the
 reader UI query while a scan job writes.
 
+**Optional database: PostgreSQL 13+.** People who already run a server can keep the library there. `sql` is a thin
+layer with rusqlite's shape: every statement is written once, in SQLite's dialect, and translated for PostgreSQL
+(placeholders, upserts, collation, types). `storage` picks the database at startup (`COMICSCACHE_DATABASE_URL`, then
+`database.json` in the data folder, then SQLite) and copies the library between the two. Jobs, the scheduler and the
+"data changed" counter still live in one process, so an advisory lock allows one running copy per database. Backups
+are SQLite files with either database.
+
 **Search engine: SQLite FTS5.** Full-text search is built into the bundled SQLite. Series and books are
 indexed into an FTS5 table with prefix matching. Structured filters (genre, publisher, age rating, read
-status) are plain indexed SQL. That avoids running Elasticsearch or Meilisearch on a Pi.
+status) are plain indexed SQL. On PostgreSQL the same index is a `tsvector`
+column with a GIN index. That avoids running Elasticsearch or Meilisearch on a Pi.
 
 **Job scheduler: an in-process job manager.** It's a priority queue served by a small pool of worker
 threads, plus a scheduler thread for timed tasks (scan interval, RSS, watchlist refresh, folder monitor,
@@ -91,7 +99,7 @@ flowchart LR
         PP[Post-processor<br/>rename, tag, convert, dupes]
         NOTIFY[Notifications]
     end
-    DB[(SQLite + FTS5)]
+    DB[(SQLite + FTS5<br/>or PostgreSQL)]
     UI --> AUTH & REPO & JOBS
     WEB --> AUTH & REPO & JOBS
     JOBS --> SCAN & META & THUMB & MAINT & WATCH & PULL & IDX & PP
@@ -106,6 +114,7 @@ flowchart LR
 
 | Module | Responsibility |
 |---|---|
+| `sql`, `storage` | One SQL layer over SQLite and PostgreSQL; choosing the database, copying a library between them, backups. |
 | `db`, `models`, `repo` | Schema and migrations, typed rows, all queries (paginated lists, shelves, search, filters). |
 | `auth` | Users, roles, password hashing, API keys, sessions, access filters (library/age/labels). |
 | `settings`, `secrets` | Typed settings stored in the database; encrypted secrets. |

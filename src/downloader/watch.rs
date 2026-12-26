@@ -6,7 +6,7 @@ use crate::db::{bump_version, now};
 use crate::jobs::JobCtx;
 use crate::metadata::comicvine::{ComicVine, CvVolume};
 use crate::naming;
-use rusqlite::{params, OptionalExtension};
+use crate::sql::{params, OptionalExtension};
 
 fn cv(core: &Core) -> Result<ComicVine, String> {
     ComicVine::from_settings(&core.db, &core.settings())
@@ -395,7 +395,7 @@ pub fn refresh_arc(core: &Core, job: &JobCtx, arc_id: i64) -> Result<String, Str
 }
 
 /// Matches arc entries to owned books (by ComicVine id or series name + number) and wants missing ones.
-pub fn link_arc(core: &Core, arc_id: i64) -> rusqlite::Result<()> {
+pub fn link_arc(core: &Core, arc_id: i64) -> crate::sql::Result<()> {
     let want_missing: bool = core.db.with(|c| c.query_row("SELECT want_missing FROM story_arcs WHERE id=?1", [arc_id], |r| r.get(0)))?;
     let items = arc_issues(core, arc_id);
     let books: Vec<(i64, String, f64, Option<String>)> = core.db.with(|c| {

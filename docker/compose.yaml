@@ -18,6 +18,7 @@ services:
       COMICSCACHE_ADMIN_PASSWORD: "${COMICSCACHE_ADMIN_PASSWORD:-}"
       COMICSCACHE_LIBRARIES: "${COMICSCACHE_LIBRARIES:-Comics=/comics;Manga=/manga}"
       COMICSCACHE_COMICVINE_KEY: "${COMICSCACHE_COMICVINE_KEY:-}"
+      COMICSCACHE_DATABASE_URL: "${COMICSCACHE_DATABASE_URL:-}"   # empty = SQLite; see compose.postgres.yaml
     volumes:
       # On Fedora, RHEL or other SELinux systems, add ":Z" to the end of each line, e.g. ./config:/config:Z
       - "${CONFIG_DIR:-./config}:/config"        # database, thumbnails, logs, backups

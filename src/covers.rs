@@ -7,7 +7,7 @@ use crate::ctx::Core;
 use crate::db::{bump_version, Db};
 use crate::metadata::cbl::Entry;
 use crate::models::{Library, SeriesCard};
-use rusqlite::{params, OptionalExtension};
+use crate::sql::{params, OptionalExtension};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
