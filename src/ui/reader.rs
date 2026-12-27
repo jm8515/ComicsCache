@@ -5,6 +5,7 @@
 
 mod book;
 mod curl;
+pub mod notes;
 
 use super::widgets::*;
 use super::App;
@@ -93,6 +94,7 @@ pub struct ReaderState {
     fs_entered: bool,
     turn_style: curl::Style,
     turn: Option<Turn>,
+    notes: notes::Notes,
 }
 
 fn decode_page(bytes: &[u8]) -> Result<egui::ColorImage, String> {
@@ -147,6 +149,15 @@ fn fullscreen_button(ui: &mut egui::Ui, ctx: &egui::Context, entered: &mut bool)
     }
 }
 
+impl EpubView {
+    fn open_chapter(&mut self, chapter: usize, at_end: bool) {
+        self.chapter = chapter;
+        self.blocks = self.epub.chapter(chapter);
+        self.reset_scroll = true;
+        self.pages.reset(at_end);
+    }
+}
+
 impl ReaderState {
     pub fn open(ctx: &egui::Context, core: &CoreRef, access: &Access, book_id: i64) -> Result<ReaderState, String> {
         let card = crate::repo::book_card_by_id(&core.db, access, book_id).ok_or("That book isn't available")?;
@@ -188,6 +199,7 @@ impl ReaderState {
             fs_entered: false,
             turn_style: curl::Style::from_setting(pref(core, access.user_id, "turn").as_deref()),
             turn: None,
+            notes: Default::default(),
             book,
         };
         if let Some(s) = &series {
@@ -248,6 +260,23 @@ impl ReaderState {
     pub fn jump(&mut self, page: usize) {
         self.page = page.min(self.count.saturating_sub(1));
         self.finished = false;
+    }
+
+    /// Opens the place of a bookmark or highlight in this book.
+    pub fn show_note(&mut self, core: &CoreRef, a: &crate::annotations::Annotation) {
+        let page = (a.page.max(0) as usize).min(self.count.saturating_sub(1));
+        let Some(ev) = self.epub.as_mut() else {
+            self.turn = None;
+            self.jump(page);
+            return;
+        };
+        if ev.chapter != page {
+            ev.open_chapter(page, false);
+            self.notes.new_chapter();
+        }
+        self.notes.sync(core, self.user_id, self.book.id, ev.chapter, Some(&ev.blocks));
+        // A highlight whose words are gone has no place any more: stay at the chapter.
+        self.notes.goto = self.notes.place_of(a.id);
     }
 
     fn want(&mut self, i: usize) {
@@ -437,11 +466,21 @@ pub fn show(app: &mut App, root: &mut egui::Ui) {
     }
     let Some(r) = app.reader.as_mut() else { return };
     r.receive(ctx);
+    r.notes.sync(&core, r.user_id, r.book.id, r.page, None);
+    let mut note_act = None;
+    let mut toggle_mark = false;
     // Keyboard
     let mut close = false;
     let mut full_key = false;
+    let typing = r.notes.typing();
     let (fwd, back, first, last, toggle) = ctx.input(|i| {
         use egui::Key::*;
+        if typing {
+            // Letters belong to the note being typed.
+            close = i.key_pressed(Escape);
+            return Default::default();
+        }
+        toggle_mark = i.key_pressed(B) && i.modifiers.is_none();
         let right = i.key_pressed(ArrowRight) || i.key_pressed(D);
         let left = i.key_pressed(ArrowLeft) || i.key_pressed(A);
         let (f, b) = if r.rtl { (left, right) } else { (right, left) };
@@ -449,7 +488,10 @@ pub fn show(app: &mut App, root: &mut egui::Ui) {
         full_key = i.key_pressed(F11) || i.key_pressed(F);
         (f || i.key_pressed(Space) || i.key_pressed(PageDown), b || i.key_pressed(PageUp), i.key_pressed(Home), i.key_pressed(End), i.key_pressed(M))
     });
-    // Escape leaves full screen first, then closes the book.
+    // Escape closes a note or the list of bookmarks, then leaves full screen, then closes the book.
+    if close && r.notes.escape() {
+        close = false;
+    }
     if close && is_fullscreen(ctx) {
         close = false;
         ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
@@ -563,6 +605,9 @@ pub fn show(app: &mut App, root: &mut egui::Ui) {
                 let shown = r.spread(r.page);
                 let label = if shown.len() == 2 { format!("{}-{} / {}", r.page + 1, r.page + 2, r.count) } else { format!("{} / {}", r.page + 1, r.count) };
                 ui.label(RichText::new(label).color(pal().reader_text).monospace());
+                // Down here because the bar at the top is already full at the reader window's usual width.
+                let on = r.notes.bookmark_on(&shown).is_some();
+                toggle_mark |= notes::buttons(ui, &mut r.notes, on);
                 let mut p = r.page;
                 let w = ui.available_width() - 20.0;
                 ui.spacing_mut().slider_width = w.max(100.0);
@@ -573,6 +618,9 @@ pub fn show(app: &mut App, root: &mut egui::Ui) {
                 }
             });
         });
+    }
+    if let Some(a) = r.notes.side_panel(root, false) {
+        note_act = Some(a);
     }
     egui::CentralPanel::default().frame(egui::Frame::NONE.fill(pal().reader_bg)).show(root, |ui| {
         let full = ui.max_rect();
@@ -601,12 +649,30 @@ pub fn show(app: &mut App, root: &mut egui::Ui) {
             });
         }
     });
+    let target = notes::Target { core: &core, user: r.user_id, book: r.book.id, page: r.page, blocks: None };
+    let mut failed = None;
+    if toggle_mark {
+        let there = r.notes.bookmark_on(&r.spread(r.page)).cloned();
+        failed = target.toggle_bookmark(&mut r.notes, there).err();
+    }
+    match note_act {
+        Some(notes::Act::Goto(id)) => {
+            if let Some(a) = r.notes.items.iter().find(|a| a.id == id).cloned() {
+                r.show_note(&core, &a);
+            }
+        }
+        Some(a) => failed = target.act(ctx, &mut r.notes, a).err(),
+        None => {}
+    }
     r.save_progress(&core);
     if close || go_next_book.is_some() {
         leave_fullscreen(ctx, &mut r.fs_entered);
     }
     if !r.tex.contains_key(&r.page) && r.opened.elapsed().as_secs() < 30 {
         ctx.request_repaint_after(std::time::Duration::from_millis(50));
+    }
+    if let Some(e) = failed {
+        app.toast_err(e);
     }
     if let Some(nb) = go_next_book {
         app.open_reader(ctx, nb);
@@ -918,22 +984,31 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
     let core = app.core.clone();
     let r = app.reader.as_mut().unwrap();
     let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    if close && r.notes.escape() {
+        close = false;
+    }
     if close && is_fullscreen(ctx) {
         close = false;
         ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
         r.fs_entered = false;
     }
-    if ctx.input(|i| i.key_pressed(egui::Key::F11) || i.key_pressed(egui::Key::F)) {
+    // Letters and arrows belong to a note while it is typed.
+    let typing = r.notes.typing();
+    let pressed = |k: egui::Key| !typing && ctx.input(|i| i.key_pressed(k));
+    let mut toggle_mark = pressed(egui::Key::B) && ctx.input(|i| i.modifiers.is_none());
+    let mut note_act = None;
+    if pressed(egui::Key::F11) || pressed(egui::Key::F) {
         toggle_fullscreen(ctx, &mut r.fs_entered);
     }
     let ev = r.epub.as_mut().unwrap();
+    r.notes.sync(&core, r.user_id, r.book.id, ev.chapter, Some(&ev.blocks));
     let mut goto: Option<usize> = None;
     let mut goto_end = false;
     let mut layout_changed = false;
     let (bg, fg) = if ev.light { (pal().epub_paper, pal().epub_ink) } else { (pal().reader_surface, pal().reader_text) };
     if !ev.book {
         r.show_bar = true;
-    } else if ctx.input(|i| i.key_pressed(egui::Key::M)) {
+    } else if pressed(egui::Key::M) {
         r.show_bar = !r.show_bar;
     }
     let mut show_bar = r.show_bar;
@@ -952,6 +1027,8 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
                 super::window_frame::controls(ui, pal().reader_text);
                 ui.spacing_mut().item_spacing.x = 8.0;
                 fullscreen_button(ui, ctx, &mut r.fs_entered);
+                let on = r.notes.bookmark_in_view().is_some();
+                toggle_mark |= notes::buttons(ui, &mut r.notes, on);
                 let layout = if ev.book { t("reader.book_pages") } else { t("reader.scroll") };
                 egui::ComboBox::from_id_salt("epub-layout").selected_text(layout).show_ui(ui, |ui| {
                     if ui.selectable_label(!ev.book, t("reader.scroll")).clicked() && ev.book {
@@ -989,17 +1066,16 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
     let mut turn = book::Turn::Stay;
     if ev.book {
         // Book pages: the arrows, space and page keys turn pages; chapters follow at the edges.
-        let (fwd, back) = ctx.input(|i| {
-            use egui::Key::*;
-            (i.key_pressed(ArrowRight) || i.key_pressed(Space) || i.key_pressed(PageDown), i.key_pressed(ArrowLeft) || i.key_pressed(PageUp))
-        });
+        use egui::Key::*;
+        let fwd = pressed(ArrowRight) || pressed(Space) || pressed(PageDown);
+        let back = pressed(ArrowLeft) || pressed(PageUp);
         if fwd {
             turn = ev.pages.turn(true);
         } else if back {
             turn = ev.pages.turn(false);
         }
     } else {
-        let (next, prev) = ctx.input(|i| (i.key_pressed(egui::Key::ArrowRight), i.key_pressed(egui::Key::ArrowLeft)));
+        let (next, prev) = (pressed(egui::Key::ArrowRight), pressed(egui::Key::ArrowLeft));
         if next && ev.chapter + 1 < n {
             goto = Some(ev.chapter + 1);
         }
@@ -1018,9 +1094,12 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
             }
         }
     }
+    if let Some(a) = r.notes.side_panel(root, true) {
+        note_act = Some(a);
+    }
     egui::CentralPanel::default().frame(egui::Frame::NONE.fill(bg)).show(root, |ui| {
         if ev.book {
-            let clicked = book::show(ui, &mut ev.pages, ev.chapter, &ev.blocks, ev.font, fg, pal().reader_muted, &ev.images);
+            let clicked = book::show(ui, &mut ev.pages, ev.chapter, &ev.blocks, ev.font, fg, pal().reader_muted, &ev.images, &mut r.notes);
             if clicked != book::Turn::Stay {
                 turn = clicked;
             }
@@ -1040,16 +1119,17 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
                     ui.set_width(col);
                     ui.add_space(28.0);
                     let blocks = ev.blocks.clone();
-                    for b in &blocks {
+                    let mut page = TextColumn { notes: &mut r.notes, pieces: Vec::new(), shown: None, fg, width: col, screen: ui.clip_rect() };
+                    for (n, b) in blocks.iter().enumerate() {
                         match b {
                             Block::Heading(level, text) => {
                                 let size = ev.font * (1.9 - *level as f32 * 0.15).max(1.1);
                                 ui.add_space(ev.font * 0.6);
-                                ui.label(RichText::new(text).size(size).strong().color(fg));
+                                page.text(ui, n, text, size, None);
                                 ui.add_space(ev.font * 0.3);
                             }
                             Block::Para(text) => {
-                                ui.label(RichText::new(text).size(ev.font).color(fg).line_height(Some(ev.font * 1.6)));
+                                page.text(ui, n, text, ev.font, Some(ev.font * 1.6));
                                 ui.add_space(ev.font * 0.5);
                             }
                             Block::Rule => {
@@ -1063,11 +1143,13 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
                                 if let Some(Some(tex)) = ev.images.get(path) {
                                     let s = tex.resolution_vec2();
                                     let w = s.x.min(col);
-                                    ui.add(egui::Image::new(egui::load::SizedTexture::new(tex.id(), Vec2::new(w, s.y * w / s.x))));
+                                    let r = ui.add(egui::Image::new(egui::load::SizedTexture::new(tex.id(), Vec2::new(w, s.y * w / s.x)))).rect;
+                                    page.see(ui, r, (n, 0)..(n, 1));
                                 }
                             }
                         }
                     }
+                    page.finish(ui);
                     ui.add_space(20.0);
                     ui.horizontal(|ui| {
                         if ev.chapter > 0 && ui.button(format!("◀ {}", t("reader.prev_chapter"))).clicked() {
@@ -1095,11 +1177,27 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
         book::Turn::ToggleBars => r.show_bar = !r.show_bar,
         _ => {}
     }
+    let target = notes::Target { core: &core, user: r.user_id, book: r.book.id, page: ev.chapter, blocks: Some(&ev.blocks) };
+    let mut failed = None;
+    if note_act.is_none() {
+        note_act = r.notes.menu(ctx, notes::last_color(&core, r.user_id));
+    }
+    if !typing && r.notes.selection.is_some() && ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Copy))) {
+        note_act = Some(notes::Act::Copy);
+    }
+    if toggle_mark {
+        let there = r.notes.bookmark_in_view().cloned();
+        failed = target.toggle_bookmark(&mut r.notes, there).err();
+    }
+    let mut show_note = None;
+    match note_act {
+        Some(notes::Act::Goto(id)) => show_note = r.notes.items.iter().find(|a| a.id == id).cloned(),
+        Some(a) => failed = target.act(ctx, &mut r.notes, a).err(),
+        None => {}
+    }
     if let Some(c) = goto {
-        ev.chapter = c;
-        ev.blocks = ev.epub.chapter(c);
-        ev.reset_scroll = true;
-        ev.pages.reset(goto_end);
+        ev.open_chapter(c, goto_end);
+        r.notes.new_chapter();
     }
     if layout_changed {
         ev.pages.reset(false);
@@ -1112,9 +1210,71 @@ fn show_epub(app: &mut App, root: &mut egui::Ui) {
         r.saved = Some(ev.chapter);
         r.page = ev.chapter;
     }
+    if let Some(a) = show_note {
+        r.show_note(&core, &a);
+        ctx.request_repaint();
+    }
     if close {
         leave_fullscreen(ctx, &mut r.fs_entered);
         app.close_reader(ctx);
+    }
+    if let Some(e) = failed {
+        app.toast_err(e);
+    }
+}
+
+/// The scrolling chapter: draws its text with highlights, and keeps track of what is on screen.
+struct TextColumn<'a> {
+    notes: &'a mut notes::Notes,
+    pieces: Vec<notes::Piece>,
+    shown: Option<std::ops::Range<crate::annotations::Spot>>,
+    fg: egui::Color32,
+    width: f32,
+    /// The part of the window the chapter scrolls in.
+    screen: Rect,
+}
+
+impl TextColumn<'_> {
+    fn text(&mut self, ui: &mut egui::Ui, block: usize, text: &str, size: f32, line: Option<f32>) {
+        use egui::text::{LayoutJob, TextFormat};
+        let mut job = LayoutJob::single_section(text.to_string(), TextFormat { font_id: egui::FontId::proportional(size), line_height: line, color: self.fg, ..Default::default() });
+        job.wrap.max_width = self.width;
+        let galley = ui.ctx().fonts_mut(|f| f.layout_job(job));
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(self.width, galley.size().y), egui::Sense::hover());
+        let piece = notes::Piece { block, from: 0, galley, pos: rect.min, width: self.width };
+        if ui.is_rect_visible(rect) {
+            self.notes.paint(ui.painter(), &piece, self.fg);
+        }
+        // The rows that show, for a paragraph that is only partly on screen.
+        let mut at = 0;
+        for row in &piece.galley.rows {
+            let len = row.char_count_including_newline().0;
+            let r = row.rect().translate(rect.min.to_vec2());
+            self.see(ui, r, (block, at)..(block, at + len.max(1)));
+            at += len;
+        }
+        self.pieces.push(piece);
+    }
+
+    /// Notes that `part` of the chapter is at `rect`, and scrolls there when it is the place to go to.
+    fn see(&mut self, ui: &egui::Ui, rect: Rect, part: std::ops::Range<crate::annotations::Spot>) {
+        if self.notes.goto.is_some_and(|g| part.contains(&g)) {
+            self.notes.goto = None;
+            // A little above it, so that the line isn't tucked under the toolbar.
+            ui.scroll_to_rect_animation(Rect::from_min_max(rect.min - Vec2::Y * 40.0, rect.max), Some(egui::Align::TOP), egui::style::ScrollAnimation::none());
+        }
+        if rect.center().y > self.screen.top() && rect.center().y < self.screen.bottom() {
+            let start = self.shown.as_ref().map(|s| s.start).unwrap_or(part.start);
+            self.shown = Some(start..part.end);
+        }
+    }
+
+    fn finish(self, ui: &egui::Ui) {
+        self.notes.set_visible(ui.ctx(), self.shown.clone());
+        // A place that isn't in the chapter as it is drawn (a picture that failed, say) isn't waited for.
+        self.notes.goto = None;
+        let resp = ui.interact(ui.min_rect(), ui.scope_id().with("chapter-text"), egui::Sense::click_and_drag());
+        self.notes.pointer(&resp, &self.pieces);
     }
 }
 

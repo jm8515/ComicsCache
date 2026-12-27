@@ -2,6 +2,7 @@
 //! The OpenAPI document in `openapi.rs` describes these routes.
 
 use super::{Handled, Reply, Req};
+use crate::annotations;
 use crate::auth;
 use crate::ctx::Core;
 use crate::groups::{self, Owner, RuleEffect, RuleField};
@@ -43,6 +44,50 @@ fn db_err(e: impl std::fmt::Display) -> Reply {
 
 fn bad(e: impl std::fmt::Display) -> Reply {
     Reply::error(400, &e.to_string())
+}
+
+/// A chapter of a text book, or None when the book has no such chapter.
+fn chapter_blocks(book: &Book, chapter: usize) -> Result<Option<Vec<crate::formats::epub::Block>>, Reply> {
+    super::with_book_source(book.id, &book.path, |src| src.as_epub().filter(|e| chapter < e.chapter_count()).map(|e| e.chapter(chapter))).map_err(bad)
+}
+
+/// Reads a bookmark or highlight to save, checks that its place is in the book, and takes its words from there.
+fn new_annotation(book: &Book, b: &Value) -> Result<annotations::New, Reply> {
+    let kind = b["kind"].as_str().and_then(annotations::Kind::from_id).ok_or_else(|| bad("kind is bookmark or highlight"))?;
+    let num = |k: &str| usize::try_from(b[k].as_i64().unwrap_or(0)).map_err(|_| bad(format!("{k} can't be negative")));
+    let page = num("page")?;
+    let start = (num("start_block")?, num("start_char")?);
+    let mut new = annotations::New {
+        kind,
+        page,
+        range: start..start,
+        quote: String::new(),
+        note: s_str(b, "note").unwrap_or_default(),
+        color: s_str(b, "color").unwrap_or_else(|| annotations::COLORS[0].0.to_string()),
+    };
+    let nowhere = || bad("That place isn't in this book");
+    if !book.is_text {
+        if kind == annotations::Kind::Highlight {
+            return Err(bad("Only text books can be highlighted"));
+        }
+        if page as i64 >= book.page_count {
+            return Err(nowhere());
+        }
+        new.range = (0, 0)..(0, 0);
+        return Ok(new);
+    }
+    let blocks = chapter_blocks(book, page)?.ok_or_else(nowhere)?;
+    if kind == annotations::Kind::Highlight {
+        new.range.end = (num("end_block")?, num("end_char")?);
+        new.quote = annotations::quote(&blocks, &new.range).ok_or_else(nowhere)?;
+    } else {
+        let fits = blocks.get(start.0).map(|x| start.1 <= annotations::block_text(x).chars().count()).unwrap_or(start == (0, 0));
+        if !fits {
+            return Err(nowhere());
+        }
+        new.quote = annotations::snippet(&blocks, start);
+    }
+    Ok(new)
 }
 
 /// A book the user may see, or 404.
@@ -532,6 +577,52 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let u = req.user()?;
             repo::clear_progress(db, u.id, id(bid)?).map_err(db_err)?;
             Ok(Reply::ok())
+        }
+        ("GET", ["books", bid, "annotations"]) => {
+            let u = req.user()?;
+            let card = visible_book(req, id(bid)?)?;
+            let mut items = annotations::for_book(db, u.id, card.book.id);
+            // One chapter's: highlights are put where their words are now, and left out when the words are gone.
+            if let Some(page) = req.q("page").and_then(|p| p.parse::<i64>().ok()) {
+                items.retain(|a| a.page == page);
+                if card.book.is_text && !items.is_empty() {
+                    if let Some(blocks) = chapter_blocks(&card.book, page as usize)? {
+                        items = annotations::placed(&blocks, items);
+                    }
+                }
+            }
+            Ok(Reply::json(&json!({"items": items})))
+        }
+        ("POST", ["books", bid, "annotations"]) => {
+            let u = req.user()?;
+            let card = visible_book(req, id(bid)?)?;
+            let new = new_annotation(&card.book, &req.json()?)?;
+            let a = annotations::add(db, u.id, card.book.id, &new).map_err(bad)?;
+            Ok(Reply::json(&serde_json::to_value(a).unwrap()))
+        }
+        ("GET", ["annotations"]) => {
+            let (page, size) = page_params(req);
+            let kind = match req.q("kind").as_deref().unwrap_or("") {
+                "" => None,
+                k => Some(annotations::Kind::from_id(k).ok_or_else(|| bad("kind is bookmark or highlight"))?),
+            };
+            let f = annotations::Filter { kind, query: req.q("q").unwrap_or_default().to_string() };
+            let (rows, total) = annotations::list(db, &req.access()?, &f, page * size, size).map_err(db_err)?;
+            Ok(paged(serde_json::to_value(rows).unwrap(), total, page, size))
+        }
+        ("PATCH", ["annotations", aid]) => {
+            let u = req.user()?;
+            let b = req.json()?;
+            let a = annotations::update(db, u.id, id(aid)?, b["note"].as_str(), b["color"].as_str()).map_err(bad)?.ok_or_else(Reply::not_found)?;
+            Ok(Reply::json(&serde_json::to_value(a).unwrap()))
+        }
+        ("DELETE", ["annotations", aid]) => {
+            let u = req.user()?;
+            if annotations::delete(db, u.id, id(aid)?).map_err(db_err)? {
+                Ok(Reply::ok())
+            } else {
+                Err(Reply::not_found())
+            }
         }
         ("GET", ["books", bid, "epub", "chapters"]) => {
             let card = visible_book(req, id(bid)?)?;

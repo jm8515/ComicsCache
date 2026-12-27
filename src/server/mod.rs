@@ -213,6 +213,7 @@ fn route(req: &Req) -> Handled {
         [] | ["index.html"] => Ok(web::index()),
         ["admin.js"] => Ok(web::admin_js()),
         ["lists.js"] => Ok(web::lists_js()),
+        ["notes.js"] => Ok(web::notes_js()),
         ["design-system", rest @ ..] => web::design_system(&rest.join("/")).ok_or_else(Reply::not_found),
         ["health"] => Ok(Reply::json(&serde_json::json!({"status": "ok", "version": env!("CARGO_PKG_VERSION")}))),
         ["api", "v2", "openapi.json"] => Ok(Reply::json(&openapi::spec())),
@@ -456,6 +457,53 @@ mod tests {
         assert_eq!(get(&format!("/api/v2/books/{mid}/file")).unwrap().content_type(), "application/x-mobipocket-ebook");
         assert_eq!(get(&format!("/api/v2/books/{mid}/thumbnail")).unwrap().content_type(), "image/jpeg");
 
+        // Bookmarks and highlights: the words come from the book, and places outside it are refused.
+        let send = |m: &str, path: &str, auth: (&str, &str), body: serde_json::Value| -> (u16, serde_json::Value) {
+            match agent.request(m, &format!("{base}{path}")).set(auth.0, auth.1).send_json(body) {
+                Ok(r) => (r.status(), r.into_json().unwrap_or_default()),
+                Err(ureq::Error::Status(c, _)) => (c, serde_json::Value::Null),
+                Err(e) => panic!("{e}"),
+            }
+        };
+        let mine = ("X-Api-Key", key.as_str());
+        let theirs = ("Authorization", kid_auth.as_str());
+        let (comic, text) = (format!("/api/v2/books/{bid}/annotations"), format!("/api/v2/books/{mid}/annotations"));
+        let (_, mark) = send("POST", &comic, mine, serde_json::json!({"kind": "bookmark", "page": 2}));
+        assert_eq!((mark["page"].as_i64(), mark["kind"].as_str()), (Some(2), Some("bookmark")));
+        let (code, high) = send("POST", &text, mine, serde_json::json!({"kind": "highlight", "page": 1, "start_block": 0, "start_char": 0, "end_block": 0, "end_char": 6, "color": "pink", "note": "first"}));
+        assert_eq!((code, high["quote"].as_str(), high["color"].as_str()), (200, Some("Letter"), Some("pink")));
+        for (path, body) in [
+            (&comic, serde_json::json!({"kind": "bookmark", "page": 999})),
+            (&comic, serde_json::json!({"kind": "highlight", "page": 0, "end_char": 3})),
+            (&text, serde_json::json!({"kind": "highlight", "page": 1, "end_block": 0, "end_char": 999})),
+            (&text, serde_json::json!({"kind": "highlight", "page": 9, "end_char": 2})),
+            (&text, serde_json::json!({"kind": "bookmark", "page": -1})),
+            (&text, serde_json::json!({"kind": "scribble", "page": 0})),
+        ] {
+            assert_eq!(send("POST", path, mine, body.clone()).0, 400, "{body}");
+        }
+        assert_eq!(json(&format!("{text}?page=1"))["items"][0]["start_block"], 0);
+        assert_eq!(json(&format!("{text}?page=0"))["items"].as_array().unwrap().len(), 0);
+        assert_eq!(json("/api/v2/annotations?q=letter")["total"], 1);
+        assert_eq!(json("/api/v2/annotations?kind=bookmark")["items"][0]["series_name"], "Starlight Rangers");
+        // Nobody else sees or changes them.
+        let hid = high["id"].as_i64().unwrap();
+        let one = format!("/api/v2/annotations/{hid}");
+        let kids: serde_json::Value = agent.get(&format!("{base}/api/v2/annotations")).set(theirs.0, theirs.1).call().unwrap().into_json().unwrap();
+        assert_eq!(kids["total"], 0);
+        assert_eq!((send("PATCH", &one, theirs, serde_json::json!({"note": "x"})).0, send("DELETE", &one, theirs, serde_json::json!({})).0), (404, 404));
+        assert_eq!(send("PATCH", &one, mine, serde_json::json!({"note": "second", "color": "blue"})).1["note"], "second");
+        // They travel in the JSON export, and importing it twice doesn't double them.
+        let file = dir.path().join("export.json");
+        crate::maintenance::export_json(&core, &file).unwrap();
+        assert_eq!(send("DELETE", &one, mine, serde_json::json!({})).0, 200);
+        for _ in 0..2 {
+            crate::maintenance::import_json(&core, &file).unwrap();
+            assert_eq!(json("/api/v2/annotations")["total"], 2);
+        }
+        let back = &json("/api/v2/annotations?kind=highlight")["items"][0];
+        assert_eq!((back["quote"].as_str(), back["note"].as_str(), back["color"].as_str()), (Some("Letter"), Some("second"), Some("blue")));
+
         // OPDS v1 with page streaming, OPDS v2 and Basic auth.
         let basic = format!("Basic {}", base64::Engine::encode(&base64::engine::general_purpose::STANDARD, "admin:secret123"));
         let feed = agent.get(&format!("{base}/opds/v1.2/series/{sid}")).set("Authorization", &basic).call().unwrap().into_string().unwrap();
@@ -638,6 +686,11 @@ mod tests {
         assert_eq!(row["owned"], true, "{entries}");
         assert_eq!(entries["owned"], 2);
         assert!(agent.get(&format!("{base}/lists.js")).call().unwrap().into_string().unwrap().contains("findEntry"));
+        assert!(agent.get(&format!("{base}/notes.js")).call().unwrap().into_string().unwrap().contains("toggleBookmark"));
+        let page = agent.get(&format!("{base}/")).call().unwrap().into_string().unwrap();
+        for (id, value) in crate::annotations::color_values() {
+            assert!(value.starts_with('#') && page.contains(&format!("--mark-{id}:{value};")), "{id}");
+        }
         assert!(std::fs::read_dir(dir.path().join("tmp")).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().starts_with("upload-")), "the upload is cleaned up");
 
         // Story arcs.
@@ -744,6 +797,12 @@ mod tests {
         let star = series_id("Starlight Rangers");
         let moon_book = first_book(moon);
 
+        // A bookmark in a book that is about to be hidden from its owner.
+        let moon_marks = format!("/api/v2/books/{moon_book}/annotations");
+        assert_eq!(status(agent.post(&format!("{base}{moon_marks}")).set("X-Api-Key", &tween_key).send_json(json!({"kind": "bookmark", "page": 1}))), 200);
+        let my_marks = || -> i64 { as_tween("/api/v2/annotations").unwrap().into_json::<serde_json::Value>().unwrap()["total"].as_i64().unwrap() };
+        assert_eq!(my_marks(), 1);
+
         // A group that hides a genre.
         let g: serde_json::Value = as_admin("POST", "/api/v2/groups").send_json(json!({"name": "Kids", "member_ids": [tween]})).unwrap().into_json().unwrap();
         let gid = g["id"].as_i64().unwrap();
@@ -755,7 +814,9 @@ mod tests {
         assert_eq!(visible.len(), n - 1);
 
         // Hidden means unreachable, not just unlisted.
+        assert_eq!(my_marks(), 0);
         for path in [
+            moon_marks.clone(),
             format!("/api/v2/series/{moon}"),
             format!("/api/v2/series/{moon}/books"),
             format!("/api/v2/series/{moon}/download"),

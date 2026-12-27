@@ -53,6 +53,8 @@ pub struct Palette {
     pub radius_sm: u8,
     pub radius_md: u8,
     pub placeholder: [Color32; 4],
+    /// Highlight colours in books, in the order of `annotations::COLORS`; the same in every theme.
+    pub marks: [Color32; 4],
 }
 
 impl Palette {
@@ -101,6 +103,7 @@ impl Palette {
             radius_sm: px("radius-sm", 3.0) as u8,
             radius_md: px("radius-md", 6.0) as u8,
             placeholder: [c("md-sys-color-primary"), c("accent-secondary"), c("accent-tertiary"), c("md-sys-color-tertiary-container")],
+            marks: std::array::from_fn(|i| crate::design::parse_color(&crate::annotations::color_values()[i].1).map(|[r, g, b, a]| Color32::from_rgba_unmultiplied(r, g, b, a)).unwrap_or(Color32::MAGENTA)),
         }
     }
 }

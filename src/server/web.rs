@@ -4,7 +4,7 @@
 use super::Reply;
 
 pub fn index() -> Reply {
-    Reply::text(200, "text/html; charset=utf-8", PAGE.replace("__HELP_URL__", &crate::help::site_url())).with_header("Cache-Control", "no-cache")
+    Reply::text(200, "text/html; charset=utf-8", PAGE.replace("__HELP_URL__", &crate::help::site_url()).replace("/*__MARKS__*/", &mark_colors())).with_header("Cache-Control", "no-cache")
 }
 
 pub fn admin_js() -> Reply {
@@ -19,6 +19,18 @@ pub fn lists_js() -> Reply {
 
 const LISTS_JS: &str = include_str!("web_lists.js");
 
+pub fn notes_js() -> Reply {
+    Reply::text(200, "text/javascript; charset=utf-8", NOTES_JS.to_string()).with_header("Cache-Control", "no-cache")
+}
+
+const NOTES_JS: &str = include_str!("web_notes.js");
+
+/// Highlight colours as CSS variables, with the Light theme's values in every theme (see `annotations::COLORS`).
+fn mark_colors() -> String {
+    let vars: String = crate::annotations::color_values().iter().map(|(id, v)| format!("--mark-{id}:{v};")).collect();
+    format!(":root{{{vars}}}")
+}
+
 const PAGE: &str = r##"<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -26,6 +38,19 @@ const PAGE: &str = r##"<!doctype html>
 <link rel="stylesheet" href="/design-system/css/index.css">
 <style>
 /* All styling uses ComiDex tokens (src/design-system). No raw colours, fonts, radii or shadows. */
+/*__MARKS__*/
+.c-yellow{--mark:var(--mark-yellow)}.c-blue{--mark:var(--mark-blue)}.c-pink{--mark:var(--mark-pink)}.c-green{--mark:var(--mark-green)}
+mark{color:inherit;background:color-mix(in srgb,var(--mark) 30%,transparent);border-bottom:var(--border-thin) solid var(--mark);cursor:pointer}mark.noted{border-bottom-style:dashed}
+.bmk{position:relative}.bmk::before{content:"";position:absolute;left:calc(var(--space-5) * -1);top:.3em;width:var(--space-3);height:1.2em;background:var(--accent-secondary);clip-path:polygon(0 0,100% 0,100% 100%,50% 70%,0 100%)}
+#npop,#ntoast{position:fixed;z-index:20;background:var(--reader-surface-2);color:var(--reader-text);border:var(--border-thin) solid var(--reader-text-muted);border-radius:var(--radius-md);padding:var(--space-3);box-shadow:var(--shadow-pop);font:var(--type-body);max-width:min(340px,calc(100vw - var(--space-5)))}
+#npop:has(textarea){width:320px}#npop .sw{display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap}#npop button.dot{width:var(--space-8);height:var(--space-8);padding:0;border-radius:var(--radius-pill);background:var(--mark);border-color:transparent;box-shadow:none}#npop button.dot.on{border-color:var(--reader-text)}
+#npop textarea,#ndrawer textarea,.nitem textarea{display:block;width:100%;min-height:5em;margin:var(--space-3) 0;padding:var(--space-3);border-radius:var(--radius-sm);border:var(--border-thin) solid var(--border-ink);background:var(--surface-card);color:var(--text-primary);font:var(--type-body);resize:vertical}
+#npop button:not(.dot),#ndrawer button{background:var(--reader-surface);color:var(--reader-text);border-color:var(--reader-text-muted);box-shadow:none;font-size:var(--text-base);padding:var(--space-1) var(--space-3)}
+#ntoast{left:50%;bottom:var(--space-7);transform:translateX(-50%)}
+#ndrawer{position:fixed;top:0;right:0;bottom:0;z-index:15;width:min(380px,100vw);overflow:auto;background:var(--reader-surface);color:var(--reader-text);border-left:var(--border-base) solid var(--reader-surface-2);padding:var(--space-5)}#ndrawer h3{margin:0;font:var(--type-title)}#ndrawer .muted{color:var(--reader-text-muted)}
+.nhead{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3)}.nitem{display:flex;gap:var(--space-4);padding:var(--space-4) 0;border-bottom:1px solid var(--border-soft)}.nitem .grow{flex:1;min-width:0;overflow-wrap:anywhere}#ndrawer .nitem{border-color:var(--reader-surface-2)}
+.nitem blockquote{margin:var(--space-2) 0;padding-left:var(--space-4);border-left:var(--space-2) solid var(--mark,var(--border-soft));white-space:pre-line}.nitem p{margin:var(--space-2) 0;white-space:pre-line}.nitem .rc{flex:none}
+.nsearch{padding:var(--space-3);border-radius:var(--radius-sm);border:var(--border-thin) solid var(--border-ink);background:var(--surface-card);color:var(--text-primary);font:var(--type-body);flex:1;min-width:220px;max-width:440px}
 *{box-sizing:border-box}body{margin:0;background:var(--md-sys-color-surface);color:var(--md-sys-color-on-surface);font:var(--type-body)}
 a{color:inherit;text-decoration:none}
 header{position:sticky;top:0;z-index:5;display:flex;gap:var(--space-4);align-items:center;flex-wrap:wrap;padding:var(--space-4) var(--space-5);background:var(--surface-chrome);color:var(--paper-50);border-bottom:var(--border-base) solid var(--border-ink)}
@@ -128,7 +153,7 @@ const $=s=>document.querySelector(s);const app=$('#app');let me=null;
 async function api(p,o={}){const r=await fetch(p,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},o));if(r.status==401){location.hash='#/login';throw 'auth'}if(!r.ok){let e=await r.json().catch(()=>({error:r.statusText}));throw e.error}return r.status==204?null:r.json()}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const HELP_URL='__HELP_URL__';function helpUrl(id){return HELP_URL+'/wiki/'+(id&&id!='overview'?id.replace(/_/g,'-')+'/':'')}
-function header(q=''){const h=location.hash;const on=p=>h.startsWith(p)?'class=on':'';return `<header><a href="#/"><b>ComicsCache</b></a><input id=q placeholder="Search" value="${esc(q)}" onkeydown="if(event.key=='Enter')location.hash='#/browse?q='+encodeURIComponent(this.value)"><nav><a ${on('#/browse')} href="#/browse">Browse</a><a ${on('#/collections')} href="#/collections">Collections</a><a ${on('#/lists')} href="#/lists">Read lists</a>${me&&me.is_admin?`<a ${on('#/settings')} href="#/settings">Settings</a>`:''}<a href="${helpUrl()}" target=_blank rel=noopener>Help ↗</a><a href="javascript:logout()">Sign out</a></nav>${themePicker()}</header>`}
+function header(q=''){const h=location.hash;const on=p=>h.startsWith(p)?'class=on':'';return `<header><a href="#/"><b>ComicsCache</b></a><input id=q placeholder="Search" value="${esc(q)}" onkeydown="if(event.key=='Enter')location.hash='#/browse?q='+encodeURIComponent(this.value)"><nav><a ${on('#/browse')} href="#/browse">Browse</a><a ${on('#/collections')} href="#/collections">Collections</a><a ${on('#/lists')} href="#/lists">Read lists</a><a ${on('#/notes')} href="#/notes">Bookmarks</a>${me&&me.is_admin?`<a ${on('#/settings')} href="#/settings">Settings</a>`:''}<a href="${helpUrl()}" target=_blank rel=noopener>Help ↗</a><a href="javascript:logout()">Sign out</a></nav>${themePicker()}</header>`}
 function themePicker(){const c=window.cdx;if(!c)return '';return `<label class=cdx-theme>Theme <select onchange="cdx.setTheme(this.value)">${c.THEMES.map(t=>`<option value="${t.id}" ${t.id==c.getTheme()?'selected':''}>${t.name}</option>`).join('')}</select></label>`}
 window.addEventListener('cdx-ready',()=>{const h=document.querySelector('header');if(h&&!h.querySelector('.cdx-theme'))h.insertAdjacentHTML('beforeend',themePicker())});
 function bookCard(c){const b=c.book,p=c.progress;const pct=p?(p.completed?100:Math.round(100*(p.page+1)/Math.max(1,b.page_count))):0;
@@ -208,7 +233,7 @@ async function series(id){const s=await api('/api/v2/series/'+id);const b=await 
  <div class=chips>${(s.genres||'').split(',').filter(x=>x.trim()).map(g=>`<a>${esc(g.trim())}</a>`).join('')}</div>
  <button onclick="api('/api/v2/series/${id}/read',{method:'POST'}).then(()=>route())">Mark read</button> <button onclick="api('/api/v2/series/${id}/unread',{method:'POST'}).then(()=>route())">Mark unread</button> <a class=btn href="/api/v2/series/${id}/download">Download</a></div></div>
  <h2>Books</h2><div class=grid>${b.items.map(bookCard).join('')}</div></main>`}
-let R=null,E=null,bareOn=false;
+let R=null,E=null,N=null,bareOn=false;
 // Full screen and book layouts. "Book" shows two pages side by side when the screen is wider than tall.
 const fsEl=document.documentElement,fsOK=!!(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen);
 const isFs=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
@@ -223,17 +248,17 @@ function swipe(el,turn){let x0=null,y0=0;el.addEventListener('touchstart',e=>{if
  el.addEventListener('touchend',e=>{if(x0===null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){el.dataset.swiped=Date.now();turn(dx<0)}},{passive:true})}
 const swiped=el=>Date.now()-(+el.dataset.swiped||0)<400;
 addEventListener('resize',()=>{if(R&&R.mode!='webtoon')draw();if(E)elayout(true)});
-async function reader(id,qs){const c=await api('/api/v2/books/'+id);const b=c.book;
- if((b.format=='epub'||b.format=='mobi')&&b.is_text){return epub(c,+(qs.get('ch')||(c.progress?c.progress.page:0)),qs.get('at'))}
- E=null;const dirKey='dir-'+b.series_id;R={b,page:Math.min(c.progress&&!c.progress.completed?c.progress.page:0,b.page_count-1),mode:localStorage.mode||(tablet()?'book':'single'),rtl:localStorage[dirKey]=='rtl',wide:{},seen:{}};
+async function reader(id,qs){const c=await api('/api/v2/books/'+id);const b=c.book;closeNotes();
+ if((b.format=='epub'||b.format=='mobi')&&b.is_text){return epub(c,+(qs.get('ch')||(c.progress?c.progress.page:0)),qs.get('at'),+qs.get('mark'))}
+ E=null;await loadNotes(b);const dirKey='dir-'+b.series_id;R={b,page:Math.max(0,Math.min(qs.get('page')!=null?+qs.get('page')||0:c.progress&&!c.progress.completed?c.progress.page:0,b.page_count-1)),mode:localStorage.mode||(tablet()?'book':'single'),rtl:localStorage[dirKey]=='rtl',wide:{},seen:{}};
  app.innerHTML=`<div id=reader class="${bareOn?'bare':''}"><div id=rtools><a class=btn href="#/series/${b.series_id}">✕</a><span>${esc(c.series_name)} ${esc(b.number?'#'+b.number:'')}</span>
  <input type=range id=slider min=0 max=${b.page_count-1} oninput="go(+this.value)"><span id=pn></span>
  <select id=mode onchange="localStorage.mode=this.value;R.mode=this.value;draw()"><option value=single>Single</option><option value=double>Double</option><option value=book>Book (two pages in landscape)</option><option value=webtoon>Webtoon</option></select>
- <button onclick="R.rtl=!R.rtl;localStorage['${dirKey}']=R.rtl?'rtl':'ltr';draw()" id=dirb></button>${fsBtn()}</div><div id=stage></div></div>`;
+ <button onclick="R.rtl=!R.rtl;localStorage['${dirKey}']=R.rtl?'rtl':'ltr';draw()" id=dirb></button>${noteBtns()}${fsBtn()}</div><div id=stage></div></div>`;
  $('#mode').value=R.mode;const st=$('#stage');
  st.onclick=e=>{if(swiped(st))return;const x=e.clientX/innerWidth;if(R.mode=='webtoon'||(x>1/3&&x<2/3))return bare();turn((x>=2/3)!=R.rtl)};
  swipe(st,next=>{if(R.mode!='webtoon')turn(next!=R.rtl)});
- document.onkeydown=e=>{if(!R)return;if(e.key=='ArrowRight')turn(!R.rtl);if(e.key=='ArrowLeft')turn(R.rtl);if(e.key=='f'||e.key=='F')fullscreen();if(e.key=='Escape'&&!isFs())location.hash='#/series/'+b.series_id};draw()}
+ document.onkeydown=e=>{if(!R)return;if(e.key=='ArrowRight')turn(!R.rtl);if(e.key=='ArrowLeft')turn(R.rtl);if(e.key=='f'||e.key=='F')fullscreen();if(e.key=='Escape'&&!isFs())location.hash='#/series/'+b.series_id;if(e.key=='b'||e.key=='B')toggleBookmark()};draw();if(R.mode=='webtoon'&&qs.get('page')!=null)showPage(R.page)}
 // Two pages side by side in Double mode, and in Book mode while the screen is landscape. The cover and
 // wide (already double-page) pictures are shown alone, so left and right pages stay paired like a book.
 const two=()=>R.mode=='double'||(R.mode=='book'&&landscape());
@@ -247,46 +272,47 @@ const img=n=>`<img data-n=${n} src="${pageUrl(n)}" onload="seen(this)">`;
 // Remembers which pages are wide, and lays the spread out again when that changes what is shown.
 function seen(i){if(!R)return;const n=+i.dataset.n,w=i.naturalWidth>i.naturalHeight;R.seen[n]=1;if(!!R.wide[n]!=w){const before=spread(R.page).join();R.wide[n]=w;if(spread(R.page).join()!=before)draw()}}
 function prefetch(){for(let n=R.page+1;n<Math.min(R.b.page_count,R.page+5);n++){if(R.seen[n])continue;R.seen[n]=1;const im=new Image();im.dataset.n=n;im.onload=()=>seen(im);im.src=pageUrl(n)}}
-function draw(){const st=$('#stage');if(!st)return;const sh=spread(R.page);$('#slider').value=R.page;$('#pn').textContent=(sh.length==2?(R.page+1)+'-'+(R.page+2):(R.page+1))+' / '+R.b.page_count;$('#dirb').textContent=R.rtl?'Right to left':'Left to right';
+function draw(){const st=$('#stage');if(!st)return;noteTools();const sh=spread(R.page);$('#slider').value=R.page;$('#pn').textContent=(sh.length==2?(R.page+1)+'-'+(R.page+2):(R.page+1))+' / '+R.b.page_count;$('#dirb').textContent=R.rtl?'Right to left':'Left to right';
  st.className=R.mode=='webtoon'?'webtoon':sh.length==2?'two':'';st.style.flexDirection='';
  if(R.mode=='webtoon'){if(!st.dataset.full){st.innerHTML=[...Array(R.b.page_count).keys()].map(n=>`<img loading=lazy data-n=${n} src="/api/v2/books/${R.b.id}/pages/${n}">`).join('');st.dataset.full=1;
-   st.onscroll=()=>{const imgs=[...st.querySelectorAll('img')];const i=imgs.findIndex(x=>x.getBoundingClientRect().bottom>innerHeight/2);if(i>=0&&i!=R.page){R.page=i;$('#pn').textContent=(i+1)+' / '+R.b.page_count;save()}}}return}
+   st.onscroll=()=>{const imgs=[...st.querySelectorAll('img')];const i=imgs.findIndex(x=>x.getBoundingClientRect().bottom>innerHeight/2);if(i>=0&&i!=R.page){R.page=i;$('#pn').textContent=(i+1)+' / '+R.b.page_count;noteTools();save()}}}return}
  st.dataset.full='';st.onscroll=null;st.innerHTML=(R.rtl?[...sh].reverse():sh).map(img).join('');prefetch()}
-const blockHtml=x=>x.type=='heading'?`<h${x.level}>${esc(x.text)}</h${x.level}>`:x.type=='paragraph'?`<p>${esc(x.text).replace(/\n/g,'<br>')}</p>`:x.type=='image'?`<img src="${x.src}">`:'<hr>';
+// data-b is the block's place in the chapter; bookmarks and highlights (notes.js) are kept by it.
+const blockHtml=(x,i)=>x.type=='heading'?`<h${x.level} data-b=${i}>${esc(x.text)}</h${x.level}>`:x.type=='paragraph'?`<p data-b=${i}>${esc(x.text).replace(/\n/g,'<br>')}</p>`:x.type=='image'?`<img data-b=${i} src="${x.src}">`:`<hr data-b=${i}>`;
 // Text EPUBs: a scrolling chapter, or "Book pages" you turn, two side by side when the screen is landscape.
-async function epub(c,ch,at){const b=c.book;const n=(await api(`/api/v2/books/${b.id}/epub/chapters`)).chapters;ch=Math.max(0,Math.min(n-1,ch));
- const blocks=await api(`/api/v2/books/${b.id}/epub/chapters/${ch}`);R=null;
+async function epub(c,ch,at,mark){const b=c.book;const n=(await api(`/api/v2/books/${b.id}/epub/chapters`)).chapters;ch=Math.max(0,Math.min(n-1,ch));
+ const blocks=await api(`/api/v2/books/${b.id}/epub/chapters/${ch}`);R=null;await loadNotes(b,ch,blocks);
  api(`/api/v2/books/${b.id}/progress`,{method:'PUT',body:JSON.stringify({page:ch,completed:ch>=n-1,device:'web'})});
  const layout=localStorage.elayout||(tablet()?'book':'scroll'),body=blocks.map(blockHtml).join('');
  const tools=`<div id=rtools style="position:sticky;top:0"><a class=btn href="#/series/${b.series_id}">✕</a><span>${esc(b.title||b.file_name)} — chapter ${ch+1} of ${n}</span><span id=epn></span>
- <select id=elayout onchange="localStorage.elayout=this.value;route()"><option value=scroll>Scroll</option><option value=book>Book pages</option></select>${fsBtn()}</div>`;
+ <select id=elayout onchange="localStorage.elayout=this.value;route()"><option value=scroll>Scroll</option><option value=book>Book pages</option></select>${noteBtns()}${fsBtn()}</div>`;
  if(layout!='book'){E=null;app.innerHTML=`${tools}<div class=epub>${body}
  <div class=pager>${ch>0?`<a class=btn href="#/read/${b.id}?ch=${ch-1}">Previous chapter</a>`:''}${ch+1<n?`<a class="btn" href="#/read/${b.id}?ch=${ch+1}">Next chapter</a>`:''}</div></div>`;$('#elayout').value='scroll';
-  document.onkeydown=e=>{if(e.key=='f'||e.key=='F')fullscreen()};scrollTo(0,0);return}
- E={b,ch,n,k:0,spreads:1,step:1,at,moved:false};
+  $('.epub').onclick=noteClick;document.onkeydown=e=>{if(e.key=='f'||e.key=='F')fullscreen();if(e.key=='b'||e.key=='B')toggleBookmark()};scrollTo(0,0);paintNotes();if(mark)showNote(mark);noteTools();return}
+ E={b,ch,n,k:0,spreads:1,step:1,at,moved:false,place:null};
  app.innerHTML=`<div id=reader class="${bareOn?'bare':''}">${tools}<div id=ebook><div id=ecols>${body}${ch+1>=n?`<p class=muted style="text-align:center">The end</p>`:''}<div id=eend></div></div></div></div>`;
  $('#elayout').value='book';const box=$('#ebook');
- box.onclick=e=>{if(swiped(box))return;const x=e.clientX/innerWidth;if(x>1/3&&x<2/3)return bare();eturn(x>=2/3)};
- swipe(box,eturn);box.querySelectorAll('img').forEach(i=>i.onload=()=>elayout(true));
- document.onkeydown=e=>{if(!E)return;if(e.key=='ArrowRight'||e.key=='PageDown'||e.key==' '){e.preventDefault();eturn(true)}if(e.key=='ArrowLeft'||e.key=='PageUp')eturn(false);if(e.key=='f'||e.key=='F')fullscreen();if(e.key=='Escape'&&!isFs())location.hash='#/series/'+b.series_id};
- elayout(false)}
+ box.onclick=e=>{if(swiped(box)||noteClick(e))return;const x=e.clientX/innerWidth;if(x>1/3&&x<2/3)return bare();eturn(x>=2/3)};
+ swipe(box,f=>{if(!textSelected())eturn(f)});box.querySelectorAll('img').forEach(i=>i.onload=()=>elayout(true));
+ document.onkeydown=e=>{if(!E)return;if(e.key=='ArrowRight'||e.key=='PageDown'||e.key==' '){e.preventDefault();eturn(true)}if(e.key=='ArrowLeft'||e.key=='PageUp')eturn(false);if(e.key=='f'||e.key=='F')fullscreen();if(e.key=='Escape'&&!isFs())location.hash='#/series/'+b.series_id;if(e.key=='b'||e.key=='B')toggleBookmark()};
+ paintNotes();elayout(false);if(mark)showNote(mark)}
 // Splits the chapter into pages with CSS columns: one column in portrait, two (a left and a right page) in landscape.
 function elayout(keep){const cols=$('#ecols');if(!E||!cols)return;const frac=keep&&E.spreads>1?E.k/E.spreads:0;
  const w=cols.clientWidth,gap=parseFloat(getComputedStyle(cols).columnGap)||32,n=landscape()&&w>=560?2:1;
  cols.style.columnCount=n;cols.style.columnWidth=Math.max(1,(w-(n-1)*gap)/n-1)+'px';cols.style.setProperty('--colh',cols.clientHeight+'px');
  E.step=w+gap;cols.style.transform='none';const end=$('#eend').getBoundingClientRect().left-cols.getBoundingClientRect().left;
- E.spreads=Math.max(1,Math.floor(end/E.step+0.01)+1);E.k=E.at=='end'&&!E.moved?E.spreads-1:Math.min(E.spreads-1,Math.round(frac*E.spreads));epaint()}
-function epaint(){const cols=$('#ecols');cols.style.transform=`translateX(${-E.k*E.step}px)`;$('#epn').textContent=`page ${E.k+1} of ${E.spreads}`}
+ E.spreads=Math.max(1,Math.floor(end/E.step+0.01)+1);E.k=E.at=='end'&&!E.moved?E.spreads-1:Math.min(E.spreads-1,Math.round(frac*E.spreads));if(E.place&&!E.moved)E.k=Math.min(E.spreads-1,spotPage(E.place));epaint()}
+function epaint(){const cols=$('#ecols');cols.style.transform=`translateX(${-E.k*E.step}px)`;$('#epn').textContent=`page ${E.k+1} of ${E.spreads}`;noteTools()}
 function eturn(forward){if(!E)return;const k=E.k+(forward?1:-1);
  if(k<0){if(E.ch>0)location.hash=`#/read/${E.b.id}?ch=${E.ch-1}&at=end`;return}
  if(k>=E.spreads){if(E.ch+1<E.n)location.hash=`#/read/${E.b.id}?ch=${E.ch+1}`;return}
  E.k=k;E.moved=true;epaint()}
 async function route(){const h=location.hash.slice(1)||'/';const [path,query]=h.split('?');const qs=new URLSearchParams(query||'');const parts=path.split('/').filter(Boolean);
- if(parts[0]!='read'){R=null;E=null;bareOn=false;document.onkeydown=null;fullscreen(false)}
+ if(parts[0]!='read'){closeNotes();N=null;R=null;E=null;bareOn=false;document.onkeydown=null;fullscreen(false)}
  try{if(parts[0]=='login')return loginView();if(!me)me=await api('/api/v2/me');
-  if(!parts.length)return home();if(parts[0]=='browse')return browse(qs);if(parts[0]=='series')return series(parts[1]);if(parts[0]=='read')return reader(parts[1],qs);if(parts[0]=='lists')return readlistsPage(parts[1],qs);if(parts[0]=='collections')return collectionsPage(parts[1]);if(parts[0]=='help'){location.replace(helpUrl(parts[1]));return}if(parts[0]=='settings')return settingsPage(parts[1]||'server',parts[2])}
+  if(!parts.length)return home();if(parts[0]=='browse')return browse(qs);if(parts[0]=='series')return series(parts[1]);if(parts[0]=='read')return reader(parts[1],qs);if(parts[0]=='lists')return readlistsPage(parts[1],qs);if(parts[0]=='collections')return collectionsPage(parts[1]);if(parts[0]=='notes')return notesPage(qs);if(parts[0]=='help'){location.replace(helpUrl(parts[1]));return}if(parts[0]=='settings')return settingsPage(parts[1]||'server',parts[2])}
  catch(e){if(e!='auth')app.innerHTML=header()+`<main><p>${esc(e)}</p></main>`}}
-</script><script src="/admin.js"></script><script src="/lists.js"></script></body></html>"##;
+</script><script src="/notes.js"></script><script src="/admin.js"></script><script src="/lists.js"></script></body></html>"##;
 
 /// Serves the ComiDex design-system files the page loads (`/design-system/...`).
 pub fn design_system(path: &str) -> Option<Reply> {

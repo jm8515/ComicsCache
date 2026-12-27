@@ -4,6 +4,7 @@
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 //! ComicsCache: comic/manga/eBook library server + reader + automated downloader in one program.
 
+mod annotations;
 mod auth;
 mod autostart;
 mod barcode;

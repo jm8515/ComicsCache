@@ -1,6 +1,8 @@
 //! "Book pages" for text EPUBs: the chapter is split into pages you turn, shown two side by side
 //! (a left and a right page) when the reading area is wider than it is tall, and one at a time otherwise.
 
+use super::notes::{Notes, Piece};
+use crate::annotations::Spot;
 use crate::formats::epub::Block;
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Color32, FontId, Pos2, Rect, Stroke, TextureHandle, Vec2};
@@ -10,9 +12,10 @@ use std::ops::Range;
 /// One laid-out piece of a chapter, already sized for the page width.
 #[derive(Clone, Debug, PartialEq)]
 enum Item {
-    /// One line of text, as the paragraph wrapped it.
-    Line { text: String, size: f32, line: f32, h: f32 },
-    Image { path: String, size: Vec2 },
+    /// One line of text, as the paragraph wrapped it, where it starts in the chapter and how many characters of
+    /// the block it takes up (with the line break it ends in).
+    Line { text: String, size: f32, line: f32, h: f32, at: Spot, len: usize },
+    Image { path: String, size: Vec2, block: usize },
     Rule { h: f32 },
     /// Space between paragraphs; dropped at the top of a page.
     Gap(f32),
@@ -23,6 +26,15 @@ impl Item {
         match self {
             Item::Line { h, .. } | Item::Rule { h } | Item::Gap(h) => *h,
             Item::Image { size, .. } => size.y,
+        }
+    }
+
+    /// The part of the chapter this shows; None for space and rules.
+    fn covers(&self) -> Option<Range<Spot>> {
+        match self {
+            Item::Line { at, len, .. } => Some(*at..(at.0, at.1 + len.max(&1))),
+            Item::Image { block, .. } => Some((*block, 0)..(*block, 1)),
+            Item::Rule { .. } | Item::Gap(_) => None,
         }
     }
 }
@@ -74,6 +86,20 @@ impl BookView {
             self.page = self.page.saturating_sub(step);
             Turn::Stay
         }
+    }
+
+    /// The page a spot of the chapter is on: the last one that starts at or before it.
+    fn page_of(&self, spot: Spot) -> usize {
+        let starts = |r: &Range<usize>| self.items[r.clone()].iter().find_map(Item::covers).map(|c| c.start);
+        self.pages.iter().rposition(|r| starts(r).is_some_and(|s| s <= spot)).unwrap_or(0)
+    }
+
+    /// The part of the chapter on the pages shown.
+    fn shown(&self) -> Option<Range<Spot>> {
+        let mut parts = (self.page..self.page + self.per_spread()).filter_map(|p| self.pages.get(p)).flat_map(|r| self.items[r.clone()].iter().filter_map(Item::covers));
+        let first = parts.next()?;
+        let last = parts.last().map(|r| r.end).unwrap_or(first.end);
+        Some(first.start..last)
     }
 
     /// Called when a new chapter opens.
@@ -143,28 +169,31 @@ pub fn shows_two(area: Vec2, font: f32) -> bool {
 fn layout_items(ui: &egui::Ui, blocks: &[Block], font: f32, width: f32, page_h: f32, images: &HashMap<String, Option<TextureHandle>>) -> (Vec<Item>, Vec<bool>) {
     let mut items = Vec::new();
     let mut keep = Vec::new();
-    let lines = |text: &str, size: f32, line: f32, heading: bool, items: &mut Vec<Item>, keep: &mut Vec<bool>| {
+    let lines = |block: usize, text: &str, size: f32, line: f32, heading: bool, items: &mut Vec<Item>, keep: &mut Vec<bool>| {
         let mut job = LayoutJob::single_section(text.to_string(), TextFormat { font_id: FontId::proportional(size), line_height: Some(line), ..Default::default() });
         job.wrap.max_width = width;
         let galley = ui.ctx().fonts_mut(|f| f.layout_job(job));
+        let mut from = 0;
         for row in &galley.rows {
             let t: String = row.glyphs.iter().map(|g| g.chr).collect();
-            items.push(Item::Line { text: t, size, line, h: row.rect().height().max(1.0) });
+            let len = row.char_count_including_newline().0;
+            items.push(Item::Line { text: t, size, line, h: row.rect().height().max(1.0), at: (block, from), len });
+            from += len;
             keep.push(heading);
         }
     };
-    for b in blocks {
+    for (n, b) in blocks.iter().enumerate() {
         match b {
             Block::Heading(level, text) => {
                 let size = font * (1.9 - *level as f32 * 0.15).max(1.1);
                 items.push(Item::Gap(font * 0.6));
                 keep.push(false);
-                lines(text, size, size * 1.3, true, &mut items, &mut keep);
+                lines(n, text, size, size * 1.3, true, &mut items, &mut keep);
                 items.push(Item::Gap(font * 0.3));
                 keep.push(true);
             }
             Block::Para(text) => {
-                lines(text, font, font * 1.6, false, &mut items, &mut keep);
+                lines(n, text, font, font * 1.6, false, &mut items, &mut keep);
                 items.push(Item::Gap(font * 0.5));
                 keep.push(false);
             }
@@ -179,7 +208,7 @@ fn layout_items(ui: &egui::Ui, blocks: &[Block], font: f32, width: f32, page_h: 
                     if size.y > page_h {
                         size *= page_h / size.y;
                     }
-                    items.push(Item::Image { path: path.clone(), size });
+                    items.push(Item::Image { path: path.clone(), size, block: n });
                     keep.push(false);
                     items.push(Item::Gap(font * 0.5));
                     keep.push(false);
@@ -191,9 +220,9 @@ fn layout_items(ui: &egui::Ui, blocks: &[Block], font: f32, width: f32, page_h: 
 }
 
 /// Draws the current spread and handles clicks on it (left third back, right third forward, middle
-/// shows or hides the bars).
+/// shows or hides the bars). Dragging selects words, and highlights open their menu (see [`Notes`]).
 #[allow(clippy::too_many_arguments)]
-pub fn show(ui: &mut egui::Ui, bv: &mut BookView, chapter: usize, blocks: &[Block], font: f32, fg: Color32, muted: Color32, images: &HashMap<String, Option<TextureHandle>>) -> Turn {
+pub fn show(ui: &mut egui::Ui, bv: &mut BookView, chapter: usize, blocks: &[Block], font: f32, fg: Color32, muted: Color32, images: &HashMap<String, Option<TextureHandle>>, notes: &mut Notes) -> Turn {
     let full = ui.max_rect();
     let margin = Vec2::new((full.width() * 0.04).clamp(16.0, 56.0), (full.height() * 0.05).clamp(16.0, 48.0));
     let footer = font * 1.6;
@@ -215,6 +244,9 @@ pub fn show(ui: &mut egui::Ui, bv: &mut BookView, chapter: usize, blocks: &[Bloc
         bv.key = Some(key);
     }
     bv.two = two;
+    if let Some(spot) = notes.goto.take() {
+        bv.page = bv.page_of(spot);
+    }
     bv.page = bv.page.min(bv.pages.len().saturating_sub(1));
     if two {
         bv.page -= bv.page % 2;
@@ -222,6 +254,8 @@ pub fn show(ui: &mut egui::Ui, bv: &mut BookView, chapter: usize, blocks: &[Bloc
     let spread_w = if two { page_w * 2.0 + gap } else { page_w };
     let left = full.center().x - spread_w / 2.0;
     let top = full.top() + margin.y;
+    notes.set_visible(ui.ctx(), bv.shown());
+    let mut pieces = Vec::new();
     let painter = ui.painter();
     for s in 0..bv.per_spread() {
         let p = bv.page + s;
@@ -230,13 +264,15 @@ pub fn show(ui: &mut egui::Ui, bv: &mut BookView, chapter: usize, blocks: &[Bloc
         let mut y = top;
         for item in &bv.items[range] {
             match item {
-                Item::Line { text, size, line, h } => {
+                Item::Line { text, size, line, h, at, .. } => {
                     let job = LayoutJob::single_section(text.clone(), TextFormat { font_id: FontId::proportional(*size), line_height: Some(*line), color: fg, ..Default::default() });
                     let galley = painter.fonts_mut(|f| f.layout_job(job));
-                    painter.galley(Pos2::new(x, y), galley, fg);
+                    let piece = Piece { block: at.0, from: at.1, galley, pos: Pos2::new(x, y), width: page_w };
+                    notes.paint(painter, &piece, fg);
+                    pieces.push(piece);
                     y += h;
                 }
-                Item::Image { path, size } => {
+                Item::Image { path, size, .. } => {
                     if let Some(Some(tex)) = images.get(path) {
                         let r = Rect::from_min_size(Pos2::new(x + (page_w - size.x) / 2.0, y), *size);
                         egui::Image::new(egui::load::SizedTexture::new(tex.id(), *size)).paint_at(ui, r);
@@ -257,8 +293,8 @@ pub fn show(ui: &mut egui::Ui, bv: &mut BookView, chapter: usize, blocks: &[Bloc
         let spine = left + page_w + gap / 2.0;
         painter.line_segment([Pos2::new(spine, top), Pos2::new(spine, top + page_h)], Stroke::new(1.0_f32, muted.gamma_multiply(0.35)));
     }
-    let resp = ui.allocate_rect(full, egui::Sense::click());
-    if resp.clicked() {
+    let resp = ui.allocate_rect(full, egui::Sense::click_and_drag());
+    if !notes.pointer(&resp, &pieces) && resp.clicked() {
         if let Some(p) = resp.interact_pointer_pos() {
             let third = full.width() / 3.0;
             let x = p.x - full.left();
@@ -318,6 +354,22 @@ mod tests {
         bv.two = false;
         assert_eq!(bv.turn(true), Turn::Stay);
         assert_eq!(bv.page, 1);
+    }
+
+    #[test]
+    fn a_spot_is_found_on_its_page() {
+        let line = |block: usize, from: usize, len: usize| Item::Line { text: String::new(), size: 1.0, line: 1.0, h: 1.0, at: (block, from), len };
+        let items = vec![line(0, 0, 40), line(2, 0, 50), line(2, 50, 50), Item::Gap(1.0), Item::Image { path: String::new(), size: Vec2::ZERO, block: 3 }];
+        let mut bv = BookView { items, pages: vec![0..2, 2..4, 4..5], ..Default::default() };
+        assert_eq!([(0, 7), (1, 0), (2, 49), (2, 50), (2, 99), (3, 0), (9, 0)].map(|s| bv.page_of(s)), [0, 0, 0, 1, 1, 2, 2]);
+        bv.page = 1;
+        assert_eq!(bv.shown(), Some((2, 50)..(2, 100)));
+        bv.two = true;
+        assert_eq!(bv.shown(), Some((2, 50)..(3, 1)));
+        bv.items.clear();
+        bv.pages = vec![0..0];
+        bv.page = 0;
+        assert_eq!((bv.shown(), bv.page_of((1, 1))), (None, 0));
     }
 
     #[test]

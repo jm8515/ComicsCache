@@ -520,6 +520,7 @@ pub fn migrate(c: &Connection) -> DbResult<()> {
     c.execute_batch(crate::groups::SCHEMA)?;
     // Home page widget layouts, and the characters each book features (both idempotent too).
     c.execute_batch(crate::home::SCHEMA)?;
+    c.execute_batch(crate::annotations::SCHEMA)?;
     add_column(c, "books", "characters", "TEXT NOT NULL DEFAULT ''")?;
     // Size and time of the cover ComicsCache saved beside the book (see covers.rs); '' when it hasn't.
     add_column(c, "books", "saved_cover", "TEXT NOT NULL DEFAULT ''")?;
