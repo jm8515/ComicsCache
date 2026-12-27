@@ -1235,6 +1235,166 @@
         ]
       }
     },
+    "/api/v2/database": {
+      "get": {
+        "description": "Admin only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Which database is in use (sqlite or postgresql), where it is, and any switch waiting for a restart.",
+        "tags": [
+          "Maintenance"
+        ]
+      }
+    },
+    "/api/v2/database/cancel": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Forget a switch that is waiting for a restart.",
+        "tags": [
+          "Maintenance"
+        ]
+      }
+    },
+    "/api/v2/database/postgresql": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Use a PostgreSQL server from the next start, copying the library into it when it is empty; same body as the test.",
+        "tags": [
+          "Maintenance"
+        ]
+      }
+    },
+    "/api/v2/database/sqlite": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Copy the library back to SQLite at the next start and use that.",
+        "tags": [
+          "Maintenance"
+        ]
+      }
+    },
+    "/api/v2/database/test": {
+      "post": {
+        "description": "Admin only.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Admins only"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "summary": "Try a PostgreSQL server without changing anything; body {host, port, database, user, password, sslmode, certificate}.",
+        "tags": [
+          "Maintenance"
+        ]
+      }
+    },
     "/api/v2/downloads": {
       "get": {
         "description": "Admin only.",

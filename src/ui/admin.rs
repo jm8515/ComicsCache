@@ -14,6 +14,9 @@ pub struct State {
     min_page_books: i64,
     show_logs: bool,
     sysinfo: Option<String>,
+    server: crate::storage::ServerForm,
+    server_open: bool,
+    server_pending: Option<Pending<String>>,
 }
 
 pub fn show_jobs(app: &mut App, ui: &mut egui::Ui) {
@@ -86,6 +89,96 @@ pub fn show_jobs(app: &mut App, ui: &mut egui::Ui) {
     });
 }
 
+/// Which database is in use, and switching between SQLite and PostgreSQL at the next start.
+fn database_choice(app: &mut App, ui: &mut egui::Ui) {
+    let core = app.core.clone();
+    let st = crate::storage::status(&core);
+    let name = |e: &str| if e == "postgresql" { "PostgreSQL" } else { "SQLite" };
+    ui.horizontal_wrapped(|ui| {
+        ui.label(t("maint.db_using"));
+        ui.label(RichText::new(name(st.engine)).strong().color(pal().text));
+    });
+    muted(ui, &st.location);
+    if st.set_by_environment {
+        muted(ui, t("maint.db_env"));
+        return;
+    }
+    if let Some(next) = st.next {
+        ui.label(RichText::new(format!("{} {}", t("maint.db_next"), name(next))).color(pal().accent));
+        if dex_button(ui, t("maint.db_cancel")).clicked() {
+            app.report(crate::storage::cancel_switch(&core));
+        }
+        return;
+    }
+    if st.engine == "postgresql" {
+        if dex_button(ui, t("maint.db_back")).on_hover_text(t("maint.db_back_help")).clicked() {
+            app.report(crate::storage::use_sqlite(&core));
+        }
+        return;
+    }
+    if !app.admin.server_open {
+        if dex_button(ui, t("maint.db_use")).clicked() {
+            app.admin.server_open = true;
+        }
+        return;
+    }
+    muted(ui, t("maint.db_help"));
+    let f = &mut app.admin.server;
+    egui::Grid::new("dbserver").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
+        for (label, hint, v) in [("maint.db_host", "localhost", &mut f.host), ("maint.db_port", "5432", &mut f.port), ("maint.db_name", "comicscache", &mut f.database), ("maint.db_user", "", &mut f.user)] {
+            ui.label(t(label));
+            ui.add(egui::TextEdit::singleline(v).hint_text(hint).desired_width(240.0));
+            ui.end_row();
+        }
+        ui.label(t("maint.db_password"));
+        super::settings::secret_field(ui, "dbpassword", &mut f.password, 266.0);
+        ui.end_row();
+        ui.label(t("maint.db_encryption"));
+        let modes = [("prefer", t("maint.db_prefer")), ("require", t("maint.db_require")), ("disable", t("maint.db_disable"))];
+        if f.sslmode.is_empty() {
+            f.sslmode = "prefer".into();
+        }
+        egui::ComboBox::from_id_salt("dbssl").selected_text(modes.iter().find(|m| m.0 == f.sslmode).map(|m| m.1).unwrap_or_default()).show_ui(ui, |ui| {
+            for (id, label) in modes {
+                ui.selectable_value(&mut f.sslmode, id.to_string(), label);
+            }
+        });
+        ui.end_row();
+        if f.sslmode != "disable" {
+            ui.label(t("maint.db_certificate"));
+            ui.horizontal(|ui| {
+                ui.add(egui::TextEdit::singleline(&mut f.certificate).hint_text(t("maint.db_certificate_hint")).desired_width(200.0));
+                if dex_button(ui, "📁").clicked() {
+                    if let Some(p) = rfd::FileDialog::new().add_filter("Certificate", &["crt", "pem", "cer"]).pick_file() {
+                        f.certificate = p.to_string_lossy().to_string();
+                    }
+                }
+            });
+            ui.end_row();
+        }
+    });
+    ui.horizontal_wrapped(|ui| {
+        if app.admin.server_pending.is_some() {
+            ui.spinner();
+            muted(ui, t("maint.db_connecting"));
+            return;
+        }
+        let test = dex_button(ui, t("maint.db_test")).clicked();
+        let switch = primary_button(ui, t("maint.db_switch")).clicked();
+        if test || switch {
+            match app.admin.server.url() {
+                // Connecting can take a while, so it never happens on the window's thread.
+                Ok(url) => app.admin.server_pending = Some(Pending::spawn(ui.ctx(), move || if switch { crate::storage::use_server(&core, &url) } else { crate::storage::test(&url) })),
+                Err(e) => app.toast_err(e),
+            }
+        }
+        if dex_button(ui, t("action.cancel")).clicked() {
+            app.admin.server_open = false;
+            app.admin.server = Default::default();
+        }
+    });
+}
+
 pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
     if !app.is_admin() {
         muted(ui, t("admin.only"));
@@ -97,6 +190,10 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
             Ok(v) => app.admin.dupes = Some(v),
             Err(e) => app.toast_err(e),
         }
+    }
+    if let Some(r) = app.admin.server_pending.as_ref().and_then(|p| p.take()) {
+        app.admin.server_pending = None;
+        app.report(r);
     }
     if app.admin.min_page_books == 0 {
         app.admin.min_page_books = 3;
@@ -152,6 +249,8 @@ pub fn show_maintenance(app: &mut App, ui: &mut egui::Ui) {
                     }
                     let _ = core.save_settings(st);
                 }
+                ui.separator();
+                database_choice(app, ui);
             });
             ui.add_space(8.0);
             frame_panel().show(ui, |ui| {

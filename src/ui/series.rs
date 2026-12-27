@@ -303,7 +303,7 @@ fn admin_series_menu(app: &mut App, ui: &mut egui::Ui, s: &Series) {
     dex_menu(ui, DexButton::outline(format!("⚙ {}", t("series.manage"))), |ui| {
         if s.monitored {
             if ui.button(if s.paused { t("series.resume") } else { t("series.pause") }).clicked() {
-                let _ = core.db.with(|c| c.execute("UPDATE series SET paused=?2 WHERE id=?1", rusqlite::params![s.id, !s.paused]));
+                let _ = core.db.with(|c| c.execute("UPDATE series SET paused=?2 WHERE id=?1", crate::sql::params![s.id, !s.paused]));
                 crate::db::bump_version();
                 ui.close();
             }
@@ -397,7 +397,7 @@ fn cv_link_panel(app: &mut App, ui: &mut egui::Ui, s: &Series) {
     if let Some(v) = chosen {
         let core = app.core.clone();
         let sid = s.id;
-        let _ = core.db.with(|c| c.execute("UPDATE series SET comicvine_id=?2 WHERE id=?1", rusqlite::params![sid, v.id]));
+        let _ = core.db.with(|c| c.execute("UPDATE series SET comicvine_id=?2 WHERE id=?1", crate::sql::params![sid, v.id]));
         let id = core.jobs.submit(format!("watch:{}", v.id), "Watchlist", format!("Watch {}", v.name), crate::jobs::Priority::High, {
             let core = crate::tasks::core_arc(&core);
             move |_| crate::downloader::watch::watch_volume(&core, &v, "ongoing", crate::downloader::watch::WantMode::Keep).map(|_| format!("Now watching {}", v.name))
@@ -617,7 +617,7 @@ pub fn show_book(app: &mut App, ui: &mut egui::Ui, id: i64) {
                             let r = crate::formats::open(std::path::Path::new(&b.path)).and_then(|mut src| crate::barcode::find_isbn_in_book(src.as_mut()).ok_or_else(|| "No barcode found on the first or last pages".to_string()));
                             match r {
                                 Ok(code) => {
-                                    let _ = core.db.with(|db| db.execute("UPDATE books SET isbn=?2 WHERE id=?1", rusqlite::params![b.id, code]));
+                                    let _ = core.db.with(|db| db.execute("UPDATE books SET isbn=?2 WHERE id=?1", crate::sql::params![b.id, code]));
                                     crate::db::bump_version();
                                     app.toast(format!("Found ISBN {code}"));
                                 }

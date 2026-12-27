@@ -35,6 +35,8 @@ mod scanner;
 mod secrets;
 mod server;
 mod settings;
+mod sql;
+mod storage;
 mod tasks;
 #[cfg(feature = "desktop")]
 mod ui;
@@ -78,7 +80,7 @@ fn parse_args() -> Args {
                     "ComicsCache {}\n\nUsage: comicscache [options]\n  --server-only        run without a window (Docker, NAS, Raspberry Pi)\n  --data-dir <folder>  where the database, thumbnails and logs live\n  --port <n>           network server port (default 8585)\n  --no-sample          don't create the sample library on first start\n  --tray               start hidden in the notification area (Windows; used at sign-in)\n  --quit               ask a running ComicsCache to quit, then exit\n  --screenshot <png>   draw ~120 frames, save a picture of the window, exit
   --openapi <file>     write the REST API description (OpenAPI 3) and exit
   --page <name>        start on a page: home, browse, series:<id>, book:<id>, read:<id>,
-                       collections, readlists, downloader, jobs, settings, settings:interface, maintenance,\n                       user-form:<id>, group-form:<id>\n\nEnvironment: COMICSCACHE_DATA (data folder), COMICSCACHE_ADMIN_PASSWORD (first admin password);\n             the older COMICCOLLECT_* names still work",
+                       collections, readlists, downloader, jobs, settings, settings:interface, maintenance,\n                       user-form:<id>, group-form:<id>\n\nEnvironment: COMICSCACHE_DATA (data folder), COMICSCACHE_ADMIN_PASSWORD (first admin password),\n             COMICSCACHE_DATABASE_URL (use PostgreSQL, such as postgres://user:password@host/comicscache);\n             the older COMICCOLLECT_* names still work",
                     env!("CARGO_PKG_VERSION")
                 );
                 std::process::exit(0);
@@ -196,6 +198,49 @@ fn seed_sample_progress(core: &ctx::CoreRef) {
     }
 }
 
+/// Opens the database, or explains why it can't and stops.
+fn open_database(dir: &std::path::Path, args: &Args) -> db::Db {
+    let windowed = cfg!(feature = "desktop") && !args.server_only;
+    // A container often starts before its database does; someone looking at a screen shouldn't wait as long.
+    let patience = std::time::Duration::from_secs(if windowed { 5 } else { 60 });
+    // Tool runs may work beside a running copy, as they always could.
+    let exclusive = args.screenshot.is_none() && args.page.is_none();
+    loop {
+        let e = match storage::open(dir, patience, exclusive) {
+            Ok((db, messages)) => {
+                for m in messages {
+                    log::info!(target: "comicscache", "{m}");
+                }
+                return db;
+            }
+            Err(e) => e,
+        };
+        log::error!(target: "comicscache", "Can't open the database: {e}");
+        eprintln!("Can't open the database: {e}");
+        #[cfg(feature = "desktop")]
+        if windowed && exclusive && ask_to_leave_server(dir, &e) {
+            continue;
+        }
+        std::process::exit(1);
+    }
+}
+
+/// The program can't start without its database, so say so in a message box. When a PostgreSQL server was
+/// chosen in the program, offer the way out that doesn't need the server.
+#[cfg(feature = "desktop")]
+fn ask_to_leave_server(dir: &std::path::Path, error: &str) -> bool {
+    use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
+    let box_ = MessageDialog::new().set_level(MessageLevel::Error).set_title("ComicsCache");
+    if !storage::can_forget_server(dir) {
+        box_.set_description(format!("ComicsCache can't open its database.\n\n{error}")).show();
+        return false;
+    }
+    let ask = format!(
+        "ComicsCache can't open its PostgreSQL database.\n\n{error}\n\nUse the SQLite database on this computer instead? It holds your library as it was before you switched. Nothing on the server changes.\n\nChoose No to close ComicsCache and try again later."
+    );
+    box_.set_description(ask).set_buttons(MessageButtons::YesNo).show() == MessageDialogResult::Yes && storage::forget_server(dir)
+}
+
 fn main() {
     let args = parse_args();
     let dir = data_dir(&args);
@@ -218,19 +263,10 @@ fn main() {
     if let Some(msg) = legacy::migrate_data_dir(&dir) {
         log::info!(target: "comicscache", "{msg}");
     }
-    if let Some(msg) = maintenance::apply_pending_restore(&dir) {
-        log::info!(target: "comicscache", "{msg}");
-    }
     if let Err(e) = secrets::init(&dir) {
         log::warn!(target: "comicscache", "Couldn't prepare the secrets key: {e}");
     }
-    let db = match db::Db::open(&dir.join(legacy::DB_FILE)) {
-        Ok(db) => db,
-        Err(e) => {
-            eprintln!("Can't open the database: {e}");
-            std::process::exit(1);
-        }
-    };
+    let db = open_database(&dir, &args);
     let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).clamp(2, 4);
     let core = ctx::Core::new(db, dir.clone(), workers);
     if let Some(p) = args.port {

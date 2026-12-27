@@ -155,9 +155,23 @@ docker compose up -d --build
 
 Your data in `config` is kept. The database is upgraded automatically on start.
 
+### PostgreSQL instead of SQLite
+
+The library is kept in a SQLite file in `/config` unless you choose otherwise. To run a PostgreSQL server beside
+ComicsCache, set `POSTGRES_PASSWORD` in `.env` (letters and digits only) and add the second compose file:
+
+```sh
+docker compose -f compose.yaml -f compose.postgres.yaml up -d --build
+```
+
+Use both `-f` options every time, also for `down` and `logs`. To use a server you already have, set
+`COMICSCACHE_DATABASE_URL` in `.env` instead and keep using plain `docker compose`. Either way an existing library is
+copied into the empty database on the first start. Keep backing up `/config`: `secret.key` and the backups stay there.
+
 ### Backing up
 
-Stop the container and copy the whole `config` folder. ComicsCache also makes its own database backups in
+Stop the container and copy the whole `config` folder. With PostgreSQL the library itself isn't in that folder, so make
+a backup in the app first. ComicsCache also makes its own database backups in
 `config/backups/` (see **Maintenance** in the app).
 
 ```sh

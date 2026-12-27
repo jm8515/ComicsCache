@@ -102,7 +102,7 @@ fn v1(req: &Req, rest: &[&str]) -> Handled {
     let access = req.access()?;
     let db = &req.core.db;
     let page = req.q_i64("page").unwrap_or(0).max(0);
-    let err = |e: rusqlite::Error| Reply::error(500, &e.to_string());
+    let err = |e: crate::sql::Error| Reply::error(500, &e.to_string());
     match rest {
         ["catalog"] | [] => {
             let mut e = String::new();
@@ -240,7 +240,7 @@ fn nav(title: &str, href: &str) -> Value {
 fn v2(req: &Req, rest: &[&str]) -> Handled {
     let access = req.access()?;
     let db = &req.core.db;
-    let err = |e: rusqlite::Error| Reply::error(500, &e.to_string());
+    let err = |e: crate::sql::Error| Reply::error(500, &e.to_string());
     match rest {
         ["catalog"] | [] => {
             let navigation = vec![nav("All Series", "/opds/v2/series"), nav("Libraries", "/opds/v2/libraries"), nav("Collections", "/opds/v2/collections"), nav("Read Lists", "/opds/v2/readlists")];

@@ -1,12 +1,14 @@
-//! SQLite storage: schema, migrations and a per-thread connection cache.
+//! Storage: the schema, its migrations, and the handle every part of the program uses to reach the
+//! database. SQLite is the default; `sql.rs` explains how the same SQL also runs on PostgreSQL.
 
-use rusqlite::{Connection, OptionalExtension};
+use crate::sql::{Connection, OptionalExtension, PgServer};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
-pub type DbResult<T> = Result<T, rusqlite::Error>;
+pub type DbResult<T> = Result<T, crate::sql::Error>;
 
 /// Bumped whenever library content changes so screens know to reload their cached queries.
 static DATA_VERSION: AtomicU64 = AtomicU64::new(1);
@@ -23,17 +25,42 @@ thread_local! {
     static CONNS: RefCell<HashMap<PathBuf, Connection>> = RefCell::new(HashMap::new());
 }
 
-/// Cheap, clonable handle to the database file. Each thread keeps its own connection.
-#[derive(Clone, Debug)]
+/// Cheap, clonable handle to the database. For SQLite each thread keeps its own connection to the file;
+/// for PostgreSQL all threads share a pool.
+#[derive(Clone)]
 pub struct Db {
+    /// The SQLite file (with PostgreSQL: where it would be, though it isn't used).
     pub path: PathBuf,
+    server: Option<Arc<PgServer>>,
 }
 
 impl Db {
+    /// Opens the SQLite file at `path`, creating it when it's missing.
     pub fn open(path: &Path) -> DbResult<Db> {
-        let db = Db { path: path.to_path_buf() };
-        db.with(|c| migrate(c))?;
+        #[cfg(test)]
+        if let Some(db) = Db::open_test_server(path) {
+            return Ok(db);
+        }
+        Db::open_file(path)
+    }
+
+    /// Like [`Db::open`], and SQLite even when the tests run on PostgreSQL (backups are always SQLite files).
+    pub fn open_file(path: &Path) -> DbResult<Db> {
+        let db = Db { path: path.to_path_buf(), server: None };
+        db.with(migrate)?;
         Ok(db)
+    }
+
+    /// Opens a PostgreSQL database, setting it up when it's empty.
+    pub fn open_server(path: &Path, server: PgServer) -> DbResult<Db> {
+        let db = Db { path: path.to_path_buf(), server: Some(Arc::new(server)) };
+        // All or nothing, and one copy at a time.
+        db.tx(migrate)?;
+        Ok(db)
+    }
+
+    pub fn server(&self) -> Option<&PgServer> {
+        self.server.as_deref()
     }
 
     /// Opens an in-memory-like temporary database (used by tests).
@@ -41,16 +68,28 @@ impl Db {
         Db::open(&dir.join("test.db"))
     }
 
+    /// With COMICSCACHE_TEST_DATABASE_URL set, every test database is a schema of its own on that server.
+    #[cfg(test)]
+    fn open_test_server(path: &Path) -> Option<Db> {
+        let url = std::env::var("COMICSCACHE_TEST_DATABASE_URL").ok().filter(|u| !u.is_empty())?;
+        let schema = format!("t_{}", &crate::auth::sha256_hex(path.to_string_lossy().as_bytes())[..24]);
+        PgServer::new(&url).unwrap().with(|c| c.execute_batch(&format!("CREATE SCHEMA IF NOT EXISTS {schema}"))).expect("the test server");
+        Some(Db::open_server(path, PgServer::new(&url).unwrap().with_schema(&schema)).expect("the test schema"))
+    }
+
     fn connect(path: &Path) -> DbResult<Connection> {
-        let c = Connection::open(path)?;
+        let c = rusqlite::Connection::open(path)?;
         c.busy_timeout(std::time::Duration::from_secs(15))?;
         c.execute_batch(
             "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-16000;",
         )?;
-        Ok(c)
+        Ok(Connection::Sqlite(c))
     }
 
     pub fn with<T>(&self, f: impl FnOnce(&Connection) -> DbResult<T>) -> DbResult<T> {
+        if let Some(s) = &self.server {
+            return s.with(f);
+        }
         CONNS.with(|cell| {
             let mut map = cell.borrow_mut();
             if !map.contains_key(&self.path) {
@@ -64,19 +103,7 @@ impl Db {
 
     /// Runs `f` inside a transaction.
     pub fn tx<T>(&self, f: impl FnOnce(&Connection) -> DbResult<T>) -> DbResult<T> {
-        self.with(|c| {
-            c.execute_batch("BEGIN IMMEDIATE")?;
-            match f(c) {
-                Ok(v) => {
-                    c.execute_batch("COMMIT")?;
-                    Ok(v)
-                }
-                Err(e) => {
-                    let _ = c.execute_batch("ROLLBACK");
-                    Err(e)
-                }
-            }
-        })
+        self.with(|c| c.transaction(f))
     }
 
     /// Drops this thread's cached connection (needed before replacing the database file).
@@ -84,6 +111,14 @@ impl Db {
         CONNS.with(|cell| {
             cell.borrow_mut().remove(&self.path);
         });
+    }
+
+    /// How much space the database takes, in bytes.
+    pub fn size(&self) -> u64 {
+        if self.server.is_some() {
+            return self.with(|c| c.query_row("SELECT pg_database_size(current_database())", [], |r| r.get::<_, i64>(0))).unwrap_or(0) as u64;
+        }
+        std::fs::metadata(&self.path).map(|m| m.len()).unwrap_or(0)
     }
 
     pub fn setting(&self, key: &str) -> Option<String> {
@@ -422,10 +457,14 @@ CREATE TABLE IF NOT EXISTS job_log(
     message TEXT NOT NULL DEFAULT ''
 );
 
+-- PostgreSQL has its own version of this one: sql::PG_SEARCH_TABLE
 CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(entity UNINDEXED, entity_id UNINDEXED, title, body, tokenize='unicode61 remove_diacritics 2', prefix='2 3');
 "#;
 
 pub fn migrate(c: &Connection) -> DbResult<()> {
+    if c.is_postgres() {
+        prepare_postgres(c)?;
+    }
     let v: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if v < 1 {
         c.execute_batch(SCHEMA_V1)?;
@@ -452,7 +491,7 @@ pub fn migrate(c: &Connection) -> DbResult<()> {
                 let mut list = list.clone();
                 list.push(serde_json::Value::from("mobi"));
                 v["file_types"] = serde_json::Value::Array(list);
-                c.execute("UPDATE libraries SET settings_json=?2 WHERE id=?1", rusqlite::params![id, v.to_string()])?;
+                c.execute("UPDATE libraries SET settings_json=?2 WHERE id=?1", crate::sql::params![id, v.to_string()])?;
             }
         }
         c.execute_batch("PRAGMA user_version=3")?;
@@ -487,8 +526,27 @@ pub fn migrate(c: &Connection) -> DbResult<()> {
     Ok(())
 }
 
+/// Sets up what the converted SQL needs, in a PostgreSQL database that ComicsCache hasn't used before.
+fn prepare_postgres(c: &Connection) -> DbResult<()> {
+    if c.query_row("SELECT to_regclass('comicscache_schema') IS NOT NULL", [], |r| r.get(0))? {
+        return Ok(());
+    }
+    let (version, encoding): (String, String) =
+        c.query_row("SELECT current_setting('server_version_num'), current_setting('server_encoding')", [], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    if version.parse().unwrap_or(0) < 130_000 {
+        return Err(crate::sql::text_error("ComicsCache needs PostgreSQL 13 or newer"));
+    }
+    if encoding != "UTF8" {
+        return Err(crate::sql::text_error("The PostgreSQL database has to use the UTF8 encoding. Create it with: CREATE DATABASE comicscache ENCODING 'UTF8' TEMPLATE template0"));
+    }
+    c.raw_batch(crate::sql::PG_PREPARE)
+}
+
 /// Adds a column unless the table already has it, so the change can run on every start.
 fn add_column(c: &Connection, table: &str, column: &str, decl: &str) -> DbResult<()> {
+    if c.is_postgres() {
+        return c.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {decl}"));
+    }
     let has: bool = c.query_row(&format!("SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name=?1"), [column], |r| r.get::<_, i64>(0)).map(|n| n > 0)?;
     if !has {
         c.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {decl}"))?;

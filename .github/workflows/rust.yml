@@ -58,6 +58,46 @@ jobs:
         continue-on-error: true
         run: cargo clippy --locked --all-targets
 
+  # The same tests with the library on a PostgreSQL server, on the oldest and a current version.
+  postgresql:
+    name: PostgreSQL ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["13", "17"]
+    services:
+      postgres:
+        image: postgres:${{ matrix.version }}
+        env:
+          POSTGRES_USER: comicscache
+          POSTGRES_PASSWORD: only-for-tests
+          POSTGRES_DB: comicscache
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U comicscache"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: postgresql
+
+      - name: Test
+        env:
+          COMICSCACHE_TEST_DATABASE_URL: postgres://comicscache:only-for-tests@127.0.0.1:5432/comicscache
+        run: cargo test --locked --no-default-features
+
   windows:
     name: Windows (desktop)
     runs-on: windows-latest

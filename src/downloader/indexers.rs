@@ -3,7 +3,7 @@
 
 use crate::db::Db;
 use crate::secrets;
-use rusqlite::params;
+use crate::sql::params;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 

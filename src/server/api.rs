@@ -1077,13 +1077,13 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             }
             let b = req.json()?;
             if let Some(v) = s_str(&b, "name").filter(|v| !v.trim().is_empty()) {
-                db.with(|c| c.execute("UPDATE story_arcs SET name=?2 WHERE id=?1", rusqlite::params![aid, v.trim()])).map_err(db_err)?;
+                db.with(|c| c.execute("UPDATE story_arcs SET name=?2 WHERE id=?1", crate::sql::params![aid, v.trim()])).map_err(db_err)?;
             }
             if let Some(v) = b["use_arc_folder"].as_bool() {
-                db.with(|c| c.execute("UPDATE story_arcs SET use_arc_folder=?2 WHERE id=?1", rusqlite::params![aid, v])).map_err(db_err)?;
+                db.with(|c| c.execute("UPDATE story_arcs SET use_arc_folder=?2 WHERE id=?1", crate::sql::params![aid, v])).map_err(db_err)?;
             }
             if let Some(v) = b["want_missing"].as_bool() {
-                db.with(|c| c.execute("UPDATE story_arcs SET want_missing=?2 WHERE id=?1", rusqlite::params![aid, v])).map_err(db_err)?;
+                db.with(|c| c.execute("UPDATE story_arcs SET want_missing=?2 WHERE id=?1", crate::sql::params![aid, v])).map_err(db_err)?;
                 crate::downloader::watch::link_arc(core, aid).map_err(db_err)?;
             }
             crate::db::bump_version();
@@ -1427,6 +1427,30 @@ pub fn handle(req: &Req, rest: &[&str]) -> Handled {
             let n = crate::notify::list(core).into_iter().find(|n| n.id == nid).ok_or_else(Reply::not_found)?;
             crate::notify::deliver(&n, crate::notify::Event::Test, "This is a test notification from ComicsCache").map_err(bad)?;
             Ok(Reply::ok())
+        }
+
+        // ------------------------------------------------ database
+        ("GET", ["database"]) => {
+            req.admin()?;
+            Ok(Reply::json(&json!(crate::storage::status(core))))
+        }
+        ("POST", ["database", "test"]) => {
+            req.admin()?;
+            let f: crate::storage::ServerForm = serde_json::from_value(req.json()?).map_err(bad)?;
+            Ok(Reply::json(&json!({"message": crate::storage::test(&f.url().map_err(bad)?).map_err(bad)?})))
+        }
+        ("POST", ["database", "postgresql"]) => {
+            req.admin()?;
+            let f: crate::storage::ServerForm = serde_json::from_value(req.json()?).map_err(bad)?;
+            Ok(Reply::json(&json!({"message": crate::storage::use_server(core, &f.url().map_err(bad)?).map_err(bad)?})))
+        }
+        ("POST", ["database", "sqlite"]) => {
+            req.admin()?;
+            Ok(Reply::json(&json!({"message": crate::storage::use_sqlite(core).map_err(bad)?})))
+        }
+        ("POST", ["database", "cancel"]) => {
+            req.admin()?;
+            Ok(Reply::json(&json!({"message": crate::storage::cancel_switch(core).map_err(bad)?})))
         }
 
         // ------------------------------------------------ maintenance

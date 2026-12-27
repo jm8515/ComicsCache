@@ -4,7 +4,7 @@
 use crate::auth::Access;
 use crate::ctx::Core;
 use crate::db::{now, Db};
-use rusqlite::{params, OptionalExtension};
+use crate::sql::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -340,7 +340,7 @@ pub struct ReadingStats {
 pub fn reading_stats(db: &Db, user_id: i64) -> ReadingStats {
     db.with(|c| {
         c.query_row(
-            "SELECT COALESCE(SUM(p.completed=1),0), COALESCE(SUM(p.completed=0 AND p.page>0),0) FROM read_progress p JOIN books b ON b.id=p.book_id WHERE p.user_id=?1 AND b.deleted_at IS NULL",
+            "SELECT COALESCE(SUM(CASE WHEN p.completed=1 THEN 1 ELSE 0 END),0), COALESCE(SUM(CASE WHEN p.completed=0 AND p.page>0 THEN 1 ELSE 0 END),0) FROM read_progress p JOIN books b ON b.id=p.book_id WHERE p.user_id=?1 AND b.deleted_at IS NULL",
             [user_id],
             |r| Ok(ReadingStats { read: r.get(0)?, in_progress: r.get(1)? }),
         )

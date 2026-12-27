@@ -19,6 +19,8 @@ Environment=TZ=America/Chicago
 Environment=COMICSCACHE_ADMIN_PASSWORD=change-me-please
 Environment="COMICSCACHE_LIBRARIES=Comics=/comics;Manga=/manga"
 # Environment=COMICSCACHE_COMICVINE_KEY=your-key
+# Keep the library on a PostgreSQL server instead of in a SQLite file. In this file, write % as %%.
+# Environment=COMICSCACHE_DATABASE_URL=postgres://comicscache:password@192.168.1.10/comicscache
 # Files the container writes are owned by your own user (rootless only; remove for rootful).
 UserNS=keep-id:uid=1000,gid=1000
 # ":Z" relabels the folders for SELinux. It's harmless on systems without SELinux.

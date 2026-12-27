@@ -47,7 +47,7 @@ outside service or device (no account, hardware or network was available) · ☐
   characters per publisher; click to browse), This Week's Releases and Coming Next Week (pull list) and Wanted
   Issues (those three for admins). Customize adds, moves, resizes and removes; Reset brings back the old four
   shelves. API: `/api/v2/home`, `/api/v2/home/widgets/{kind}`.
-- ☑ Full-text search (SQLite FTS5) plus filters: genre, author, publisher, tag, language, age rating, read
+- ☑ Full-text search (SQLite FTS5, or PostgreSQL's own) plus filters: genre, author, publisher, tag, language, age rating, read
   status, kind (issues/TPB/GN/one-shot), watched, collection; several sort orders.
 - ☑ Download single books, whole series and read lists (desktop: copy to a folder; API/web: file or ZIP).
 
@@ -260,6 +260,10 @@ outside service or device (no account, hardware or network was available) · ☐
   start, and old `.comiccollect-trash` folders are still skipped by scans (tested in `src/legacy.rs`).
 - ☑ Update check (daily, configurable feed) with a notice in the top bar. Saved defaults from before the repository rename move to the ComicsCache address.
 - ☑ Maintenance mode, database backup / restore, JSON export / import.
+- ☑ PostgreSQL (13+) as an option, SQLite as the default: Maintenance › Database in the window and the web page,
+  `/api/v2/database`, or `COMICSCACHE_DATABASE_URL`. A connection test, the whole library copied in either
+  direction at the next start, encrypted connections with certificate checks, backups that restore on either
+  database, and a lock that keeps two running copies off one database. The full test suite runs on both.
 - ☑ One-click diagnostic bundle (sanitised settings, system info, job log, redacted logs).
 - ☑ Background job dashboard (running, queued, finished; progress; cancel).
 

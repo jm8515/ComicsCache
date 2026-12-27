@@ -30,7 +30,7 @@ impl Core {
             let _ = db2.with(|c| {
                 c.execute(
                     "INSERT INTO job_log(kind,title,status,started_at,finished_at,message) VALUES(?1,?2,?3,?4,?5,?6)",
-                    rusqlite::params![j.kind, j.title, j.status.label(), j.queued_at.to_rfc3339(), crate::db::now(), j.message],
+                    crate::sql::params![j.kind, j.title, j.status.label(), j.queued_at.to_rfc3339(), crate::db::now(), j.message],
                 )?;
                 c.execute("DELETE FROM job_log WHERE id < (SELECT MAX(id) - 2000 FROM job_log)", [])
             });

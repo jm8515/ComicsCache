@@ -5,8 +5,8 @@ Guidance for Claude Code when working on this project. Read this first, then `AR
 
 ## What this is
 ComicsCache is one Rust program that combines a comic/manga/eBook library server and reader
-(Komga-like) with an automated comic downloader and library manager (Mylar3-like). It has one SQLite
-database, one user system and one API, and two front ends: a native egui desktop window and a
+(Komga-like) with an automated comic downloader and library manager (Mylar3-like). It has one
+database (SQLite by default, PostgreSQL as an option), one user system and one API, and two front ends: a native egui desktop window and a
 built-in HTTP server (REST API, OPDS v1/v2 + PSE, KOReader sync, and a small web reader/admin page).
 
 ## Repository
@@ -18,6 +18,8 @@ built-in HTTP server (REST API, OPDS v1/v2 + PSE, KOReader sync, and a small web
 - Build: `cargo build` (run in this folder; `Cargo.toml` lives here, not in a subfolder).
 - Headless build for Docker/NAS/Pi: `cargo build --no-default-features` (drops the `desktop` feature).
 - Tests: `cargo test` (every module has tests; keep them passing).
+- The same tests on PostgreSQL: set `COMICSCACHE_TEST_DATABASE_URL=postgres://user:password@host/empty_db` (each test
+  gets its own schema; CI does this too).
 - Run: `cargo run` opens the window. Useful flags: `--server-only`, `--data-dir <dir>`, `--port <n>`,
   `--no-sample`, `--page <name>`, `--openapi` (prints the spec), `--help`.
 - Screenshot check: `cargo run -- --screenshot shots/now.png` draws ~120 frames, saves a PNG and exits.
@@ -27,6 +29,7 @@ built-in HTTP server (REST API, OPDS v1/v2 + PSE, KOReader sync, and a small web
 
 ## Layout
 - `src/main.rs` – argument parsing, startup, window or headless mode.
+- `src/sql.rs`, `storage.rs` – SQL layer over SQLite and PostgreSQL (translates one dialect), choosing and copying databases.
 - `src/db.rs`, `models.rs`, `repo.rs` – schema, migrations, queries (paginate everything; index filters).
 - `src/auth.rs`, `secrets.rs`, `settings.rs` – users, sessions, API keys, encrypted third-party secrets.
 - `src/jobs.rs`, `tasks.rs` – background job queue, workers, scheduler, cancel flags.
@@ -47,6 +50,9 @@ built-in HTTP server (REST API, OPDS v1/v2 + PSE, KOReader sync, and a small web
 - Never delete or modify the user's comic files without a setting that allows it or explicit confirmation;
   deletions go to the trash bin.
 - Never log secrets. API keys and tokens are stored hashed; indexer/client passwords are encrypted.
+- SQL must work on SQLite and PostgreSQL. Use `crate::sql`, never `rusqlite` directly, and write SQLite's dialect with:
+  real conditions (`1=1`, not `1`), `COALESCE` not `IFNULL`, a `CAST` around a parameter only tested for NULL, every
+  selected column in `GROUP BY`, and `ON CONFLICT` instead of `INSERT OR REPLACE`.
 - Long work runs as a cancellable job, never on the UI thread.
 - Respect ComicVine rate limits (≤ 1 request/second, cache plus back-off).
 - Kobo Sync and the Mihon (Komga-style) API were removed at the owner's request. Don't add them back

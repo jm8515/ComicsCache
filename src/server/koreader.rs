@@ -4,7 +4,7 @@
 
 use super::{Handled, Reply, Req};
 use crate::repo;
-use rusqlite::OptionalExtension;
+use crate::sql::OptionalExtension;
 use serde_json::json;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;

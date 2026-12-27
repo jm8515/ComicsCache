@@ -1,0 +1,26 @@
+# Adds a PostgreSQL server for ComicsCache to compose.yaml. Set POSTGRES_PASSWORD in ".env" (letters and
+# digits), then run from this folder:
+#   docker compose -f compose.yaml -f compose.postgres.yaml up -d --build
+# An existing SQLite library is copied into the empty database on the first start.
+services:
+  comicscache:
+    environment:
+      COMICSCACHE_DATABASE_URL: "postgres://comicscache:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres/comicscache"
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    image: docker.io/library/postgres:17
+    environment:
+      POSTGRES_USER: comicscache
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
+      POSTGRES_DB: comicscache
+    volumes:
+      # On Fedora, RHEL or other SELinux systems, add ":Z" to the end of the line.
+      - "${POSTGRES_DIR:-./postgres}:/var/lib/postgresql/data"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "comicscache"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped

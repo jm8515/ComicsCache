@@ -9,7 +9,7 @@ use crate::ctx::Core;
 use crate::metadata::cbl::{self, Entry};
 use crate::models::{Issue, Series};
 use crate::naming;
-use rusqlite::{params, OptionalExtension};
+use crate::sql::{params, OptionalExtension};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};

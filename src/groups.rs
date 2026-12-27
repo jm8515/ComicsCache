@@ -12,7 +12,7 @@
 //! download query already goes through, so a hidden comic can't be reached by its address either.
 
 use crate::db::{bump_version, now, Db, DbResult};
-use rusqlite::{params, Connection, OptionalExtension};
+use crate::sql::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 /// Created on every start (not tied to a schema version number) so it merges cleanly with any
@@ -253,7 +253,7 @@ pub struct Group {
 
 // ------------------------------------------------------------------ storage
 
-fn rule_from_row(r: &rusqlite::Row) -> rusqlite::Result<Option<Rule>> {
+fn rule_from_row(r: &crate::sql::Row) -> crate::sql::Result<Option<Rule>> {
     let effect: String = r.get(1)?;
     let field: String = r.get(2)?;
     let (Some(effect), Some(field)) = (RuleEffect::parse(&effect), RuleField::parse(&field)) else { return Ok(None) };
@@ -592,7 +592,7 @@ fn list_has(col: &str, value: &str) -> String {
 
 /// Wraps a condition so NULL columns count as "doesn't match" (and NOT keeps working).
 fn safe(cond: String) -> String {
-    format!("IFNULL(({cond}), 0)")
+    format!("COALESCE(({cond}), 1=0)")
 }
 
 /// The condition "this whole series matches the rule", over series alias `s`.
@@ -634,7 +634,7 @@ pub fn book_match(r: &Rule, b: &str, s: &str) -> String {
         (Some(sm), Some(o)) => format!("({sm} OR {})", safe(o)),
         (Some(sm), None) => sm,
         (None, Some(o)) => safe(o),
-        (None, None) => "0".into(),
+        (None, None) => "1=0".into(),
     }
 }
 
@@ -758,7 +758,7 @@ mod tests {
         let r = Rule::new(RuleEffect::Hide, RuleField::Publisher, "O'Reilly');DROP TABLE users;--");
         let s = series_match(&r, "s").unwrap();
         assert!(s.contains("'O''Reilly'');DROP TABLE users;--'"));
-        assert!(s.starts_with("IFNULL("));
+        assert!(s.starts_with("COALESCE("));
         let g = series_match(&Rule::new(RuleEffect::Hide, RuleField::Genre, "Horror%"), "s").unwrap();
         assert!(g.contains("instr(") && g.contains("',horror%,'"), "no LIKE wildcards: {g}");
         assert!(series_match(&Rule::new(RuleEffect::Hide, RuleField::Book, "4"), "s").is_none());

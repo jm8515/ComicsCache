@@ -10,7 +10,7 @@ use crate::metadata::comicinfo::ComicInfo;
 use crate::models::{Issue, Series};
 use crate::naming::{self, TokenValues};
 use crate::settings::DuplicateRule;
-use rusqlite::{params, OptionalExtension};
+use crate::sql::{params, OptionalExtension};
 use std::path::{Path, PathBuf};
 
 fn comic_files(path: &Path) -> Vec<PathBuf> {

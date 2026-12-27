@@ -5,7 +5,7 @@ use crate::auth::Access;
 use crate::db::{bump_version, fts_query, now, Db, DbResult};
 use crate::models::*;
 use rusqlite::types::Value as SqlValue;
-use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
+use crate::sql::{params, params_from_iter, Connection, OptionalExtension};
 
 // ------------------------------------------------------------------ libraries
 
@@ -166,7 +166,7 @@ pub fn list_series(db: &Db, access: &Access, f: &SeriesFilter, offset: i64, limi
     }
     for (field, val) in [("s.genres", &f.genre), ("s.tags", &f.tag)] {
         if !val.is_empty() {
-            wh.push(format!("(', ' || {field} || ',') LIKE ?{} COLLATE NOCASE", p.len() + 1));
+            wh.push(format!("(', ' || {field} || ',') LIKE ?{}", p.len() + 1));
             p.push(format!("%, {},%", val.trim()).into());
         }
     }
@@ -212,7 +212,7 @@ pub fn list_series(db: &Db, access: &Access, f: &SeriesFilter, offset: i64, limi
     let where_sql = wh.join(" AND ");
     db.with(|c| {
         // ?1 (the user) is only referenced by read-status filters; keep numbering stable.
-        let total: i64 = c.query_row(&format!("SELECT COUNT(*) FROM series s WHERE (?1 IS NOT NULL) AND {where_sql}"), params_from_iter(p.iter()), |r| r.get(0))?;
+        let total: i64 = c.query_row(&format!("SELECT COUNT(*) FROM series s WHERE (CAST(?1 AS BIGINT) IS NOT NULL) AND {where_sql}"), params_from_iter(p.iter()), |r| r.get(0))?;
         let usual_cover = "COALESCE(s.cover_book_id, (SELECT b.id FROM books b WHERE b.series_id=s.id AND b.deleted_at IS NULL ORDER BY b.is_annual, b.number_sort, b.file_name LIMIT 1))";
         // With hide/allow rules the usual cover may be a hidden book: use the first book the
         // viewer can see instead (the usual cover when it is visible).
@@ -224,7 +224,7 @@ pub fn list_series(db: &Db, access: &Access, f: &SeriesFilter, offset: i64, limi
         } else {
             usual_cover.to_string()
         };
-        let sql = format!("SELECT {}, {read_expr} AS rc, {cover}, {usual_cover} FROM series s WHERE (?1 IS NOT NULL) AND {where_sql} ORDER BY {order} LIMIT {limit} OFFSET {offset}", Series::COLS);
+        let sql = format!("SELECT {}, {read_expr} AS rc, {cover}, {usual_cover} FROM series s WHERE (CAST(?1 AS BIGINT) IS NOT NULL) AND {where_sql} ORDER BY {order} LIMIT {limit} OFFSET {offset}", Series::COLS);
         let mut st = c.prepare(&sql)?;
         let rows = st
             .query_map(params_from_iter(p.iter()), |r| {
@@ -257,7 +257,7 @@ pub struct BookFilter {
     pub sort: BookSort,
 }
 
-fn book_card(r: &rusqlite::Row) -> rusqlite::Result<BookCard> {
+fn book_card(r: &crate::sql::Row) -> crate::sql::Result<BookCard> {
     let n = 30;
     let page: Option<i64> = r.get(n + 1)?;
     Ok(BookCard {
@@ -345,8 +345,9 @@ pub fn keep_reading(db: &Db, access: &Access, limit: i64) -> Vec<BookCard> {
 /// The next unread book of each series the user has been reading (and isn't mid-way through).
 pub fn on_deck(db: &Db, access: &Access, limit: i64) -> Vec<BookCard> {
     let sql = format!(
-        "{} JOIN (SELECT b2.series_id AS sid, MAX(p2.updated_at) AS last FROM read_progress p2 JOIN books b2 ON b2.id=p2.book_id WHERE p2.user_id=?1 AND p2.completed=1 GROUP BY b2.series_id) r ON r.sid=b.series_id
-         WHERE {} AND b.id = (SELECT b3.id FROM books b3 LEFT JOIN read_progress p3 ON p3.book_id=b3.id AND p3.user_id=?1 WHERE b3.series_id=b.series_id AND b3.deleted_at IS NULL AND COALESCE(p3.completed,0)=0 ORDER BY b3.is_annual, b3.number_sort, b3.file_name LIMIT 1)
+        "{} JOIN (SELECT d.last, (SELECT b3.id FROM books b3 LEFT JOIN read_progress p3 ON p3.book_id=b3.id AND p3.user_id=?1 WHERE b3.series_id=d.sid AND b3.deleted_at IS NULL AND COALESCE(p3.completed,0)=0 ORDER BY b3.is_annual, b3.number_sort, b3.file_name LIMIT 1) AS next_id
+             FROM (SELECT b2.series_id AS sid, MAX(p2.updated_at) AS last FROM read_progress p2 JOIN books b2 ON b2.id=p2.book_id WHERE p2.user_id=?1 AND p2.completed=1 GROUP BY b2.series_id) d) r ON r.next_id=b.id
+         WHERE {}
          AND NOT EXISTS (SELECT 1 FROM read_progress p4 JOIN books b4 ON b4.id=p4.book_id WHERE b4.series_id=b.series_id AND p4.user_id=?1 AND p4.completed=0 AND p4.page>0)
          ORDER BY r.last DESC LIMIT {limit}",
         book_select(),
@@ -465,7 +466,7 @@ pub fn facets(db: &Db, access: &Access) -> Facets {
         set.into_iter().collect::<Vec<_>>()
     };
     Facets {
-        publishers: collect(&format!("SELECT DISTINCT s.publisher FROM series s WHERE {acc} AND s.publisher<>'' ORDER BY 1 COLLATE NOCASE")),
+        publishers: collect(&format!("SELECT s.publisher FROM series s WHERE {acc} AND s.publisher<>'' GROUP BY s.publisher ORDER BY s.publisher COLLATE NOCASE")),
         genres: split_unique(collect(&format!("SELECT DISTINCT s.genres FROM series s WHERE {acc} AND s.genres<>''"))),
         tags: split_unique(collect(&format!("SELECT DISTINCT s.tags FROM series s WHERE {acc} AND s.tags<>''"))),
         languages: collect(&format!("SELECT DISTINCT s.language FROM series s WHERE {acc} AND s.language<>'' ORDER BY 1")),
@@ -478,7 +479,7 @@ pub fn facets(db: &Db, access: &Access) -> Facets {
 fn index_series_c(c: &Connection, id: i64) -> DbResult<()> {
     c.execute("DELETE FROM search_fts WHERE entity='s' AND entity_id=?1", [id])?;
     c.execute(
-        "INSERT INTO search_fts(entity,entity_id,title,body) SELECT 's', id, name, publisher || ' ' || COALESCE(year,'') || ' ' || genres || ' ' || tags || ' ' || summary || ' ' || labels FROM series WHERE id=?1",
+        "INSERT INTO search_fts(entity,entity_id,title,body) SELECT 's', id, name, publisher || ' ' || COALESCE(CAST(year AS TEXT),'') || ' ' || genres || ' ' || tags || ' ' || summary || ' ' || labels FROM series WHERE id=?1",
         [id],
     )?;
     Ok(())
@@ -512,7 +513,7 @@ pub fn index_series_conn(c: &Connection, id: i64) -> DbResult<()> {
 pub fn rebuild_index(db: &Db) -> DbResult<()> {
     db.tx(|c| {
         c.execute("DELETE FROM search_fts", [])?;
-        c.execute("INSERT INTO search_fts(entity,entity_id,title,body) SELECT 's', id, name, publisher || ' ' || COALESCE(year,'') || ' ' || genres || ' ' || tags || ' ' || summary || ' ' || labels FROM series", [])?;
+        c.execute("INSERT INTO search_fts(entity,entity_id,title,body) SELECT 's', id, name, publisher || ' ' || COALESCE(CAST(year AS TEXT),'') || ' ' || genres || ' ' || tags || ' ' || summary || ' ' || labels FROM series", [])?;
         c.execute("INSERT INTO search_fts(entity,entity_id,title,body) SELECT 'b', b.id, s.name || ' ' || b.number || ' ' || b.title, b.writers || ' ' || b.artists || ' ' || b.summary || ' ' || b.tags || ' ' || b.genres || ' ' || b.isbn || ' ' || b.story_arc || ' ' || b.characters || ' ' || b.file_name FROM books b JOIN series s ON s.id=b.series_id WHERE b.deleted_at IS NULL", [])?;
         Ok(())
     })
@@ -812,6 +813,10 @@ mod perf_tests {
         })
         .unwrap();
         rebuild_index(&db).unwrap();
+        if db.server().is_some() {
+            // The server does this by itself a minute after a large change.
+            db.with(|c| c.execute_batch("ANALYZE")).unwrap();
+        }
         let access = crate::auth::Access { user_id: uid, is_admin: true, ..Default::default() };
         let time = |label: &str, f: &dyn Fn()| {
             let t = std::time::Instant::now();

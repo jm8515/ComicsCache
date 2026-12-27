@@ -5,7 +5,7 @@
 use crate::db::Db;
 use crate::secrets;
 use base64::Engine;
-use rusqlite::params;
+use crate::sql::params;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::PathBuf;
