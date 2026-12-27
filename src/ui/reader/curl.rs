@@ -2,7 +2,7 @@
 //! on its spine like a stiff card (Flip). Everything here works in the turning sheet's own frame: `w` × `h`,
 //! the spine (where the page is bound) along the left edge x = 0, and the page peeled from the right edge.
 //! The reader mirrors it for right-to-left books and turns the grid points into textured triangles.
-//! The Android app uses the same maths (`android/core/.../reading/PageTurn.kt`).
+//! The Android app uses the same maths (`core/.../reading/PageTurn.kt` in the ComicsCache-Android repository).
 
 use std::f32::consts::PI;
 

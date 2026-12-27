@@ -38,6 +38,9 @@ built-in HTTP server (REST API, OPDS v1/v2 + PSE, KOReader sync, and a small web
 - `src/downloader/` – indexers, download clients, post-processing, folder watch.
 - `src/server/` – REST API, OpenAPI, OPDS, KOReader, OIDC, web pages.
 - `src/ui/` – egui screens (home, browse, series, reader, lists, downloader, settings, admin, help).
+- Other repositories: `ComicsCache-Android` (the app), `ComicsCache-docker` (Dockerfile, compose, Podman; builds this
+  repository's source) and `ComicsCache-iOS` (no code yet). They keep this program's version numbers. When
+  `src/design-system/tokens.json` changes, the Android copy needs `python3 design/sync.py` there.
 - `src/maintenance.rs`, `logging.rs`, `notify.rs`, `i18n.rs` + `i18n/` – backups, diagnostics,
   redacted logs, notifications, translations.
 - `src/help.rs` + `site/` – Help opens the website (https://comicscache.app); `site/` is its source (wiki,

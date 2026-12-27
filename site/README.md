@@ -22,7 +22,7 @@ The Download page is built with the newest published release, read from GitHub w
 
 - `{{version}}` is its version, like `0.1.1` (`<version>` when none is published yet).
 - `{{asset:comicscache-{version}-android.apk}}` is the download link of that file; while the file isn't attached
-  yet it falls back to the latest release page.
+  yet it falls back to the latest release page. The APK comes from the Android repository's release.
 - `{{#release}}…{{/release}}` shows only when a release is out, and `{{^release}}…{{/release}}` only when none is.
 
 ## Publishing
@@ -33,7 +33,8 @@ download), and publishes it with GitHub Pages when the change is merged into `ma
 **Enforce HTTPS** once the certificate is ready.
 
 Publishing a release also rebuilds the site from `main` (and so does the Windows installer workflow once it has
-attached the setup file), so the Download page names the new version without anything else to do. To rebuild by
+attached the setup file), so the Download page names the new version without anything else to do. A new release in
+the Android repository is picked up by the daily rebuild. To rebuild by
 hand: **Actions › Website › Run workflow** on `main`.
 
 ## Adding or editing a page

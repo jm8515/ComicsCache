@@ -1,5 +1,4 @@
-//! The project's licence is named in several places: the LICENSE file, Cargo.toml, the F-Droid recipe, the store description
-//! and the Linux packages (AppStream metainfo, snap). This keeps them in step, so a release never ships saying two different things.
+//! The project's licence is named in several places: the LICENSE file, Cargo.toml and the Linux packages (AppStream metainfo, snap). This keeps them in step, so a release never ships saying two different things.
 
 use std::path::Path;
 
@@ -26,10 +25,6 @@ fn notice_file_is_there() {
 #[test]
 fn every_place_names_the_same_licence() {
     assert_eq!(env!("CARGO_PKG_LICENSE"), "Apache-2.0", "Cargo.toml licence");
-    assert!(read("docs/fdroid/app.comicscache.android.yml").lines().any(|l| l == "License: Apache-2.0"),
-        "F-Droid recipe licence");
-    assert!(read("fastlane/metadata/android/en-US/full_description.txt").contains("(Apache 2.0)"),
-        "store description licence");
     assert!(read("packaging/linux/app.comicscache.ComicsCache.metainfo.xml")
         .contains("<project_license>Apache-2.0 AND LicenseRef-proprietary="), "AppStream metainfo licence");
     assert!(read("snap/snapcraft.yaml").lines().any(|l| l == "license: Apache-2.0 AND Proprietary"), "snap licence");

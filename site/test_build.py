@@ -43,6 +43,16 @@ class ReleaseTests(unittest.TestCase):
         # A file that isn't attached (yet) falls back to the latest release page.
         self.assertIn(f"[exe]({build.REPO}/releases/latest)", out)
 
+    def test_the_apk_comes_from_the_android_repository(self):
+        dl = build.ANDROID_REPO + "/releases/download/v0.2.0/comicscache-0.2.0-android.apk"
+        main = {**SAMPLE, "tag_name": "v0.2.0", "assets": []}
+        android = {"tag_name": "v0.2.0", "assets": [{"name": "comicscache-0.2.0-android.apk", "browser_download_url": dl}]}
+        rel = build.add_android(build.load_release(release_file(main)), release_file(android))
+        self.assertIn(f"[apk]({dl})", build.expand_release(PAGE, rel))
+        # Not released there yet: the Android repository's releases, not this one's.
+        rel = build.add_android(build.load_release(release_file(main)), release_file({"message": "Not Found"}))
+        self.assertIn(f"[apk]({build.ANDROID_REPO}/releases)", build.expand_release(PAGE, rel))
+
     def test_page_without_a_release(self):
         for rel in (build.load_release(None), build.load_release(release_file({"message": "Not Found"})),
                     build.load_release(release_file({**SAMPLE, "draft": True}))):

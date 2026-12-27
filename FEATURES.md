@@ -170,7 +170,7 @@ outside service or device (no account, hardware or network was available) · ☐
   through its HTTP API instead of being built in.
 
 ## 9. Platform & administration
-- ◐ Android app (`android/`, Android 8.0+): reader for CBZ, CBR (RAR4 and RAR5, through libarchive), PDF, EPUB and MOBI
+- ◐ Android app (in its own repository, [ComicsCache-Android](https://github.com/jm8515/ComicsCache-Android), Android 8.0+): reader for CBZ, CBR (RAR4 and RAR5, through libarchive), PDF, EPUB and MOBI
   with paged, right-to-left and long-strip modes, zoom, fit options and a text reader; a tablet mode (automatic on
   tablets, switchable anywhere) with two-page spreads for comics and two pages of text side by side when the
   screen is sideways, and text turned page by page when upright; page turns that curl like paper (or flip, or
@@ -195,7 +195,7 @@ outside service or device (no account, hardware or network was available) · ☐
   rebuilds the site.
 - ☐ The Android app isn't on Google Play, F-Droid or Aurora Store yet (the Download page says "coming soon").
 - ◐ F-Droid: the store listing (`fastlane/metadata/android/en-US/`: name, summary, description, icon, feature
-  graphic, changelog) and the build recipe (`docs/fdroid/`) are in the repository, and the Android app
+  graphic, changelog) and the build recipe (`fdroid/`) are in the Android repository, and the Android app
   workflow checks they agree with the app's version. The APK leaves out Google's encrypted dependency block and
   its native library builds reproducibly. The first release is 0.1.1 (the 0.1.0 tag predates the
   libarchive switch and was never published). The **Store screenshots** workflow takes phone, 7 inch and 10 inch tablet
@@ -215,21 +215,22 @@ outside service or device (no account, hardware or network was available) · ☐
   copy's window instead of starting another; the installer asks a running copy to quit (`--quit`) before
   upgrading or uninstalling and removes the sign-in entry on uninstall. Linux gets the sign-in option as an XDG
   autostart file (no tray). Built and cross-compiled for Windows but not yet tried on a Windows desktop.
-- ◐ Docker image (amd64 + arm64 via `docker buildx`) and sample `docker-compose.yml` (not built here: no Docker
-  on this machine).
+- ◐ Docker image (amd64 + arm64 via `docker buildx`) built from this repository's source by the
+  [ComicsCache-docker](https://github.com/jm8515/ComicsCache-docker) repository, whose workflow starts it and checks it answers.
 - ◐ Release workflow (`.github/workflows/release.yml`): pushing a `v*` tag builds the Windows and Linux desktop
-  apps, Linux server builds for x64 and arm64, the Android APK (signed when the key is set up) and a multi-arch
-  Docker image on `ghcr.io/jm8515/comicscache`, then makes a draft GitHub release with the notes from
+  apps and Linux server builds for x64 and arm64, then makes a draft GitHub release with the notes from
   `docs/releases/` and SHA-256 checksums. Pull requests that change it run the same builds as a dry run (all
-  green on PR 63); a real tagged release hasn't run yet. Steps in `docs/RELEASING.md`.
+  green on PR 63); a real tagged release hasn't run yet. The Android APK and the Docker image are released
+  from their own repositories by pushing the same tag there. Steps in `docs/RELEASING.md`.
 - ◐ Flatpak and snap of the desktop app (`packaging/`, `snap/snapcraft.yaml`, `.github/workflows/linux-packages.yml`):
   desktop file, AppStream metadata and icons; Flatpak on the freedesktop 26.08 runtime, snap on core24 with the
   GNOME extension, strict confinement (home, removable media, network). Copies run from a store skip the GitHub
   update check. Built only in CI (not tried on a desktop yet). Version tags upload the snaps to the Snap Store's edge channel
   (name `comicscache` registered; not yet uploaded or on stable); not submitted to Flathub.
-- ☑ `docker/` folder (renamed from `deploy/`): step-by-step Docker, Docker Compose, Podman and
+- ☑ Docker and Podman files (in [ComicsCache-docker](https://github.com/jm8515/ComicsCache-docker), once `docker/` here): step-by-step Docker, Docker Compose, Podman and
   Podman Quadlet (systemd) instructions, a compose file driven by `.env`, the full list of environment variables
-  (`docker/ENVIRONMENT.md`), and how to move an older `deploy/` setup across.
+  (`ENVIRONMENT.md`), and how to move an older setup across.
+- ☐ iOS app: not started. [ComicsCache-iOS](https://github.com/jm8515/ComicsCache-iOS) is where it will be.
 - ☐ (optional) Tray app. The desktop window already runs the server while open; a tray icon isn't built.
 - ☑ Ready for translation: interface text comes from `i18n/en.json`; drop `<code>.json` files into the data
   folder's `i18n` folder. A test checks every key has English text.

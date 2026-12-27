@@ -67,8 +67,8 @@ OPDS, Newznab RSS).
 third-party secrets (indexer API keys, client passwords) encrypted with ChaCha20-Poly1305 using a key file
 kept beside the database. A log filter redacts anything that looks like a key, token or password.
 
-**Packaging:** a multi-stage `Dockerfile` (distroless/Debian slim) built for `linux/amd64` and
-`linux/arm64` with `docker buildx`, a sample `docker-compose.yml`, and plain binaries for bare-metal.
+**Packaging:** a multi-stage `Dockerfile` (Debian slim) built for `linux/amd64` and `linux/arm64` with
+`docker buildx`, in the ComicsCache-docker repository, and plain binaries for bare-metal.
 
 ## 3. Architecture
 

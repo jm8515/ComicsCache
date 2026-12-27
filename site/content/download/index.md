@@ -102,8 +102,8 @@ The Android app reads from your ComicsCache server or offline, and admins can ma
 
 Until then, each release has the app as `comicscache-{{version}}-android.apk`: [download the APK]({{asset:comicscache-{version}-android.apk}}) on your phone and open it. Android asks you to allow installs from your browser or file manager. Releases are signed with the same key, so a newer APK installs over the older one and keeps your offline books.
 
-Every change to the app also builds a test APK on GitHub. Open the [Android app workflow]({{repo}}/actions/workflows/android.yml), pick the latest successful run, and download **comicscache-android-debug** under Artifacts (you need to be signed in to GitHub). Unzip it and open the APK on your phone. A test APK can't update a release APK (or the other way round) because they are signed differently; uninstall the other one first. See [The Android app](/wiki/android/) for signing in.
+Every change to the app also builds a test APK on GitHub. Open the [Android app workflow]({{android_repo}}/actions/workflows/android.yml), pick the latest successful run, and download **comicscache-android-debug** under Artifacts (you need to be signed in to GitHub). Unzip it and open the APK on your phone. A test APK can't update a release APK (or the other way round) because they are signed differently; uninstall the other one first. See [The Android app](/wiki/android/) for signing in.
 
 ## Source code
 
-ComicsCache is free and open source under the Apache 2.0 licence. The source code, the issue tracker and every release are on [GitHub]({{repo}}).
+ComicsCache is free and open source under the Apache 2.0 licence. The source code, the issue tracker and every release are on [GitHub]({{repo}}). The [Android app]({{android_repo}}) and the [Docker and Podman files]({{docker_repo}}) have their own repositories.
