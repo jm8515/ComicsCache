@@ -388,7 +388,7 @@ mod tests {
     }
 
     fn user(db: &Db, name: &str) -> Access {
-        let id = crate::auth::create_user(db, name, "secret123", false).unwrap();
+        let id = crate::auth::create_user(db, name, &crate::auth::random_token(16), false).unwrap();
         Access::for_user(&crate::auth::get_user(db, id).unwrap())
     }
 
