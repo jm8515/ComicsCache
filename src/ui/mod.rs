@@ -34,6 +34,7 @@ pub enum Page {
     Search,
     Collections,
     ReadLists,
+    Bookmarks,
     Downloader,
     MakeCbz,
     Jobs,
@@ -133,6 +134,7 @@ pub struct App {
     pub series: series::State,
     pub reader: Option<reader::ReaderState>,
     pub lists: lists::State,
+    pub bookmarks: reader::notes::Library,
     pub dl: downloader::State,
     pub make: maker::State,
     pub settings_ui: settings::State,
@@ -188,6 +190,7 @@ impl App {
             series: Default::default(),
             reader: None,
             lists: Default::default(),
+            bookmarks: Default::default(),
             dl: Default::default(),
             make: Default::default(),
             admin: Default::default(),
@@ -213,6 +216,7 @@ impl App {
             ("read", Some(i)) => self.open_reader(ctx, i),
             ("collections", _) => self.page = Page::Collections,
             ("readlists", _) => self.page = Page::ReadLists,
+            ("bookmarks", _) => self.page = Page::Bookmarks,
             ("downloader", _) => self.page = Page::Downloader,
             ("make", _) => self.page = Page::MakeCbz,
             ("jobs", _) => self.page = Page::Jobs,
@@ -569,6 +573,9 @@ impl App {
                 if item(ui, "📑", t("nav.readlists"), p == Page::ReadLists) {
                     self.go(Page::ReadLists);
                 }
+                if item(ui, "🔖", t("nav.bookmarks"), p == Page::Bookmarks) {
+                    self.go(Page::Bookmarks);
+                }
                 if self.is_admin() {
                     ui.add_space(10.0);
                     ui.label(RichText::new(t("nav.section.get")).size(11.5).color(pal().muted));
@@ -770,6 +777,7 @@ impl eframe::App for App {
             self.browse.dirty = true;
             self.series.dirty = true;
             self.lists.dirty = true;
+            self.bookmarks.dirty = true;
             self.dl.dirty = true;
         }
         if self.core.jobs.busy() {
@@ -801,6 +809,7 @@ impl eframe::App for App {
             Page::Book(id) => series::show_book(self, ui, id),
             Page::Collections => lists::show_collections(self, ui),
             Page::ReadLists => lists::show_readlists(self, ui),
+            Page::Bookmarks => reader::notes::show_library(self, ui),
             Page::Downloader => downloader::show(self, ui),
             Page::MakeCbz => maker::show(self, ui),
             Page::Jobs => admin::show_jobs(self, ui),

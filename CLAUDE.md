@@ -32,6 +32,8 @@ built-in HTTP server (REST API, OPDS v1/v2 + PSE, KOReader sync, and a small web
 - `src/sql.rs`, `storage.rs` – SQL layer over SQLite and PostgreSQL (translates one dialect), choosing and copying databases.
 - `src/db.rs`, `models.rs`, `repo.rs` – schema, migrations, queries (paginate everything; index filters).
 - `src/auth.rs`, `secrets.rs`, `settings.rs` – users, sessions, API keys, encrypted third-party secrets.
+- `src/annotations.rs` – bookmarks, highlights and notes, and finding a highlight's words in a chapter (drawn by
+  `ui/reader/notes.rs` and `server/web_notes.js`).
 - `src/jobs.rs`, `tasks.rs` – background job queue, workers, scheduler, cancel flags.
 - `src/scanner.rs`, `formats/`, `imaging.rs`, `barcode.rs` – scanning, CBZ/CBR/PDF/EPUB, thumbnails.
 - `src/metadata/` – ComicInfo.xml, ComicVine, GCD, series.json, ComicRack .cbl.

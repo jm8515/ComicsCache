@@ -239,6 +239,7 @@ pub fn export_json(core: &Core, dest: &Path) -> Result<String, String> {
         "series": table_json(core, "SELECT * FROM series"),
         "books": table_json(core, "SELECT id,series_id,path,number,title,summary,release_date,writers,artists,publisher,genres,tags,age_rating,isbn,comicvine_id,story_arc,is_annual,locked,characters FROM books WHERE deleted_at IS NULL"),
         "read_progress": table_json(core, "SELECT p.user_id, b.path, p.page, p.completed, p.locator, p.updated_at FROM read_progress p JOIN books b ON b.id=p.book_id"),
+        "annotations": table_json(core, "SELECT a.user_id, b.path, a.kind, a.page, a.start_block, a.start_char, a.end_block, a.end_char, a.quote, a.note, a.color FROM annotations a JOIN books b ON b.id=a.book_id ORDER BY a.id"),
         "collections": table_json(core, "SELECT c.name, s.name AS series, cs.position FROM collection_series cs JOIN collections c ON c.id=cs.collection_id JOIN series s ON s.id=cs.series_id"),
         "readlists": table_json(core, "SELECT r.name, b.path, rb.position FROM readlist_books rb JOIN readlists r ON r.id=rb.readlist_id JOIN books b ON b.id=rb.book_id"),
         "issues": table_json(core, "SELECT * FROM issues"),
@@ -269,6 +270,21 @@ pub fn import_json(core: &Core, src: &Path) -> Result<String, String> {
             }
         }
     }
+    let mut marks = 0;
+    for a in v["annotations"].as_array().cloned().unwrap_or_default() {
+        let (Some(uid), Some(bid), Some(kind)) = (a["user_id"].as_i64(), a["path"].as_str().and_then(|x| book_by_path.get(x)), a["kind"].as_str().and_then(crate::annotations::Kind::from_id)) else { continue };
+        if crate::auth::get_user(&core.db, uid).is_none() {
+            continue;
+        }
+        let num = |k: &str| a[k].as_i64().unwrap_or(0).max(0) as usize;
+        let text = |k: &str| a[k].as_str().unwrap_or("").to_string();
+        let new = crate::annotations::New { kind, page: num("page"), range: (num("start_block"), num("start_char"))..(num("end_block"), num("end_char")), quote: text("quote"), note: text("note"), color: text("color") };
+        // Importing the same file twice doesn't double what is there.
+        let there = crate::annotations::for_book(&core.db, uid, *bid).iter().any(|x| x.kind == kind && x.page as usize == new.page && x.start() == new.range.start && x.end() == new.range.end);
+        if !there && crate::annotations::add(&core.db, uid, *bid, &new).is_ok() {
+            marks += 1;
+        }
+    }
     let mut lists = 0;
     for r in v["readlists"].as_array().cloned().unwrap_or_default() {
         let name = r["name"].as_str().unwrap_or("Imported");
@@ -277,7 +293,7 @@ pub fn import_json(core: &Core, src: &Path) -> Result<String, String> {
         let _ = crate::repo::add_to_readlist(&core.db, rl, *bid);
         lists += 1;
     }
-    Ok(format!("Imported {progress} reading positions and {lists} read-list entries"))
+    Ok(format!("Imported {progress} reading positions, {marks} bookmarks and highlights, and {lists} read-list entries"))
 }
 
 // ------------------------------------------------------------------ diagnostics and updates
