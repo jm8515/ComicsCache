@@ -61,10 +61,10 @@ you don't need Rust:
 | `comicscache-<version>-linux-x64.tar.gz` | Linux desktop app (x86-64). |
 | `comicscache-server-<version>-linux-x64.tar.gz` | Server only, no window (NAS boxes, servers). |
 | `comicscache-server-<version>-linux-arm64.tar.gz` | Server only for Raspberry Pi 4/5 and other 64-bit ARM. |
-| `comicscache-<version>-android.apk` | The Android app (Android 8.0+), installed from the file. |
-| `ghcr.io/jm8515/comicscache:<version>` | Docker/Podman image for amd64 and arm64 (see [docker/README.md](docker/README.md)). |
+| `ghcr.io/jm8515/comicscache:<version>` | Docker/Podman image for amd64 and arm64 (see [ComicsCache-docker](https://github.com/jm8515/ComicsCache-docker)). |
 
-`SHA256SUMS.txt` lists each file's checksum. To build from source instead, follow the steps below.
+The Android app (Android 8.0+) is on the [Android repository's Releases page](https://github.com/jm8515/ComicsCache-Android/releases); version 0.1.1's is on
+this one's. `SHA256SUMS.txt` lists each file's checksum. To build from source instead, follow the steps below.
 
 The Windows installer installs for just you without an admin prompt (or for all users if you pick that), adds a
 Start menu shortcut, an optional desktop shortcut and an uninstaller (Settings › Apps). Your library, settings and
@@ -82,7 +82,7 @@ SQLite is the default and needs no setup. To keep the library on a PostgreSQL se
 3. Restart ComicsCache. It copies everything into the empty database; `comicscache.db` stays as it was.
 
 **Go back to SQLite** on the same page brings the library back. For Docker and servers, set `COMICSCACHE_DATABASE_URL`
-instead (see [docker/ENVIRONMENT.md](docker/ENVIRONMENT.md)). Backups are SQLite files with either database, so a
+instead (see [ENVIRONMENT.md](https://github.com/jm8515/ComicsCache-docker/blob/main/ENVIRONMENT.md)). Backups are SQLite files with either database, so a
 backup made on one can be restored on the other. Only one running ComicsCache can use a database at a time. The
 [PostgreSQL wiki page](https://comicscache.app/wiki/postgresql/) has install steps for each kind of Linux and for
 encrypted connections.
@@ -152,18 +152,19 @@ stores: [packaging/README.md](packaging/README.md).
 ### Docker or Podman (amd64 and arm64)
 
 Step-by-step instructions for Docker, Docker Compose, Podman and Podman as a systemd service are in
-[docker/README.md](docker/README.md), and every environment variable is listed in
-[docker/ENVIRONMENT.md](docker/ENVIRONMENT.md). The short version:
+the [ComicsCache-docker](https://github.com/jm8515/ComicsCache-docker) repository, and every environment variable is listed in
+[ENVIRONMENT.md](https://github.com/jm8515/ComicsCache-docker/blob/main/ENVIRONMENT.md). The short version:
 
 ```sh
-cd docker
+git clone https://github.com/jm8515/ComicsCache-docker.git
+cd ComicsCache-docker
 cp .env.example .env                 # set the admin password, time zone and your folders
 mkdir -p config && sudo chown -R 1000:1000 config
 docker compose up -d --build         # or: podman compose up -d --build
 ```
 
-Data lives in `/config`. The older [docker-compose.yml](docker-compose.yml) in the repository root still works
-for a quick start.
+Data lives in `/config`. If you set it up in this repository's old `docker/` folder, the
+[ComicsCache-docker README](https://github.com/jm8515/ComicsCache-docker#moving-from-the-main-repository) says how to move it.
 
 ## Help & troubleshooting
 
@@ -256,61 +257,15 @@ running), **outline** (paper, the everyday button), **ink** (black) and **ghost*
 code they are `DexButton` in `src/ui/buttons.rs`; on Android, `DexButton` in `ui/theme/DexButton.kt`; the web
 pages use the `button` / `.btn` styles.
 
-## The Android app
+## The Android and iOS apps
 
-`android/` holds a native Android app (Kotlin and Jetpack Compose, Android 8.0 or newer). Its main job is reading:
+The Android app (Android 8.0 or newer) reads from your server or offline, opens files on the phone itself, and lets admins
+manage everything. It's in its own repository, [ComicsCache-Android](https://github.com/jm8515/ComicsCache-Android), and the wiki
+has a [guide to it](https://comicscache.app/wiki/android/). There's no iOS app yet;
+[ComicsCache-iOS](https://github.com/jm8515/ComicsCache-iOS) is where it will be.
 
-- **Reader:** CBZ, CBR, PDF, EPUB and MOBI. Comics turn by page (left to right or right to left, following the
-  series) or scroll as a long strip for webtoons, with pinch and double-tap zoom and fit-to-screen or fit-to-width.
-  EPUB and MOBI open in a text reader with a text size slider. Your place is saved to the server as you read, and
-  the next book in the series is offered at the end. Reading is full screen: tap the middle of the page to hide
-  the menus and the phone's bars. Pages curl over like paper as you swipe (Curl, Flip or Slide under **Page
-  turn** in the reader's settings; phones short of memory slide unless you pick a turn).
-- **Tablet mode:** on by itself on tablets, and a switch in the reader's settings (and under Your account) turns it
-  on or off on any device. Turned sideways, comics show a left and a right page like an open book (the cover and
-  double-page scans stay alone), and books show two pages of text side by side. Upright, books turn one page at a
-  time instead of scrolling.
-- **Offline:** save a book, a series or a whole read list to the phone. Reading offline keeps your place and sends
-  it to the server the next time the app can reach it.
-- **Files on the phone:** open a CBZ, CBR, PDF, EPUB or MOBI from the phone itself (or with "Open with" from another
-  app), with no server at all. Phone CBR files are read by libarchive, which opens RAR4 and RAR5 archives (solid
-  ones too); only password-protected CBRs can't be opened. CBR books from your server read normally and are saved
-  offline as CBZ.
-- **Browsing:** home shelves, libraries, search with filters, series and book pages, collections, read lists and
-  story arcs, with all 8 ComiDex themes.
-- **Management (admins):** everything the web app's Settings has: libraries (scan, ComicVine matching, ISBN,
-  library settings), series and book editing, wanted issues and the download queue (with live progress for the built-in torrent client, and adding a magnet link), the pull list, history,
-  download clients, indexers, notifications, users, API keys, jobs, every setting, maintenance (backups, export
-  and import, diagnostics, duplicates, missing files), the trash and the logs.
-
-Sign in with your server's address (for example `http://192.168.1.20:8585`), user name and password. The app keeps
-only the server's sign-in token, never your password, and stays signed in until you sign out.
-
-**Get the app:** each change to `android/` builds a debug APK on GitHub Actions (the **Android app** workflow). Open
-a run, download **comicscache-android-debug** under Artifacts, unzip it and install the APK on your phone
-(Android asks you to allow installs from your browser or file manager). The APK isn't in any app store yet.
-Everything F-Droid needs (store listing, icon, screenshots, build recipe) is ready in the repository, and the recipe
-passes F-Droid's own checks; see
-[docs/fdroid/README.md](docs/fdroid/README.md).
-
-**Build it yourself:** install Android Studio (or a JDK 17 and the Android SDK). The CBR reader, libarchive, is a
-git submodule built from source with the app, so fetch it once (or clone with `--recursive`); the Android build
-downloads the NDK (27.3.13750724) and CMake (3.31.5) it needs by itself. Then in `android/`:
-
-```sh
-git submodule update --init native/libarchive
-./gradlew -p core test    # the reader, server client and offline store, on any JVM
-./gradlew assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
-```
-
-`core`'s tests build libarchive for your computer too, so they need CMake and a C compiler (on Windows, Visual
-Studio's C++ tools; on macOS, the Xcode command line tools). On Linux:
-
-```sh
-sudo apt install cmake build-essential     # Debian, Ubuntu
-sudo dnf install cmake gcc make            # Fedora, RHEL
-sudo pacman -S --needed cmake base-devel   # Arch
-```
+Both use this program's REST API and the ComiDex colours in `src/design-system/tokens.json`. The Android repository keeps
+a copy of that file, so run `python3 design/sync.py` there after the colours change.
 
 ## Configuration
 
@@ -327,7 +282,7 @@ button (**Show** on Android) inside the field to check what you pasted.
 | `COMICSCACHE_COMICVINE_KEY` | Your ComicVine API key (used until a key is saved in Settings). |
 | `COMICSCACHE_HELP_URL` | Where the Help buttons go (default `https://comicscache.app`). |
 | `COMICCOLLECT_*` | The names from before the rename still work when the new one isn't set, and an old `comiccollect.db` is renamed to `comicscache.db` on start. |
-| `TZ` | Time zone in containers. Full details of every variable: [docker/ENVIRONMENT.md](docker/ENVIRONMENT.md). |
+| `TZ` | Time zone in containers. Full details of every variable: [ENVIRONMENT.md](https://github.com/jm8515/ComicsCache-docker/blob/main/ENVIRONMENT.md). |
 | `--port` | Network server port (default 8585). |
 
 **Safety:** ComicsCache never renames, tags, converts or deletes files in your libraries unless **Settings ›
@@ -391,17 +346,13 @@ When a GitHub release is published it also attaches the installer to that releas
 statically, so it doesn't need the Visual C++ Redistributable.
 
 Releases are built by the **Release** workflow when a version tag such as `v0.1.0` is pushed: Windows and Linux
-desktop builds, Linux server builds for x64 and arm64, the Android APK, a multi-arch Docker image on
-`ghcr.io`, and a draft GitHub release with checksums, which is only public once someone presses **Publish**.
-How to cut a release, and how to set up the Android signing key: [docs/RELEASING.md](docs/RELEASING.md).
+desktop builds, Linux server builds for x64 and arm64, and a draft GitHub release with checksums, which is only public once someone presses **Publish**.
+The Android app and the Docker image are released from their own repositories with the same version. How to cut a
+release: [docs/RELEASING.md](docs/RELEASING.md).
 
 The **Linux packages** workflow builds the Flatpak and the snap (x64 and arm64) when their files change, on
 `main` and on version tags, and checks the desktop file and AppStream data. On version tags it also uploads the
 snaps to the Snap Store's edge channel (`SNAPCRAFT_STORE_CREDENTIALS` secret). Nothing is uploaded to Flathub.
-
-The Android app is in `android/`: `core` (server client, CBZ and CBR pages, EPUB and MOBI text, offline store,
-settings forms, ComiDex tokens; plain Kotlin with its own tests), `app` (the Compose screens, and Android's own
-PDF renderer) and `native` (libarchive, as a git submodule, and the small JNI layer that reads CBR files with it).
 
 Source layout: `src/formats` (CBZ/CBR/PDF/EPUB), `src/scanner.rs`, `src/metadata` (ComicInfo, series.json, .cbl,
 ComicVine, GCD), `src/downloader` (indexers, clients, post-processing, watchlist, pull list, arcs),

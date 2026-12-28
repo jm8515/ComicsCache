@@ -1,8 +1,8 @@
 # Builds everything a ComicsCache release ships and puts it on a DRAFT GitHub release. Nothing is public until
 # the owner opens the draft on GitHub (Releases) and presses "Publish release".
 #
-#   git tag v0.1.0 && git push origin v0.1.0     -> builds, pushes the Docker image, makes the draft release
-#   a pull request that changes this file         -> builds everything as a dry run (no image push, no release)
+#   git tag v0.1.0 && git push origin v0.1.0     -> builds and makes the draft release
+#   a pull request that changes this file         -> builds everything as a dry run (no release)
 #   Actions > Release > Run workflow              -> the same dry run, on demand
 #
 # What it makes:
@@ -10,13 +10,10 @@
 #   comicscache-<v>-linux-x64.tar.gz          desktop app for Linux
 #   comicscache-server-<v>-linux-x64.tar.gz   server only (no window), for NAS boxes and servers
 #   comicscache-server-<v>-linux-arm64.tar.gz server only for Raspberry Pi 4/5 and other 64-bit ARM
-#   comicscache-<v>-android.apk               Android app (signed with the release key when the secrets below
-#                                             are set; otherwise the debug build, see docs/RELEASING.md)
 #   SHA256SUMS.txt                            checksums of all of the above
-#   ghcr.io/<owner>/comicscache:<v> and :latest  Docker image for linux/amd64 and linux/arm64
 #
-# Android signing secrets (optional; Settings > Secrets and variables > Actions):
-#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# The Android app and the container image are released from their own repositories (ComicsCache-Android and
+# ComicsCache-docker), by pushing the same tag there. See docs/RELEASING.md.
 name: Release
 
 on:
@@ -147,155 +144,9 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  android:
-    name: Android app
-    needs: version
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    defaults:
-      run:
-        working-directory: android
-    steps:
-      # libarchive (the CBR reader) is a submodule, built from source with the app.
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: gradle/actions/setup-gradle@v6
-
-      - name: Build the APK
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          mkdir -p ../dist
-          # versionCode must grow with every release for phones to accept the update: 1.2.3 -> 10203.
-          IFS=. read -r major minor patch <<< "${VERSION%%-*}"
-          props="-PappVersionName=$VERSION -PappVersionCode=$((major * 10000 + minor * 100 + patch))"
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
-            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
-            ./gradlew assembleRelease $props
-            cp app/build/outputs/apk/release/*.apk "../dist/comicscache-$VERSION-android.apk"
-            rm -f "$RUNNER_TEMP/release.keystore"
-          else
-            echo "::warning::No Android signing key is set up, so the release gets the debug APK. A later version signed with a different key won't install over it; see docs/RELEASING.md."
-            ./gradlew assembleDebug $props
-            cp app/build/outputs/apk/debug/*.apk "../dist/comicscache-$VERSION-android.apk"
-          fi
-          ls -l ../dist
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: comicscache-android
-          path: dist/*.apk
-          if-no-files-found: error
-
-  # Each architecture is built on its own native runner (an arm64 Rust build under emulation takes hours), pushed
-  # by digest, then joined into one multi-arch tag by docker-manifest below.
-  docker:
-    name: Docker image (${{ matrix.arch }})
-    needs: version
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    permissions:
-      contents: read
-      packages: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: amd64
-            os: ubuntu-latest
-          - arch: arm64
-            os: ubuntu-24.04-arm
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Image name
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/comicscache" >> "$GITHUB_ENV"
-
-      - uses: docker/setup-buildx-action@v4
-
-      - uses: docker/login-action@v4
-        if: env.PUBLISH == 'true'
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-
-      - name: Build${{ env.PUBLISH == 'true' && ' and push' || '' }}
-        id: build
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/${{ matrix.arch }}
-          labels: |
-            org.opencontainers.image.title=ComicsCache
-            org.opencontainers.image.version=${{ needs.version.outputs.version }}
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.licenses=Apache-2.0
-          outputs: ${{ env.PUBLISH == 'true' && format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', env.IMAGE) || 'type=cacheonly' }}
-          cache-from: type=gha,scope=docker-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=docker-${{ matrix.arch }}
-
-      - name: Keep the digest
-        if: env.PUBLISH == 'true'
-        run: |
-          mkdir -p "$RUNNER_TEMP/digests"
-          d="${{ steps.build.outputs.digest }}"
-          touch "$RUNNER_TEMP/digests/${d#sha256:}"
-
-      - uses: actions/upload-artifact@v7
-        if: env.PUBLISH == 'true'
-        with:
-          name: digest-${{ matrix.arch }}
-          path: ${{ runner.temp }}/digests/*
-          if-no-files-found: error
-
-  docker-manifest:
-    name: Docker image (multi-arch tag)
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [version, docker]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: digest-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/digests
-
-      - uses: docker/setup-buildx-action@v4
-
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-
-      - name: Tag ${{ needs.version.outputs.version }} and latest
-        working-directory: ${{ runner.temp }}/digests
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/comicscache"
-          docker buildx imagetools create \
-            -t "$image:${{ needs.version.outputs.version }}" -t "$image:latest" \
-            $(printf "$image@sha256:%s " *)
-          docker buildx imagetools inspect "$image:${{ needs.version.outputs.version }}"
-
   release:
     name: Draft the GitHub release
-    needs: [version, desktop, android, docker]
+    needs: [version, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write

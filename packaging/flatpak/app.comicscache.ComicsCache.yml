@@ -57,11 +57,8 @@ modules:
         skip:
           - .git
           - target
-          - android
           - site
-          - docker
           - docs
-          - fastlane
           - build-flatpak
           - .flatpak-builder
       # Made from Cargo.lock by flatpak-cargo-generator (not kept in git: it changes with every dependency

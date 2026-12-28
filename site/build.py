@@ -32,6 +32,8 @@ ASSETS = ROOT / "assets"
 
 SITE_URL = "https://comicscache.app"
 REPO = "https://github.com/jm8515/ComicsCache"
+ANDROID_REPO = "https://github.com/jm8515/ComicsCache-Android"
+DOCKER_REPO = "https://github.com/jm8515/ComicsCache-docker"
 # Wiki groups, in the order the sidebar shows them.
 GROUPS = ["Install", "Start here", "Finding comics", "Download clients", "Other help"]
 # The links in the top bar: (path, label).
@@ -286,7 +288,8 @@ def read_page(path: Path) -> Page:
 # ── Release ──────────────────────────────────────────────────────────────────────────────────────
 # The Download page names the newest release and links straight to its files. The website workflow saves
 # GitHub's "latest release" answer as JSON and passes it with --release; without it (or with no release
-# published yet) the page says so and points at the Releases page instead.
+# published yet) the page says so and points at the Releases page instead. The Android app is released from its own
+# repository with the same version; --android-release passes that repository's answer.
 #   {{version}}              the newest version, like 0.1.1 ("<version>" when there's no release)
 #   {{asset:NAME}}           the download link of the file NAME (NAME may use {version}); the latest
 #                            release page when that file isn't attached (yet)
@@ -302,7 +305,7 @@ class Release:
 RELEASE = Release()
 
 
-def load_release(path: Path | None) -> Release:
+def load_release(path: Path | None, repo: str = REPO) -> Release:
     if not path or not path.exists():
         return Release()
     try:
@@ -313,8 +316,14 @@ def load_release(path: Path | None) -> Release:
     if not tag or data.get("draft") or data.get("prerelease"):
         return Release()
     assets = {a["name"]: a["browser_download_url"] for a in data.get("assets", [])
-              if a.get("name") and str(a.get("browser_download_url", "")).startswith(REPO + "/releases/download/")}
-    return Release(tag.removeprefix("v"), data.get("html_url") or f"{REPO}/releases/latest", assets)
+              if a.get("name") and str(a.get("browser_download_url", "")).startswith(repo + "/releases/download/")}
+    return Release(tag.removeprefix("v"), data.get("html_url") or f"{repo}/releases/latest", assets)
+
+
+def add_android(rel: Release, path: Path | None) -> Release:
+    """Adds the files of the Android repository's latest release to the main one's."""
+    rel.assets.update(load_release(path, ANDROID_REPO).assets)
+    return rel
 
 
 def expand_release(text: str, rel: Release) -> str:
@@ -324,7 +333,8 @@ def expand_release(text: str, rel: Release) -> str:
 
     def asset(m: re.Match) -> str:
         name = m.group(1).replace("{version}", rel.version)
-        return rel.assets.get(name, f"{REPO}/releases/latest")
+        page = f"{ANDROID_REPO}/releases" if name.endswith("-android.apk") else f"{REPO}/releases/latest"
+        return rel.assets.get(name, page)
 
     text = re.sub(r"\{\{asset:(.+?)\}\}(?!\})", asset, text)
     return text.replace("{{version}}", rel.version or "<version>")
@@ -332,7 +342,8 @@ def expand_release(text: str, rel: Release) -> str:
 
 def expand(text: str) -> str:
     text = expand_release(text, RELEASE)
-    return text.replace("{{site_url}}", SITE_URL).replace("{{repo}}", REPO)
+    return text.replace("{{site_url}}", SITE_URL).replace("{{repo}}", REPO)\
+        .replace("{{android_repo}}", ANDROID_REPO).replace("{{docker_repo}}", DOCKER_REPO)
 
 
 def wiki_pages(pages: list[Page]) -> list[Page]:
@@ -488,9 +499,9 @@ def localise_comidex_css(css: str) -> str:
     return "\n".join(lines)
 
 
-def build(out: Path, preview: bool, release: Path | None = None) -> None:
+def build(out: Path, preview: bool, release: Path | None = None, android: Path | None = None) -> None:
     global RELEASE
-    RELEASE = load_release(release)
+    RELEASE = add_android(load_release(release), android)
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -534,8 +545,9 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=SITE / "public", help="where to write the site (default: site/public)")
     ap.add_argument("--preview", action="store_true", help="end links in index.html so the pages open straight from disk")
     ap.add_argument("--release", type=Path, help="GitHub's latest-release JSON, for the Download page's links")
+    ap.add_argument("--android-release", type=Path, help="the same for the Android repository")
     args = ap.parse_args()
-    build(args.out.resolve(), args.preview, args.release)
+    build(args.out.resolve(), args.preview, args.release, args.android_release)
 
 
 if __name__ == "__main__":

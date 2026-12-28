@@ -7,7 +7,7 @@ summary: Run the ComicsCache server in a container with Docker Compose, Podman C
 
 The container runs the server only, with no desktop window. You use it from a browser at `http://<server>:8585/`, from the [Android app](/wiki/android/), from OPDS reading apps and from KOReader. It works on Intel and AMD computers (amd64) and on ARM ones such as a Raspberry Pi (arm64).
 
-There's no published image yet, so you build it from the source code. The first build compiles the program and takes several minutes; later builds are faster.
+The files are in [their own repository]({{docker_repo}}). These steps build the image from the source code: the first build compiles the program and takes several minutes. To use the ready-made image instead, change the `image:` line in `compose.yaml` to `ghcr.io/jm8515/comicscache:latest`, delete its `build:` section, and leave out `--build` below.
 
 ## What you need
 
@@ -87,8 +87,8 @@ The container runs as user ID 1000. That user must be able to write to the `/con
 2. Get the code:
 
    ```sh
-   git clone {{repo}}.git
-   cd ComicsCache/docker
+   git clone {{docker_repo}}.git
+   cd ComicsCache-docker
    ```
 
 3. Make your settings file and edit it:
@@ -137,36 +137,38 @@ docker compose down        # remove the container (your config folder stays)
 
 ### Updating
 
-If you set ComicsCache up before this folder was renamed from `deploy` to `docker`, `git pull` leaves your
-`.env` and your data folders behind in `deploy/`, because git doesn't track them. Stop the container and move
-them across once, or the new folder starts with an empty library:
-
 ```sh
-cd ComicsCache/deploy
-docker compose down                  # or: podman compose down
-cd ..
 git pull
-mv deploy/.env deploy/config deploy/comics deploy/manga deploy/downloads docker/ 2>/dev/null
-cd ..
+docker compose build --no-cache --pull
+docker compose up -d
 ```
 
-Folders you pointed elsewhere in `.env` (for example `COMICS_DIR=/mnt/comics`) stay where they are. The
-variables in `.env` that start with `COMICCOLLECT_` are now spelled `COMICSCACHE_`; rename them if you'd like
-(they only matter on a first start, so an existing install runs fine either way). Then
-update as usual:
+`--no-cache` makes the build fetch the newest source. To stay on one version, set `COMICSCACHE_REF` in `.env` to its tag,
+such as `v0.1.1`. Your data in `config` is kept. The database is upgraded automatically on start.
+
+### Moving from the main repository
+
+These files used to be in the main repository's `docker/` folder (`deploy/` before that). If you set ComicsCache up there,
+your `.env` and data folders are still in it. Stop the container and move them here once, or the new folder starts with an
+empty library. From the folder that holds `ComicsCache`:
 
 ```sh
-cd ComicsCache
-git pull
-cd docker
+old=ComicsCache/docker               # or: old=ComicsCache/deploy
+(cd "$old" && docker compose down)   # or: podman compose down; if it finds no compose file, docker rm -f comicscache
+git clone {{docker_repo}}.git
+for f in .env config comics manga downloads postgres; do
+  [ -e "$old/$f" ] && mv "$old/$f" ComicsCache-docker/
+done
+cd ComicsCache-docker
 docker compose up -d --build
 ```
 
-Your data in `config` is kept, and the database is upgraded automatically on start.
+If a folder belongs to another user, `mv` may need `sudo`. Folders you pointed elsewhere in `.env` (for example
+`COMICS_DIR=/mnt/comics`) stay where they are.
 
 ### PostgreSQL instead of SQLite
 
-The library is kept in a SQLite file in `/config` unless you choose otherwise. To run a PostgreSQL server beside
+The library is kept in a SQLite file in `/config` unless you choose otherwise. This needs a version newer than 0.1.1. To run a PostgreSQL server beside
 ComicsCache, set `POSTGRES_PASSWORD` in `.env` (letters and digits only) and add the second compose file:
 
 ```sh
@@ -190,7 +192,7 @@ docker compose start
 
 ### Building for another kind of computer
 
-To build one image for both amd64 and arm64, run this from the top folder of the code:
+To build one image for both amd64 and arm64, run this from the same folder:
 
 ```sh
 docker buildx build --platform linux/amd64,linux/arm64 -t comicscache:latest .
@@ -232,8 +234,8 @@ Podman runs the same image without a background service, and normally without ro
 2. Get the code and build the image:
 
    ```sh
-   git clone {{repo}}.git
-   cd ComicsCache
+   git clone {{docker_repo}}.git
+   cd ComicsCache-docker
    podman build --format docker -t localhost/comicscache:latest .
    ```
 
@@ -242,7 +244,6 @@ Podman runs the same image without a background service, and normally without ro
 3. Start it, either with compose:
 
    ```sh
-   cd docker
    cp .env.example .env
    nano .env
    mkdir -p config comics manga downloads
@@ -275,7 +276,7 @@ Podman runs the same image without a background service, and normally without ro
 
 ### Podman as a systemd service
 
-Quadlet (Podman 4.4 or newer) turns the file `docker/podman/comicscache.container` into a service that starts at boot.
+Quadlet (Podman 4.4 or newer) turns the file `podman/comicscache.container` into a service that starts at boot.
 
 If you installed this before the rename, your `comiccollect.container` unit and `~/comiccollect` folders keep
 working as they are; nothing needs to change. To switch to the new names, stop the service, rename the folder
@@ -291,7 +292,7 @@ to `~/comicscache`, and replace the old unit file with the new one.
 
    ```sh
    mkdir -p ~/.config/containers/systemd
-   cp docker/podman/comicscache.container ~/.config/containers/systemd/
+   cp podman/comicscache.container ~/.config/containers/systemd/
    nano ~/.config/containers/systemd/comicscache.container
    ```
 
@@ -311,7 +312,7 @@ to `~/comicscache`, and replace the old unit file with the new one.
 
    The `[Install]` section in the file already starts the service at boot once lingering is on. Don't run `systemctl enable` with Quadlet; it isn't needed.
 
-To update, run `git pull`, rebuild the image (Podman step 2), then `systemctl --user restart comicscache`.
+To update, run `git pull`, rebuild the image (Podman step 2, adding `--no-cache`), then `systemctl --user restart comicscache`.
 
 ## Settings you can pass in
 
@@ -331,10 +332,11 @@ ComicsCache reads only these environment variables. Everything else is a setting
 its old name (`COMICCOLLECT_DATA`, `COMICCOLLECT_ADMIN_PASSWORD` and so on) when the new one isn't set, and a data
 folder that still holds `comiccollect.db` is renamed to `comicscache.db` on the next start.
 
-The compose file also reads these from `docker/.env`. They only fill in `compose.yaml` and never reach the program.
+The compose file also reads these from `.env`. They only fill in `compose.yaml` and never reach the program.
 
 | Variable | Default | What it does |
 |---|---|---|
+| `COMICSCACHE_REF` | `main` | What to build: `main` for the newest code, or a version tag such as `v0.1.1`. |
 | `HOST_PORT` | `8585` | The port on your computer that forwards to the container's port 8585. |
 | `TORRENT_PORT` | `4240` | The [built-in torrent client's](/wiki/builtin-torrent/) port. Keep it the same as **Settings › Downloader › Torrent port**. |
 | `CONFIG_DIR` | `./config` | The folder mounted at `/config`. |

@@ -1,3 +1,0 @@
-[submodule "android/native/libarchive"]
-	path = android/native/libarchive
-	url = https://github.com/libarchive/libarchive.git

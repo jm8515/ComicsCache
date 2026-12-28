@@ -6,10 +6,6 @@
 # - Everything is checked once a week, Monday morning (Central time).
 # - Minor and patch updates for each ecosystem arrive together in one PR, to cut the noise.
 # - Major updates (the ones most likely to break things) each get their own PR.
-#
-# Not covered, because Dependabot can't read them or there's nothing outside to update:
-# - docker/podman/comicscache.container (Podman quadlet; uses the locally built image)
-# - docker-compose.yml and docker/compose.yaml (they only build and run the local image)
 
 version: 2
 updates:
@@ -37,53 +33,6 @@ updates:
       # ureq 3 rewrote its API and broke the build (see PR #12); move to it by hand.
       - dependency-name: "ureq"
         update-types: ["version-update:semver-major"]
-
-  # Android: the app build in android/ (plugins, libraries and the Gradle wrapper)
-  # and the separate pure-Kotlin core build in android/core/.
-  - package-ecosystem: "gradle"
-    directories:
-      - "/android"
-      - "/android/core"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "06:00"
-      timezone: "America/Chicago"
-    open-pull-requests-limit: 5
-    groups:
-      # okhttp and mockwebserver (its test server) have to stay on the same version.
-      # This group comes first, so their updates (major ones too) always share one PR.
-      okhttp:
-        patterns:
-          - "com.squareup.okhttp3:*"
-      gradle-minor-and-patch:
-        update-types: ["minor", "patch"]
-    ignore:
-      # OkHttp 5 needs the app compiled against Android API 37, which needs a newer Android
-      # Gradle plugin than this project uses; it broke the app build (see PR #38). Move by hand.
-      - dependency-name: "com.squareup.okhttp3:*"
-        update-types: ["version-update:semver-major"]
-      # Kotlin 2.5 makes GitHub's code scan of the Android code fail: CodeQL can't read it yet
-      # (github/codeql#23167). Stay on 2.4.x until it can, then delete these three entries.
-      - dependency-name: "org.jetbrains.kotlin*"
-        versions: [">= 2.5.0"]
-      - dependency-name: "jvm"
-        versions: [">= 2.5.0"]
-      - dependency-name: "plugin.serialization"
-        versions: [">= 2.5.0"]
-
-  # Docker: the base images in the root Dockerfile (Rust build image and Debian runtime).
-  - package-ecosystem: "docker"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "06:00"
-      timezone: "America/Chicago"
-    open-pull-requests-limit: 5
-    groups:
-      docker-minor-and-patch:
-        update-types: ["minor", "patch"]
 
   # GitHub Actions: the actions used in .github/workflows/.
   - package-ecosystem: "github-actions"

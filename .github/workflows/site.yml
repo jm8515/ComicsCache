@@ -15,6 +15,9 @@ on:
     paths: ["site/**", "src/design-system/**", "assets/**", ".github/workflows/site.yml"]
   release:
     types: [published]
+  # Once a day, to pick up a new Android release: its repository can't start this workflow.
+  schedule:
+    - cron: "17 9 * * *"
   workflow_dispatch:
 
 permissions:
@@ -47,14 +50,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         # No release yet (404) leaves an empty file, and the Download page says so.
-        run: gh api "repos/$GITHUB_REPOSITORY/releases/latest" > release.json || echo '{}' > release.json
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > release.json || echo '{}' > release.json
+          gh api "repos/$GITHUB_REPOSITORY-Android/releases/latest" > release-android.json || echo '{}' > release-android.json
       - name: Test the site builder
         run: python3 -m unittest discover -s site
       - name: Build the site
-        run: python3 site/build.py --release release.json
+        run: python3 site/build.py --release release.json --android-release release-android.json
       - name: Build a preview that opens from disk
         if: github.event_name == 'pull_request'
-        run: python3 site/build.py --preview --out site/preview --release release.json
+        run: python3 site/build.py --preview --out site/preview --release release.json --android-release release-android.json
       - name: Upload the preview
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7

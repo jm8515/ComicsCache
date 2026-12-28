@@ -4,17 +4,14 @@
 *.db-wal
 *.db-shm
 
-# Local container settings and data (see docker/README.md)
-/docker/.env
-/docker/config/
-/docker/comics/
-/docker/manga/
-/docker/downloads/
+# Container settings and data left from when docker/ was in this repository (now ComicsCache-docker)
+/docker/
 
 # The website build (see site/README.md)
 /site/public/
 /site/preview/
 /release.json
+/release-android.json
 __pycache__/
 
 # Linux packages (see packaging/README.md)

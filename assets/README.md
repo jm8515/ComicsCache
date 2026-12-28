@@ -9,7 +9,7 @@ tracking prevention). Nothing is installed into Windows or Linux.
 - `icons/` – the Lucide icon font (`lucide.css`, `lucide.woff2`), served at `/design-system/icons/`.
 - `desktop-fonts/` – TrueType copies of Archivo (Regular, and SemiBold for small button labels), Bangers and Space Mono for
   the desktop window (egui reads TTF, not woff2, and never uses the fonts installed in the system). The Android app
-  carries the same Archivo SemiBold as `android/app/src/main/res/font/archivo_semibold.ttf`.
+  carries the same Archivo SemiBold as `app/src/main/res/font/archivo_semibold.ttf` in its own repository.
 - `FONT-LICENSES.txt` – every licence, shipped next to the program by the installer and the release archives.
 
 `src/design-system/css/comidex.css` still names Google Fonts and unpkg; it isn't edited here (see CLAUDE.md).
