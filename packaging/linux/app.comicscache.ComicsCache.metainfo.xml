@@ -88,6 +88,20 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="0.2.0" date="2026-12-29">
+      <url type="details">https://github.com/jm8515/ComicsCache/releases/tag/v0.2.0</url>
+      <description>
+        <p>Bookmarks, highlights and notes, and much more:</p>
+        <ul>
+          <li>Bookmark pages and places, and highlight words in EPUB and MOBI books, with notes.</li>
+          <li>A Home page you arrange yourself, from 2 to 12 widgets.</li>
+          <li>Imported reading lists show every issue, and find and download the missing ones.</li>
+          <li>Make your own CBZ files from images, a PDF or a CBR.</li>
+          <li>PostgreSQL as an optional database.</li>
+          <li>Seven new themes, and window buttons built into the top bar.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.1" date="2026-12-07">
       <url type="details">https://github.com/jm8515/ComicsCache/releases/tag/v0.1.1</url>
       <description>

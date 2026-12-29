@@ -38,7 +38,7 @@ outside service or device (no account, hardware or network was available) · ☐
   with the arrow keys, a tap or a swipe, two side by side in landscape like an open book, one in portrait;
   turning past the last page opens the next chapter). The choice is remembered per user on the desktop and per
   browser on the web, and the web reader starts in Book pages on tablets.
-- ☑ Bookmarks, highlights and notes, per user (desktop and web; not in the Android app yet). B or the star bookmarks a
+- ☑ Bookmarks, highlights and notes, per user (desktop, web, and the Android app from 0.2.0). B or the star bookmarks a
   comic page or the exact spot in a text book. Selecting words in an EPUB or MOBI offers four highlight colours and
   a note; clicking a highlight changes or deletes it. The reader's Notes panel lists the open book's, and the
   Bookmarks page every book's, with search. Highlights are kept by chapter, block and character with their words, so
