@@ -87,6 +87,38 @@ class ReleaseTests(unittest.TestCase):
             self.assertNotIn("{{", out)
 
 
+class SlideshowTests(unittest.TestCase):
+    """The pictures beside the headline on the home page (see "The home page's slideshow" in site/README.md)."""
+
+    def setUp(self):
+        page = (build.CONTENT / "index.html").read_text(encoding="utf-8")
+        box = re.search(r'<div class="slides".*?</p>', page, flags=re.S)[0]
+        self.pictures = [dict(re.findall(r'([\w-]+)="([^"]*)"', tag), hidden=" hidden" in tag)
+                         for tag in re.findall(r"<img[^>]*>", box)]
+        self.captions = re.findall(r"<span[^>]*>([^<]+)</span>", box)
+
+    def test_only_the_first_picture_loads_with_the_page(self):
+        self.assertGreater(len(self.pictures), 1)
+        first, *rest = self.pictures
+        self.assertFalse(first["hidden"] or "loading" in first)
+        for pic in rest:
+            self.assertTrue(pic["hidden"] and pic["loading"] == "lazy", pic["src"])
+
+    def test_every_picture_has_its_words(self):
+        self.assertEqual(len(self.captions), len(self.pictures))
+        for pic in self.pictures:
+            self.assertGreater(len(pic["alt"]), 20, pic["src"])
+
+    def test_pictures_are_all_the_size_the_page_says(self):
+        """Different shapes would make the page jump when the picture changes."""
+        for pic in self.pictures:
+            data = (build.STATIC / pic["src"].lstrip("/")).read_bytes()
+            self.assertEqual(data[8:16], b"WEBPVP8 ", pic["src"])
+            size = tuple(int.from_bytes(data[at:at + 2], "little") & 0x3FFF for at in (26, 28))
+            self.assertEqual(size, (int(pic["width"]), int(pic["height"])), pic["src"])
+            self.assertEqual(size, (1360, 860), pic["src"])
+
+
 class FontTests(unittest.TestCase):
     def test_fonts_and_icons_come_from_the_site(self):
         css = build.localise_comidex_css((build.DESIGN / "css" / "comidex.css").read_text(encoding="utf-8"))

@@ -116,6 +116,23 @@ tr:last-child td{border-bottom:0}
 .hero p{font-size:var(--text-lg);color:var(--md-sys-color-on-secondary-container);max-width:52ch}
 .shot{margin:0;border:var(--border-heavy) solid var(--border-ink);border-radius:var(--radius-sm);box-shadow:var(--shadow-pop-xl);background:var(--surface-card);transform:rotate(1deg)}
 .shot img{display:block;width:100%;border-radius:var(--radius-sm)}
+/* The pictures beside the headline (a slideshow in site.js). They share one grid cell, and so do their captions, so
+   nothing on the page moves when they change. Without JavaScript the first one stays. */
+.slides{min-width:0}
+.slides .shot{display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden;touch-action:pan-y}
+.slides .shot img{grid-area:1/1}
+.slides .shot img[hidden]{display:none}
+.slides .shot img.in{z-index:1;animation:slide-in var(--duration-slow) var(--ease-out)}
+@keyframes slide-in{from{clip-path:inset(0 var(--slide-right,0) 0 var(--slide-left,100%))}to{clip-path:inset(0)}}
+.slides-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-5);margin-top:var(--space-7)}
+.slides .slides-text{display:grid;margin:0;font:var(--type-title);color:var(--md-sys-color-on-secondary-container)}
+.slides-text span{grid-area:1/1;align-self:center;visibility:hidden}
+.slides-text .on{visibility:visible}
+.slides-btns{display:flex;gap:var(--space-3);flex:none}
+.slides-btns[hidden]{display:none}
+.slides-btns button{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--space-10);height:var(--space-10);padding:0;background:var(--surface-card);color:var(--text-primary);border:var(--border-base) solid var(--border-ink);border-radius:var(--radius-sm);box-shadow:var(--shadow-pop-sm);font-size:var(--text-xl);cursor:pointer;transition:transform var(--duration-fast) var(--ease-pop),box-shadow var(--duration-fast) var(--ease-pop)}
+.slides-btns button:hover{transform:translate(-2px,-2px);box-shadow:var(--shadow-pop)}
+.slides-btns button:active{transform:translate(2px,2px);box-shadow:none}
 .band{max-width:var(--content-max);margin:0 auto;padding:var(--space-10) var(--space-6)}
 .band h2{font:var(--type-h2);letter-spacing:var(--tracking-display);text-transform:uppercase;margin:0 0 var(--space-6)}
 .features{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--space-6)}
@@ -149,4 +166,7 @@ tr:last-child td{border-bottom:0}
   .theme{display:none}
   .doc h1{font:var(--type-h2)}
   .steps>li{padding-left:var(--space-9)}
+}
+@media (prefers-reduced-motion:reduce){
+  .slides .shot img.in{animation:none}
 }

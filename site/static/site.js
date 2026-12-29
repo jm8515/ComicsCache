@@ -1,5 +1,5 @@
 // Small helpers for the ComicsCache website. Everything here is optional: without JavaScript the pages
-// still show every command, just without the Copy buttons and the distro tabs.
+// still show every command, just without the Copy buttons and the distro tabs, and the home page shows one picture.
 
 // A Copy button on every code block, so a command can be copied in one click.
 (() => {
@@ -81,4 +81,99 @@
     });
   }
   pick(saved, false);
+})();
+
+// The home page's slideshow: a new picture every few seconds, with buttons, arrow keys and swipes to move by hand.
+// Each picture is fetched only when it's about to show, and the old one stays until the new one is ready. It waits
+// while the pointer or keyboard focus is on it, or while it can't be seen; moving by hand or pressing pause stops it.
+// Devices that ask for less motion get a still picture until the visitor presses play or moves by hand.
+(() => {
+  const box = document.querySelector('.slides');
+  if (!box) return;
+  const SECONDS = 6;
+  const shot = box.querySelector('.shot');
+  const pics = [...shot.querySelectorAll('img')];
+  const texts = [...box.querySelectorAll('.slides-text span')];
+  const text = box.querySelector('.slides-text');
+  const btns = box.querySelector('.slides-btns');
+  const play = btns.querySelector('[data-play]');
+  const calm = matchMedia('(prefers-reduced-motion:reduce)');
+  let at = 0, asked = 0, playing = false, timer;
+  const away = { hover: false, focus: false, hidden: document.hidden, offscreen: false };
+
+  function wait() {
+    clearTimeout(timer);
+    if (playing && !Object.values(away).some(Boolean)) timer = setTimeout(() => show(asked + 1), SECONDS * 1000);
+  }
+
+  function setPlaying(on) {
+    playing = on;
+    play.setAttribute('aria-label', on ? 'Stop the slideshow' : 'Play the slideshow');
+    play.firstElementChild.className = on ? 'icon-pause' : 'icon-play';
+    // Read a new caption out when the visitor moves by hand, not every few seconds.
+    text.setAttribute('aria-live', on ? 'off' : 'polite');
+    wait();
+  }
+
+  async function show(to) {
+    clearTimeout(timer);
+    const back = to < asked;
+    to = asked = (to + pics.length) % pics.length;
+    const pic = pics[to];
+    pic.loading = 'eager';
+    try { await pic.decode(); } catch (e) {
+      // It couldn't be fetched: keep the picture that's there, and try the next one when it's time.
+      if (asked === to && !pic.naturalWidth) return wait();
+    }
+    if (asked !== to) return; // moved on while it was loading
+    if (to !== at) {
+      const old = pics[at];
+      at = to;
+      for (const p of pics) { p.classList.remove('in'); p.hidden = p !== pic && p !== old; }
+      shot.style.setProperty('--slide-left', back ? '0' : '100%');
+      shot.style.setProperty('--slide-right', back ? '100%' : '0');
+      pic.classList.add('in');
+      texts.forEach((t, i) => t.classList.toggle('on', i === to));
+      Promise.all(pic.getAnimations().map(a => a.finished)).catch(() => {}).then(() => { if (at === to) old.hidden = true; });
+    }
+    wait();
+  }
+
+  function move(by) { setPlaying(false); show(asked + by); }
+
+  btns.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b === play) {
+      away.hover = away.focus = false; // pressing play means play, though the pointer and focus are on the button
+      setPlaying(!playing);
+    } else move(Number(b.dataset.go));
+  });
+  box.addEventListener('keydown', e => {
+    const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!by || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    move(by);
+  });
+
+  // Swipe sideways on the picture (up and down still scrolls the page).
+  let from = null;
+  shot.addEventListener('pointerdown', e => { from = e.pointerType === 'mouse' ? null : e.clientX; });
+  shot.addEventListener('pointerup', e => {
+    if (from !== null && Math.abs(e.clientX - from) > 40) move(e.clientX < from ? 1 : -1);
+    from = null;
+  });
+  shot.addEventListener('pointercancel', () => { from = null; });
+
+  const set = (why, on) => { away[why] = on; wait(); };
+  box.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') set('hover', true); });
+  box.addEventListener('pointerleave', () => set('hover', false));
+  box.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) set('focus', true); });
+  box.addEventListener('focusout', () => set('focus', false));
+  document.addEventListener('visibilitychange', () => set('hidden', document.hidden));
+  if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => set('offscreen', !e.isIntersecting)).observe(shot);
+  calm.addEventListener('change', () => { if (calm.matches) setPlaying(false); });
+
+  btns.hidden = false;
+  setPlaying(!calm.matches);
 })();

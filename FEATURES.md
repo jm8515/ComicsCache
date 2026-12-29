@@ -196,6 +196,8 @@ outside service or device (no account, hardware or network was available) · ☐
   reader's pick. Every command has a one-click Copy button.
 - ☑ Publishing the website: the **Website** workflow builds it on every pull request (with a preview to download)
   and publishes it with GitHub Pages from `main`. Live at https://comicscache.app over HTTPS (www redirects there).
+- ☑ Home page slideshow on the website: six pictures of the desktop window, readers, downloader and Android app that
+  change by themselves, with pause, buttons, arrow keys and swipes (still for people who ask for less motion).
 - ☑ Downloads on the website: the Download page names the newest release and links straight to its Windows
   installer, Linux files and Android APK. It's read from GitHub when the site is built, and publishing a release
   rebuilds the site.
