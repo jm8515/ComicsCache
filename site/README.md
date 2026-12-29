@@ -12,6 +12,7 @@ python3 site/build.py --preview    # links end in index.html, so you can open si
 gh api repos/jm8515/ComicsCache/releases/latest > release.json
 python3 site/build.py --release release.json   # the Download page names that release and links to its files
 python3 -m unittest discover -s site           # tests for the builder
+python3 site/check_slideshow.py --out shots    # tries the home page's slideshow in Chrome (after a build)
 ```
 
 The build stops with a list if any page links to a page or picture that doesn't exist.
@@ -94,6 +95,20 @@ command is shown outside a block. Commands that are the same everywhere (`docker
 in an ordinary code block.
 
 Pictures go in `static/img/`. Links to other pages start with `/`; the build makes them relative.
+
+### The home page's slideshow
+
+The pictures beside the headline are in `static/img/slides/`, and `content/index.html` lists them, with a caption for
+each in the same order. To change one, or add one:
+
+- Every picture is a WebP of 1360 × 860, so nothing on the page moves when the picture changes. That's the size of the
+  picture `cargo run -- --screenshot shots/now.png` takes. Use the sample library, whose covers are drawn in code.
+- Only the first one loads with the page. The others need `loading="lazy" hidden`.
+- Give each its own `alt` text and a caption (`<span>`) in `.slides-text`.
+
+`static/site.js` changes the picture every 6 seconds. Visitors can stop it, and move with the buttons, the arrow keys or
+a swipe. It stays still on devices that ask for less motion, and without JavaScript the first picture shows. The Website
+workflow checks all of that in Chrome (`check_slideshow.py`) and keeps pictures of the result in every theme.
 
 If you add a page that the program links to, add its name to `PAGES` in `src/help.rs` too. A test checks that
 every name there has a page here.

@@ -1,6 +1,7 @@
 # Builds the ComicsCache website (https://comicscache.app) from site/ with site/build.py.
 # Pull requests: builds the site, fails on broken links, and uploads it as the "website-preview" artifact
-#   (download it, unzip it and open index.html; it's built with --preview so the pages open from disk).
+#   (download it, unzip it and open index.html; it's built with --preview so the pages open from disk). It also tries
+#   the home page's slideshow in Chrome and uploads pictures of it as "slideshow-pictures".
 # Pushes to main: builds it and publishes it with GitHub Pages. The Download page links to the newest
 #   release's files, read from GitHub at build time, so publishing a release (and the Windows installer
 #   job attaching its setup file) starts a fresh run on main to update the page. Pages must be turned on first
@@ -57,6 +58,17 @@ jobs:
         run: python3 -m unittest discover -s site
       - name: Build the site
         run: python3 site/build.py --release release.json --android-release release-android.json
+      - name: Try the home page's slideshow in Chrome
+        if: github.event_name == 'pull_request'
+        run: python3 site/check_slideshow.py --out slideshow
+      - name: Upload the pictures of it
+        if: github.event_name == 'pull_request' && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: slideshow-pictures
+          path: slideshow
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Build a preview that opens from disk
         if: github.event_name == 'pull_request'
         run: python3 site/build.py --preview --out site/preview --release release.json --android-release release-android.json
