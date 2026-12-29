@@ -37,6 +37,39 @@ pub fn theme_id(id: &str) -> &'static str {
     THEMES.iter().find(|t| t.0 == id).map(|t| t.0).unwrap_or("light")
 }
 
+/// The setting value for "light by day, dark in the evening" instead of one theme. The web app
+/// (`server/web_theme.js`) and the Android app (`ThemeChoice.kt`) follow the same rule with the same start values.
+pub const AUTO: &str = "auto";
+
+/// A saved theme choice: [`AUTO`], or a theme id that exists (see [`theme_id`]).
+pub fn theme_choice(id: &str) -> &'static str {
+    if id == AUTO { AUTO } else { theme_id(id) }
+}
+
+/// The (id, display name) of every light theme, or every dark one, in the order pickers list them.
+pub fn themes(dark: bool) -> impl Iterator<Item = (&'static str, &'static str)> {
+    THEMES.into_iter().filter(move |t| t.2 == dark).map(|t| (t.0, t.1))
+}
+
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
+pub fn theme_name(id: &str) -> &'static str {
+    let id = theme_id(id);
+    THEMES.iter().find(|t| t.0 == id).map(|t| t.1).unwrap_or("Light")
+}
+
+/// Whether `hour` (0 to 23) is daytime. The day may run past midnight (a night shift: 20 to 6), and is the
+/// whole day when both ends are the same hour.
+#[cfg_attr(not(feature = "desktop"), allow(dead_code))]
+pub fn is_daytime(hour: u32, day_starts: u8, night_starts: u8) -> bool {
+    let (day, night) = (day_starts as u32, night_starts as u32);
+    if day < night { (day..night).contains(&hour) } else { hour >= day || hour < night }
+}
+
+/// An hour of the day as people write it: `7:00 AM`.
+pub fn hour_label(hour: u8) -> String {
+    format!("{}:00 {}", if hour % 12 == 0 { 12 } else { hour % 12 }, if hour < 12 { "AM" } else { "PM" })
+}
+
 pub fn is_dark(id: &str) -> bool {
     let id = theme_id(id);
     THEMES.iter().find(|t| t.0 == id).map(|t| t.2).unwrap_or(false)
@@ -231,12 +264,38 @@ mod tests {
     }
 
     #[test]
+    fn themes_group_into_light_and_dark() {
+        let names = |dark| themes(dark).map(|t| t.1).collect::<Vec<_>>();
+        assert_eq!(names(false), ["Light", "Steel", "Bolt", "Quartet", "Webslinger"]);
+        assert_eq!(names(true), ["Noir", "Knight", "Wildcard", "Tycoon", "Sovereign", "Snikt", "Devourer", "Sentinel", "Hardboiled"]);
+        // The label has to match what you see: a light theme's page is lighter than its text.
+        for (id, _, dark) in THEMES {
+            let t = tokens(id);
+            let page_is_darker = luminance(parse_color(&t["surface-page"]).unwrap()) < luminance(parse_color(&t["text-primary"]).unwrap());
+            assert_eq!(page_is_darker, dark, "{id}");
+            // theme.js groups the web app's picker, and has to agree.
+            let js = include_str!("design-system/theme.js").lines().find(|l| l.contains(&format!("id: '{id}'"))).unwrap_or_else(|| panic!("{id} isn't in theme.js"));
+            assert!(js.contains(if dark { "mode: 'dark'" } else { "mode: 'light'" }), "{id}: {js}");
+        }
+    }
+
+    #[test]
+    fn day_and_night_change_on_the_hour() {
+        let day_hours = |from, to| (0..24).filter(|h| is_daytime(*h, from, to)).collect::<Vec<u32>>();
+        assert_eq!(day_hours(7, 19), (7..19).collect::<Vec<_>>());
+        assert_eq!(day_hours(20, 6), [0, 1, 2, 3, 4, 5, 20, 21, 22, 23], "a day that runs past midnight");
+        assert_eq!(day_hours(7, 7).len(), 24);
+        assert_eq!([0, 7, 12, 19].map(hour_label), ["12:00 AM", "7:00 AM", "12:00 PM", "7:00 PM"]);
+    }
+
+    #[test]
     fn themes_differ_and_parse_colours() {
         assert_ne!(tokens("light")["md-sys-color-surface"], tokens("dark")["md-sys-color-surface"]);
         assert_eq!(parse_color("#D92B24"), Some([0xd9, 0x2b, 0x24, 255]));
         assert_eq!(parse_color("rgba(18,18,18,.72)"), Some([18, 18, 18, 184]));
         assert_eq!(parse_shadow("4px 4px 0 #121212"), Some((4.0, 4.0, [0x12, 0x12, 0x12, 255])));
         assert_eq!(theme_id("nope"), "light");
+        assert_eq!([theme_choice("auto"), theme_choice("snikt"), theme_choice("carnival"), theme_choice("nope")], ["auto", "snikt", "hardboiled", "light"]);
         // Carnival was replaced by Hardboiled; people who picked it move over.
         assert_eq!(theme_id("carnival"), "hardboiled");
         assert!(is_dark("carnival"));

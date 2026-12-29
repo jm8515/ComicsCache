@@ -151,6 +151,13 @@ pub struct App {
     _tray: Option<tray::Tray>,
     /// Started with `--tray`: hide the window once eframe has shown it (it always shows after the first frame).
     start_hidden: bool,
+    /// The theme on screen.
+    theme: &'static str,
+}
+
+/// The hour on this computer's clock, for the automatic theme.
+fn this_hour() -> u32 {
+    chrono::Timelike::hour(&chrono::Local::now())
 }
 
 impl App {
@@ -167,7 +174,8 @@ impl App {
             });
         }
         let start_hidden = start_hidden && tray_icon.is_some();
-        apply_theme(&cc.egui_ctx, &core.settings().ui_theme);
+        let theme = core.settings().theme_at(this_hour());
+        apply_theme(&cc.egui_ctx, theme);
         let users = crate::auth::list_users(&core.db);
         let wanted: Option<i64> = core.db.setting("desktop_user_id").and_then(|v| v.parse().ok());
         let user = wanted.and_then(|id| users.iter().find(|u| u.id == id).cloned()).or_else(|| users.iter().find(|u| u.is_admin).cloned()).or_else(|| users.first().cloned()).expect("an admin user exists");
@@ -203,6 +211,7 @@ impl App {
             server_status,
             _tray: tray_icon,
             start_hidden,
+            theme,
         }
     }
 
@@ -726,6 +735,22 @@ impl App {
         }
     }
 
+    /// Shows the theme the settings ask for right now: after a change in Settings (here or in the web app), and on
+    /// automatic when day or night starts. It goes by the clock on every pass instead of counting down, so it is
+    /// right after the computer slept or its clock changed; a window left alone looks again every half minute.
+    fn theme_step(&mut self, ctx: &egui::Context) {
+        let settings = self.core.settings();
+        let wanted = settings.theme_at(this_hour());
+        if wanted != self.theme {
+            self.theme = wanted;
+            apply_theme(ctx, wanted);
+            ctx.request_repaint();
+        }
+        if settings.ui_theme == crate::design::AUTO {
+            ctx.request_repaint_after(std::time::Duration::from_secs(30));
+        }
+    }
+
     fn screenshot_step(&mut self, ctx: &egui::Context) {
         let Some((path, state)) = self.screenshot.clone() else { return };
         ctx.request_repaint();
@@ -767,6 +792,7 @@ impl eframe::App for App {
     fn ui(&mut self, root: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = &root.ctx().clone();
         self.frames += 1;
+        self.theme_step(ctx);
         self.tray_step(ctx);
         self.thumbs.begin_frame(ctx);
         let v = crate::db::data_version();

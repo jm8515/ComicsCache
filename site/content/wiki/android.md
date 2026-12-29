@@ -30,6 +30,10 @@ Save a book, a series or a whole read list to the phone. Reading offline keeps y
 
 Tablet mode turns on by itself on tablets, and a switch in the reader's settings turns it on or off on any device. Turned sideways, comics show a left and a right page like an open book.
 
+## Theme
+
+Under **Your account**, **Theme** lists the light and the dark themes. In versions newer than 0.2.0 the app starts on **Automatic**, which is light by day and dark in the evening and overnight, with both themes and both times yours to set. **Match the phone** follows the phone's own light or dark setting instead, and a theme you pick yourself stays.
+
 ## Troubleshooting
 
 ### The app says it can't reach the server

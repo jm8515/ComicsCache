@@ -10,6 +10,14 @@ summary: Everything in the desktop window is also available in a browser, on thi
 3. Admins find every setting under Settings in the web app. Help opens this wiki.
 4. Reader apps can use OPDS at /opds/v1.2/catalog, and KOReader can sync progress at /koreader/<your API key>.
 
+## Themes, and dark in the evening
+
+The **Theme** menu in the web app's top bar lists the light and the dark themes under their own headings. Each browser remembers its own choice. The desktop window has the same menu in **Settings › Interface**, and the Android app has it under **Your account**.
+
+In versions newer than 0.2.0, **Automatic** shows a light theme by day and a dark one in the evening and overnight, by the clock of the device you're looking at. A new install starts with it: Light from 7:00 AM and Noir from 7:00 PM. To change the two themes or the two times, press the button beside the Theme menu. In the desktop window and the Android app, they are right under the Theme setting.
+
+A theme you pick yourself stays until you choose **Automatic** again. If you updated and still see the same theme all day, that's your old choice being kept: choose **Automatic** once.
+
 ## Troubleshooting
 
 ### The page doesn't open from another device
