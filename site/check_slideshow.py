@@ -70,7 +70,7 @@ class Browser:
         return self.js(STATE)
 
     def press(self, selector: str) -> None:
-        self.js(f"document.querySelector('.slides {selector}').click()")
+        self.js(f"document.querySelector(`.slides {selector}`).click()")
         time.sleep(0.7)  # the change itself takes a third of a second
 
     def key(self, name: str) -> None:
