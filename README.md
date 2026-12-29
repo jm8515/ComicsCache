@@ -14,7 +14,7 @@ post-processes shows up in the library straight away.
   and taps and arrow keys play the same curl. Flip (a page swinging on its spine) or no animation are in the
   reader's settings.
 - Bookmark pages and places (B), highlight words in EPUB and MOBI books in four colours, and add notes, in the
-  desktop and web readers. The Bookmarks page finds them again across every book. See
+  desktop and web readers, and in the Android app. The Bookmarks page finds them again across every book. See
   [Bookmarks, highlights and notes](https://comicscache.app/wiki/bookmarks/).
 - Organise libraries, series, collections and read lists; edit metadata; import ComicInfo.xml, EPUB details,
   series.json and ComicRack reading lists.

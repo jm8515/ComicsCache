@@ -5,7 +5,7 @@ order: 4
 summary: Bookmark a page of a comic or your place in a text book, highlight words in EPUB and MOBI books, add notes, and find it all again on one page.
 ---
 
-Everyone who signs in has their own bookmarks and highlights; nobody else sees them. They are kept in ComicsCache, never in your book files, and the desktop window and the web app show the same ones. The Android app doesn't show them yet.
+Everyone who signs in has their own bookmarks and highlights; nobody else sees them. They are kept in ComicsCache, never in your book files, and the desktop window and the web app show the same ones. The Android app shows them too, from version 0.2.0 on both the app and the server.
 
 ![A page of a text book with a bookmark, two highlights and the list of what is marked](/img/wiki/bookmarks.png)
 
