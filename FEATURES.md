@@ -245,6 +245,10 @@ outside service or device (no account, hardware or network was available) · ☐
   which replaced Carnival; a saved Carnival choice opens Hardboiled on the desktop, web and Android). A test checks that text on buttons, highlights, pages and cards passes WCAG AA in every theme. Sidebar and top-bar text uses `paper-50`, so it reads in Noir and the other dark themes
   (a test checks the contrast in all 14). Dropdown options, including the chosen one on the yellow highlight, pass
   WCAG AA contrast in all 14 themes on the desktop (tested) and use themed colours on the web. The window, web app and Android sign-in show the ComicsCache name.
+- ☑ Light by day, dark in the evening: the theme menus list light and dark themes under separate headings, and
+  Automatic (the start value of a new install) switches between a day and a night theme by the device's own clock, on
+  the desktop, in the web app and on Android. Both themes and both hours can be set; a theme picked by hand stays, over
+  restarts too, until Automatic is chosen again, and a theme saved by an older version is kept.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
 - ☑ Lighter small button labels (December 2026): small buttons (rows, toolbars, table cells) on the desktop and in

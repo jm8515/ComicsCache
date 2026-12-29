@@ -24,11 +24,20 @@ fn list(key: &str, label: &str) -> Value {
     json!({"key": key, "label": t(label), "kind": "list", "help": "Separate entries with commas"})
 }
 
+/// The light or the dark themes, as select options of (value, label, the heading they're listed under).
+fn theme_options(dark: bool) -> Vec<Value> {
+    let group = t(if dark { "set.themes_dark" } else { "set.themes_light" });
+    crate::design::themes(dark).map(|(id, name)| json!([id, name, group])).collect()
+}
+
 /// Setting groups, one per Settings tab (same order and contents as the desktop window).
 pub fn groups(core: &crate::ctx::Core) -> Value {
     let mut libs = vec![json!(["", t("set.first_lib")])];
     libs.extend(crate::repo::libraries(&core.db).into_iter().map(|l| json!([l.id.to_string(), l.name])));
     let langs: Vec<Value> = crate::i18n::available(&core.data_dir).into_iter().map(|l| json!([l, l])).collect();
+    let mut all_themes = vec![json!([crate::design::AUTO, t("set.theme_auto")])];
+    all_themes.extend(theme_options(false).into_iter().chain(theme_options(true)));
+    let hours: Vec<Value> = (0..24).map(|h| json!([h, crate::design::hour_label(h)])).collect();
     json!([
         {"id": "server", "title": t("set.server"), "fields": [
             b("server_enabled", "set.server_on", "set.server_on_help"), txt("server_bind", "set.bind"), num("server_port", "set.port", 1, 65535, ""),
@@ -69,7 +78,11 @@ pub fn groups(core: &crate::ctx::Core) -> Value {
             b("allow_file_changes", "set.allow_changes", "set.allow_changes_help"), b("use_trash", "set.use_trash", "set.use_trash_help")]},
         {"id": "interface", "title": t("set.interface"), "fields": [
             {"key": "language", "label": t("set.language"), "kind": "select", "options": langs},
-            {"key": "ui_theme", "label": "Desktop theme", "kind": "select", "options": crate::design::THEMES.iter().map(|t| t.0).collect::<Vec<_>>()},
+            {"key": "ui_theme", "label": t("set.theme_desktop"), "kind": "select", "options": all_themes, "help": t("set.theme_help")},
+            {"key": "ui_theme_day", "label": t("set.theme_day"), "kind": "select", "options": theme_options(false)},
+            {"key": "ui_theme_night", "label": t("set.theme_night"), "kind": "select", "options": theme_options(true)},
+            {"key": "ui_day_starts", "label": t("set.day_starts"), "kind": "select", "numeric": true, "options": hours},
+            {"key": "ui_night_starts", "label": t("set.night_starts"), "kind": "select", "numeric": true, "options": hours},
             b("update_check", "set.update_check", ""), txt("update_url", "set.update_url"),
             b("start_at_login", "set.start_at_login", "set.start_at_login_help"), b("start_in_tray", "set.start_in_tray", "set.start_in_tray_help"),
             b("close_to_tray", "set.close_to_tray", "set.close_to_tray_help"),
@@ -148,5 +161,22 @@ mod tests {
         assert_eq!(all.difference(&in_web).collect::<Vec<_>>(), Vec::<&String>::new(), "app settings missing from the web forms");
         let lib: BTreeSet<String> = serde_json::to_value(crate::models::LibrarySettings::default()).unwrap().as_object().unwrap().keys().cloned().collect();
         assert_eq!(lib, keys(&super::library_fields()), "library settings missing from the web forms");
+    }
+
+    /// The web form reads every option as [value, label]. Plain strings showed as blank choices, and saving the
+    /// Interface tab then put the desktop back on Light.
+    #[test]
+    fn select_options_are_value_and_label() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = crate::ctx::Core::for_test(dir.path());
+        let saved = serde_json::to_value(core.settings()).unwrap();
+        for g in super::groups(&core).as_array().unwrap() {
+            for f in g["fields"].as_array().unwrap().iter().filter(|f| f["kind"] == "select") {
+                let options = f["options"].as_array().unwrap();
+                assert!(options.iter().all(|o| o.as_array().is_some_and(|o| o.len() >= 2 && o[1].is_string())), "{}: {options:?}", f["key"]);
+                let v = &saved[f["key"].as_str().unwrap()];
+                assert!(v.is_null() || options.iter().any(|o| o[0] == *v), "{}: {v} isn't one of its choices", f["key"]);
+            }
+        }
     }
 }

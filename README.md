@@ -238,7 +238,16 @@ Hardboiled. Light is the plain comic-page look and Noir its dark twin; Hardboile
 spot of red, after Frank Miller's crime comics; the others take their colours from comic characters. Hardboiled
 replaced Carnival, and anyone who had picked Carnival now gets Hardboiled. Pick the desktop theme under
 **Settings › Interface › Theme**. In the web app, use the **Theme** menu in the top bar (each browser
-remembers its own choice). The reader stays dark in every theme. Text on the ink sidebar and top bar uses
+remembers its own choice). The menus list the light themes (Light, Steel, Bolt, Quartet, Webslinger) and the dark ones
+under their own headings.
+
+A new install starts on **Automatic**: a light theme by day and a dark one in the evening and overnight, by the clock of
+the device you're looking at. It uses Light from 7:00 AM and Noir from 7:00 PM until you choose others: on the desktop
+under the Theme setting, in the web app with the button beside the Theme menu, and in the Android app under Your account.
+It changes while ComicsCache is open too. A theme you pick yourself stays, whatever the time, until you choose Automatic
+again; so does the theme you had saved when you updated from 0.2.0 or older.
+
+The reader stays dark in every theme. Text on the ink sidebar and top bar uses
 ComiDex `paper-50`, so it stays readable in the dark themes (Noir, Knight, Wildcard, Tycoon, Sovereign, Snikt, Devourer, Sentinel and Hardboiled) too. In an open
 dropdown, the chosen option sits on the yellow highlight in ink text in every theme, on the desktop and on the web.
 

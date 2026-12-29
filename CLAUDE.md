@@ -71,8 +71,8 @@ built-in HTTP server (REST API, OPDS v1/v2 + PSE, KOReader sync, and a small web
 All styling uses ComiDex (src/design-system/README.md; start with USING.md there).
 Use --md-sys-* or semantic tokens only; no hard-coded colors, fonts, radii or shadows.
 Themes switch via data-theme on <html>.
-- Web pages (`src/server/web.rs`, `web_admin.js`): load `/design-system/css/index.css`; `theme.js`
-  gives the header's theme picker. The server serves those files from `src/design-system/`.
+- Web pages (`src/server/web.rs`, `web_admin.js`): load `/design-system/css/index.css`; `web_theme.js`
+  draws the header's theme picker (light and dark groups, Automatic) on top of the design system's `theme.js`. The server serves those files from `src/design-system/`.
 - Desktop window: `src/design.rs` reads `design-system/css/tokens.css` for all 8 themes;
   `ui/widgets.rs` turns the active theme into `pal()` colours. Use `pal().<role>` everywhere in
   `src/ui/`, never `Color32::from_rgb`. The theme is the `ui_theme` setting (Settings → Interface).

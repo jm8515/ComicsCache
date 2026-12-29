@@ -530,6 +530,7 @@ mod tests {
         assert!(agent.get(&format!("{base}/admin.js")).call().unwrap().into_string().unwrap().contains("settingsPage"));
         // Help is on the website now: the page links there, and the old help endpoints are gone.
         let page = agent.get(&format!("{base}/")).call().unwrap().into_string().unwrap();
+        assert!(page.contains("isDaytime") && !page.contains("__THEME__"), "the theme script is in the page");
         assert!(page.contains(&format!("const HELP_URL='{}'", crate::help::site_url())) && !page.contains("__HELP_URL__"));
         assert!(matches!(agent.get(&format!("{base}/api/v2/help")).call(), Err(ureq::Error::Status(404, _))));
         let created: serde_json::Value = agent.post(&format!("{base}/api/v2/clients")).set("X-Api-Key", &key).send_json(serde_json::json!({"name": "Q", "kind": "qbittorrent", "url": "http://q", "username": "u", "password": "pw123456"})).unwrap().into_json().unwrap();

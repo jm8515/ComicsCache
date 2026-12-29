@@ -381,6 +381,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         Tab::Interface => {
             let langs = crate::i18n::available(&app.core.data_dir);
             let d = &mut app.settings_ui.draft;
+            let look = |s: &AppSettings| (s.ui_theme.clone(), s.ui_theme_day.clone(), s.ui_theme_night.clone(), s.ui_day_starts, s.ui_night_starts);
+            let before = look(d);
             form(ui, "ui", |ui| {
                 row(ui, t("set.language"), |ui| {
                     egui::ComboBox::from_id_salt("lang").selected_text(d.language.clone()).show_ui(ui, |ui| {
@@ -389,16 +391,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                         }
                     });
                 });
-                row(ui, "Theme", |ui| {
-                    let name = crate::design::THEMES.iter().find(|x| x.0 == d.ui_theme).map(|x| x.1).unwrap_or("Light");
-                    egui::ComboBox::from_id_salt("theme").selected_text(name).show_ui(ui, |ui| {
-                        for (id, name, _) in crate::design::THEMES {
-                            if ui.selectable_value(&mut d.ui_theme, id.to_string(), name).clicked() {
-                                apply_theme(ui.ctx(), id);
-                            }
-                        }
-                    });
-                });
+                theme_rows(ui, d);
                 check(ui, t("set.update_check"), &mut d.update_check, "");
                 text(ui, t("set.update_url"), &mut d.update_url);
                 if crate::autostart::SUPPORTED {
@@ -413,6 +406,16 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 }
                 check(ui, t("set.system_title_bar"), &mut d.system_title_bar, t("set.system_title_bar_help"));
             });
+            // The theme changes as you pick it, so it is also saved at once: it stays without pressing Save, and
+            // the other fields of this form still wait for it.
+            let after = look(d);
+            if after != before {
+                let mut s = app.core.settings();
+                (s.ui_theme, s.ui_theme_day, s.ui_theme_night, s.ui_day_starts, s.ui_night_starts) = after;
+                if let Err(e) = app.core.save_settings(s) {
+                    app.toast_err(e);
+                }
+            }
             muted(ui, format!("{} {}", t("set.translations"), app.core.data_dir.join("i18n").display()));
             if save_button(app, ui) {
                 crate::i18n::set_language(&app.core.data_dir, &app.core.settings().language);
@@ -422,6 +425,52 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             }
         }
     });
+}
+
+/// The theme picker, with light and dark themes under their own headings, and what Automatic uses.
+fn theme_rows(ui: &mut egui::Ui, d: &mut AppSettings) {
+    use crate::design::{hour_label, theme_name, themes, AUTO};
+    let auto = d.ui_theme == AUTO;
+    row(ui, t("set.theme"), |ui| {
+        let name = if auto { t("set.theme_auto") } else { theme_name(&d.ui_theme) };
+        egui::ComboBox::from_id_salt("theme").selected_text(name).width(300.0).height(400.0).show_ui(ui, |ui| {
+            ui.selectable_value(&mut d.ui_theme, AUTO.to_string(), t("set.theme_auto"));
+            // Side by side, so all of them show without scrolling.
+            ui.columns(2, |columns| {
+                for (ui, dark) in columns.iter_mut().zip([false, true]) {
+                    ui.spacing_mut().item_spacing.y = 4.0;
+                    ui.label(RichText::new(t(if dark { "set.themes_dark" } else { "set.themes_light" })).size(11.5).color(pal().muted));
+                    for (id, name) in themes(dark) {
+                        if ui.selectable_value(&mut d.ui_theme, id.to_string(), name).clicked() {
+                            ui.close();
+                        }
+                    }
+                }
+            });
+        });
+    });
+    if !auto {
+        return;
+    }
+    for (label, dark, theme, starts, hour) in [
+        ("set.theme_day", false, &mut d.ui_theme_day, "set.day_starts", &mut d.ui_day_starts),
+        ("set.theme_night", true, &mut d.ui_theme_night, "set.night_starts", &mut d.ui_night_starts),
+    ] {
+        row(ui, t(label), |ui| {
+            egui::ComboBox::from_id_salt(label).selected_text(theme_name(theme)).show_ui(ui, |ui| {
+                for (id, name) in themes(dark) {
+                    ui.selectable_value(theme, id.to_string(), name);
+                }
+            });
+        });
+        row(ui, t(starts), |ui| {
+            egui::ComboBox::from_id_salt(starts).selected_text(hour_label(*hour)).show_ui(ui, |ui| {
+                for h in 0..24 {
+                    ui.selectable_value(hour, h, hour_label(h));
+                }
+            });
+        });
+    }
 }
 
 fn save_button(app: &mut App, ui: &mut egui::Ui) -> bool {

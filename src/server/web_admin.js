@@ -9,11 +9,20 @@ async function act(fn, okText) { try { const r = await fn(); flash((r && (r.mess
 const helpBtn = (id, label) => `<a class=helpbtn href="${helpUrl(id)}" target=_blank rel=noopener>❓ ${esc(label)} ↗</a>`;
 
 // ---------------------------------------------------------------- generic form fields
+// Options are [value, label] or [value, label, heading]; neighbours with the same heading are listed under it.
+function optionList(options, v) {
+  let out = '', under;
+  for (const [value, label, heading] of options) {
+    if (heading !== under) { out += (under ? '</optgroup>' : '') + (heading ? `<optgroup label="${esc(heading)}">` : ''); under = heading; }
+    out += `<option value="${esc(value)}" ${String(value) == String(v ?? '') ? 'selected' : ''}>${esc(label)}</option>`;
+  }
+  return out + (under ? '</optgroup>' : '');
+}
 function field(f, v, prefix = 'f_') {
   const id = prefix + f.key; let input;
   if (f.kind == 'bool') input = `<label class=chk><input type=checkbox id=${id} ${v ? 'checked' : ''}> <span class=muted>${esc(f.help || '')}</span></label>`;
   else if (f.kind == 'number') input = `<input type=number id=${id} value="${v ?? ''}" ${f.min != null ? 'min=' + f.min : ''} ${f.max != null ? 'max=' + f.max : ''}> <span class=muted>${esc(f.suffix || '')}</span>`;
-  else if (f.kind == 'select') input = `<select id=${id}>${f.options.map(o => `<option value="${esc(o[0])}" ${String(o[0]) == String(v ?? '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
+  else if (f.kind == 'select') input = `<select id=${id}>${optionList(f.options, v)}</select>`;
   else if (f.kind == 'secret') input = `<span class=secret><input type=password id=${id} autocomplete=new-password spellcheck=false placeholder="${v ? 'Saved; leave empty to keep it (re-enter it if you change the address)' : ''}"><button type=button class=reveal onclick="reveal(this)" aria-controls=${id} aria-pressed=false aria-label="Show" title="Show"><i class="icon-eye" aria-hidden=true></i></button></span>`;
   else if (f.kind == 'list') input = `<input id=${id} value="${esc((v || []).join(', '))}">`;
   else input = `<input id=${id} value="${esc(v ?? '')}">`;

@@ -4,7 +4,7 @@
 use super::Reply;
 
 pub fn index() -> Reply {
-    Reply::text(200, "text/html; charset=utf-8", PAGE.replace("__HELP_URL__", &crate::help::site_url()).replace("/*__MARKS__*/", &mark_colors())).with_header("Cache-Control", "no-cache")
+    Reply::text(200, "text/html; charset=utf-8", PAGE.replace("__HELP_URL__", &crate::help::site_url()).replace("/*__MARKS__*/", &mark_colors()).replace("/*__THEME__*/", THEME_JS)).with_header("Cache-Control", "no-cache")
 }
 
 pub fn admin_js() -> Reply {
@@ -24,6 +24,9 @@ pub fn notes_js() -> Reply {
 }
 
 const NOTES_JS: &str = include_str!("web_notes.js");
+
+/// Goes into the page itself, so the page never shows in the wrong theme while a file loads.
+const THEME_JS: &str = include_str!("web_theme.js");
 
 /// Highlight colours as CSS variables, with the Light theme's values in every theme (see `annotations::COLORS`).
 fn mark_colors() -> String {
@@ -119,8 +122,12 @@ table.rl td{padding:var(--space-3);border-bottom:1px solid var(--border-soft);ve
 .tag{background:var(--surface-card)}.tag.own{color:var(--success)}.tag.miss{color:var(--danger)}
 .msg{margin:var(--space-3) 0;padding:var(--space-3) var(--space-4);border:var(--border-thin) solid var(--border-ink);border-radius:var(--radius-sm);background:var(--md-sys-color-tertiary-container);color:var(--md-sys-color-on-tertiary-container)}
 .msg.err{background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}
-.cdx-theme{font:var(--type-label);color:var(--paper-50);display:flex;gap:var(--space-2);align-items:center;text-transform:uppercase;letter-spacing:var(--tracking-label)}
+.cdx-theme,.cdx-theme label{font:var(--type-label);color:var(--paper-50);display:flex;gap:var(--space-2);align-items:center;text-transform:uppercase;letter-spacing:var(--tracking-label)}
 .cdx-theme select{padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);border:var(--border-thin) solid var(--border-ink);background:var(--surface-card);color:var(--text-primary);font:var(--type-body);text-transform:none;letter-spacing:normal}
+.cdx-theme{position:relative}.cdx-auto summary{list-style:none;cursor:pointer;display:flex;padding:var(--space-2);border:var(--border-thin) solid transparent;border-radius:var(--radius-sm);font-size:var(--text-lg)}.cdx-auto summary::-webkit-details-marker{display:none}
+.cdx-auto summary:hover,.cdx-auto[open] summary{background:var(--accent-secondary);color:var(--text-on-yellow)}
+.cdx-auto div{position:absolute;left:0;right:0;top:calc(100% + var(--space-3));z-index:20;display:grid;gap:var(--space-3);padding:var(--space-4);background:var(--surface-card);border:var(--border-base) solid var(--border-ink);border-radius:var(--radius-sm);box-shadow:var(--shadow-pop)}
+.cdx-auto div label{color:var(--text-primary);flex-direction:column;align-items:stretch;gap:var(--space-1)}
 option{background:var(--surface-card);color:var(--text-primary)}option:checked{background:var(--accent-secondary);color:var(--text-on-yellow)}
 .hhead{display:flex;gap:var(--space-4);align-items:center;flex-wrap:wrap;justify-content:space-between}.hhead h1{font:var(--type-h2);letter-spacing:var(--tracking-display);text-transform:uppercase;margin:var(--space-5) 0 0}
 .hacts{display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap}.hacts select,.wtools select{padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);border:var(--border-thin) solid var(--border-ink);background:var(--surface-card);color:var(--text-primary);font:var(--type-meta)}
@@ -143,9 +150,8 @@ option{background:var(--surface-card);color:var(--text-primary)}option:checked{b
 @media(max-width:600px){.hgrid{grid-template-columns:1fr}.w.medium,.w.large{grid-column:span 1}.lcols.wide{columns:1}}
 @media(max-width:760px){.frow{grid-template-columns:1fr}main{padding:var(--space-5)}}
 </style>
-<script type="module">
-import {initTheme,setTheme,getTheme,THEMES} from '/design-system/theme.js';
-initTheme();window.cdx={setTheme,getTheme,THEMES};window.dispatchEvent(new Event('cdx-ready'));
+<script type="module" blocking="render">
+/*__THEME__*/
 </script></head><body>
 <div id="app"></div>
 <script>
@@ -154,7 +160,7 @@ async function api(p,o={}){const r=await fetch(p,Object.assign({credentials:'sam
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const HELP_URL='__HELP_URL__';function helpUrl(id){return HELP_URL+'/wiki/'+(id&&id!='overview'?id.replace(/_/g,'-')+'/':'')}
 function header(q=''){const h=location.hash;const on=p=>h.startsWith(p)?'class=on':'';return `<header><a href="#/"><b>ComicsCache</b></a><input id=q placeholder="Search" value="${esc(q)}" onkeydown="if(event.key=='Enter')location.hash='#/browse?q='+encodeURIComponent(this.value)"><nav><a ${on('#/browse')} href="#/browse">Browse</a><a ${on('#/collections')} href="#/collections">Collections</a><a ${on('#/lists')} href="#/lists">Read lists</a><a ${on('#/notes')} href="#/notes">Bookmarks</a>${me&&me.is_admin?`<a ${on('#/settings')} href="#/settings">Settings</a>`:''}<a href="${helpUrl()}" target=_blank rel=noopener>Help ↗</a><a href="javascript:logout()">Sign out</a></nav>${themePicker()}</header>`}
-function themePicker(){const c=window.cdx;if(!c)return '';return `<label class=cdx-theme>Theme <select onchange="cdx.setTheme(this.value)">${c.THEMES.map(t=>`<option value="${t.id}" ${t.id==c.getTheme()?'selected':''}>${t.name}</option>`).join('')}</select></label>`}
+function themePicker(){return window.cdx?cdx.picker():''}
 window.addEventListener('cdx-ready',()=>{const h=document.querySelector('header');if(h&&!h.querySelector('.cdx-theme'))h.insertAdjacentHTML('beforeend',themePicker())});
 function bookCard(c){const b=c.book,p=c.progress;const pct=p?(p.completed?100:Math.round(100*(p.page+1)/Math.max(1,b.page_count))):0;
  return `<a class=card href="#/read/${b.id}"><img loading=lazy src="/api/v2/books/${b.id}/thumbnail"><div class=t>${esc(c.series_name)}</div><div class=s>${esc(b.number?'#'+b.number:'')} ${esc(b.title)}</div>${p?`<div class=bar><i style="width:${pct}%"></i></div>`:''}</a>`}
@@ -413,6 +419,21 @@ mod tests {
         assert!(super::design_system("fonts/../../Cargo.toml").is_none());
         let style = &super::PAGE[super::PAGE.find("<style>").unwrap()..super::PAGE.find("</style>").unwrap()];
         assert!(!style.contains('#') || !style.chars().collect::<Vec<_>>().windows(4).any(|w| w[0] == '#' && w[1..].iter().all(|c| c.is_ascii_hexdigit())), "raw hex colour in page CSS");
+    }
+
+    #[test]
+    fn the_theme_menu_groups_themes_and_keeps_automatic_apart_from_a_pick() {
+        let js = super::THEME_JS;
+        assert!(super::PAGE.contains("/*__THEME__*/") && super::PAGE.contains("cdx.picker()"));
+        assert!(js.contains(r#"<optgroup label="Light themes">"#) && js.contains(r#"<optgroup label="Dark themes">"#));
+        // The same start values as the desktop.
+        let s = crate::settings::AppSettings::default();
+        let defaults = format!("{{ day: '{}', night: '{}', from: {}, to: {} }}", s.ui_theme_day, s.ui_theme_night, s.ui_day_starts, s.ui_night_starts);
+        assert!(js.contains(&defaults), "{defaults}");
+        // theme.js of the design system remembers whatever setTheme() is given, so only a pick may call it.
+        assert_eq!(js.matches("setTheme(").count(), 2, "one call, and the comment on why apply() doesn't");
+        // The settings forms list themes under the same headings.
+        assert!(super::ADMIN_JS.contains("<optgroup label="));
     }
 
     #[test]

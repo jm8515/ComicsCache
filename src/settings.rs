@@ -97,8 +97,14 @@ pub struct AppSettings {
 
     // Interface and maintenance
     pub language: String,
-    /// ComiDex theme id for the desktop window (`light`, `dark`, `steel`, ...).
+    /// The desktop window's theme: a ComiDex theme id picked by hand (`light`, `dark`, `steel`, ...), which stays,
+    /// or `auto` for `ui_theme_day` in daylight and `ui_theme_night` in the evening and overnight.
     pub ui_theme: String,
+    pub ui_theme_day: String,
+    pub ui_theme_night: String,
+    /// The hours (0 to 23, this computer's clock) when `auto` changes to the day and the night theme.
+    pub ui_day_starts: u8,
+    pub ui_night_starts: u8,
     pub update_check: bool,
     pub update_url: String,
     /// Open ComicsCache when you sign in to the computer (Windows registry Run entry, Linux autostart file).
@@ -173,7 +179,11 @@ impl Default for AppSettings {
             annuals_in_series_folder: true,
             arc_folder_root: String::new(),
             arc_folder_format: "$Arc ($Year)".into(),
-            ui_theme: "light".into(),
+            ui_theme: crate::design::AUTO.into(),
+            ui_theme_day: "light".into(),
+            ui_theme_night: "dark".into(),
+            ui_day_starts: 7,
+            ui_night_starts: 19,
             language: "en".into(),
             update_check: true,
             update_url: UPDATE_URL.into(),
@@ -215,8 +225,20 @@ impl AppSettings {
             s.update_url = UPDATE_URL.into();
         }
         // A theme that was renamed or replaced (Carnival became Hardboiled) opens its successor.
-        s.ui_theme = crate::design::theme_id(&s.ui_theme).to_string();
+        s.ui_theme = crate::design::theme_choice(&s.ui_theme).to_string();
+        s.ui_theme_day = crate::design::theme_id(&s.ui_theme_day).to_string();
+        s.ui_theme_night = crate::design::theme_id(&s.ui_theme_night).to_string();
         s
+    }
+
+    /// The theme to show at `hour` (0 to 23): the one picked by hand, or the day or night theme on automatic.
+    #[cfg_attr(not(feature = "desktop"), allow(dead_code))]
+    pub fn theme_at(&self, hour: u32) -> &'static str {
+        if self.ui_theme != crate::design::AUTO {
+            return crate::design::theme_id(&self.ui_theme);
+        }
+        let day = crate::design::is_daytime(hour, self.ui_day_starts, self.ui_night_starts);
+        crate::design::theme_id(if day { &self.ui_theme_day } else { &self.ui_theme_night })
     }
 
     pub fn save(&self, db: &Db) -> Result<(), String> {
@@ -292,6 +314,39 @@ mod tests {
         assert_eq!(AppSettings::load(&db).ui_theme, "hardboiled");
         db.set_setting("app", r#"{"ui_theme": "snikt"}"#).unwrap();
         assert_eq!(AppSettings::load(&db).ui_theme, "snikt", "a current theme stays");
+    }
+
+    #[test]
+    fn automatic_follows_the_clock_until_a_theme_is_picked() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open_temp(dir.path()).unwrap();
+        // Nobody has picked a theme: light by day, Noir in the evening and overnight.
+        let mut s = AppSettings::load(&db);
+        assert_eq!(s.ui_theme, "auto");
+        assert_eq!([0, 6, 7, 12, 18, 19, 23].map(|h| s.theme_at(h)), ["dark", "dark", "light", "light", "light", "dark", "dark"]);
+        // The two themes and the hours are the person's to set.
+        (s.ui_theme_day, s.ui_theme_night, s.ui_day_starts, s.ui_night_starts) = ("steel".into(), "knight".into(), 6, 21);
+        assert_eq!([5, 6, 20, 21].map(|h| s.theme_at(h)), ["knight", "steel", "steel", "knight"]);
+        // A theme picked by hand stays, at every hour and after a restart, until automatic is chosen again.
+        s.ui_theme = "bolt".into();
+        s.save(&db).unwrap();
+        let mut s = AppSettings::load(&db);
+        assert!((0..24).all(|h| s.theme_at(h) == "bolt"));
+        s.ui_theme = "auto".into();
+        s.save(&db).unwrap();
+        let s = AppSettings::load(&db);
+        assert_eq!((s.theme_at(12), s.theme_at(22)), ("steel", "knight"));
+    }
+
+    #[test]
+    fn a_theme_saved_by_an_older_version_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open_temp(dir.path()).unwrap();
+        for id in ["light", "sovereign"] {
+            db.set_setting("app", &format!(r#"{{"ui_theme": "{id}"}}"#)).unwrap();
+            let s = AppSettings::load(&db);
+            assert!((0..24).all(|h| s.theme_at(h) == id), "{id}");
+        }
     }
 
     #[test]
