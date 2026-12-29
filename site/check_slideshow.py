@@ -35,6 +35,30 @@ return {
   fetched: performance.getEntriesByType('resource').filter(r => r.name.includes('/img/slides/')).length,
 };"""
 
+# What a person would look for in the pictures: everything on screen and in its place, and words that can be read.
+LOOK = """
+const r = s => document.querySelector(s).getBoundingClientRect(), style = s => getComputedStyle(document.querySelector(s));
+const light = c => { const [a, b, d] = c.match(/[\\d.]+/g).slice(0, 3).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  return .2126 * a + .7152 * b + .0722 * d; };
+const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+const shot = r('.slides .shot'), text = r('.slides-text'), btns = [...document.querySelectorAll('.slides-btns button')];
+const wrong = [];
+if (shot.width < Math.min(innerWidth * .4, 600)) wrong.push('the picture is only ' + shot.width + ' wide');
+if (Math.abs(shot.width / shot.height - 1360 / 860) > .05) wrong.push('the picture is stretched: ' + shot.width + 'x' + shot.height);
+if (text.top < shot.bottom) wrong.push('the caption runs into the picture');
+if (text.right > btns[0].getBoundingClientRect().left) wrong.push('the caption runs into the buttons');
+for (const b of btns) {
+  const box = b.getBoundingClientRect(), icon = b.firstElementChild.getBoundingClientRect();
+  if (Math.round(box.width) !== 48 || Math.round(box.height) !== 48) wrong.push('a button is ' + box.width + 'x' + box.height);
+  if (box.right > innerWidth) wrong.push('a button is off the screen');
+  if (Math.abs(box.x + box.width / 2 - icon.x - icon.width / 2) > 1.5 || Math.abs(box.y + box.height / 2 - icon.y - icon.height / 2) > 1.5) wrong.push('an icon is off centre');
+}
+const caption = contrast(style('.slides-text').color, style('.hero').backgroundColor);
+const button = contrast(style('.slides-btns button').color, style('.slides-btns button').backgroundColor);
+if (caption < 4.5) wrong.push('the caption is hard to read: ' + caption.toFixed(1));
+if (button < 4.5) wrong.push('the buttons are hard to read: ' + button.toFixed(1));
+return wrong;"""
+
 
 class Browser:
     def __init__(self) -> None:
@@ -173,7 +197,11 @@ def run(b: Browser, out: Path) -> None:
     themes = b.js("return [...document.querySelectorAll('#theme option')].map(o => o.value)")
     for theme in themes:
         b.open(1280, 900, theme)
+        check(f"{theme}: it looks right", b.js(LOOK), [])
         b.picture(out / f"theme-{theme}.png")
+    for width in (320, 390, 768, 1024, 1920):
+        b.open(width, 900)
+        check(f"{width} wide: it looks right", b.js(LOOK), [])
     b.open(390, 844, "dark")
     b.js("document.querySelector('.slides').scrollIntoView({block:'center'})")
     time.sleep(0.2)
