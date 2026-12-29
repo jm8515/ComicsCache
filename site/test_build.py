@@ -1,5 +1,6 @@
 """Tests for site/build.py's release handling. Run with: python3 -m unittest discover -s site"""
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,6 +27,29 @@ SAMPLE = {
 
 PAGE = ("{{#release}}Latest: {{version}}{{/release}}{{^release}}None yet{{/release}} "
         "[apk]({{asset:comicscache-{version}-android.apk}}) [exe]({{asset:Setup-{version}.exe}})")
+
+
+class LetteringTests(unittest.TestCase):
+    def test_lettering_never_matches_its_shadow(self):
+        """The logo and the home page headline draw --accent-primary letters on a --shadow-color shadow."""
+        css = (build.DESIGN / "css/tokens.css").read_text(encoding="utf-8")
+        site = (build.STATIC / "site.css").read_text(encoding="utf-8")
+        themes = {}
+        for selector, body in re.findall(r"([^{}]+)\{([^}]*)\}", css):
+            tokens = dict(re.findall(r"--([\w-]+):\s*([^;]+)", body))
+            for theme in re.findall(r'data-theme="(\w+)"', selector):
+                themes.setdefault(theme, {}).update(tokens)
+
+        def value(theme, token):
+            v = themes[theme].get(token) or themes["light"][token]
+            ref = re.fullmatch(r"var\(--([\w-]+)\)", v.strip())
+            return value(theme, ref[1]) if ref else v.strip().upper()
+
+        self.assertEqual({t for t, _ in build.THEMES}, set(themes))
+        for theme in themes:
+            own = re.search(rf'\[data-theme="{theme}"\] :is\(\.brand,\.hero h1 em\)\{{--shadow-color:var\(--([\w-]+)\)\}}', site)
+            shadow = value(theme, own[1] if own else "shadow-color")
+            self.assertNotEqual(value(theme, "accent-primary"), shadow, theme)
 
 
 class ReleaseTests(unittest.TestCase):
