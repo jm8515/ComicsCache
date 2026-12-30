@@ -253,6 +253,8 @@ outside service or device (no account, hardware or network was available) · ☐
   restarts too, until Automatic is chosen again, and a theme saved by an older version is kept.
 - ☑ ComiDex buttons everywhere: actions in the desktop window and the Android app use one shared button
   (primary, secondary, outline, ink, ghost; ink border, hard shadow, uppercase) instead of text links.
+- ☑ Crisp button labels (December 2026): the desktop window paints a button's words once. It used to paint the larger
+  ones twice, half a pixel apart, which smeared the letters together like a shadow. Tested for every kind and size.
 - ☑ Lighter small button labels (December 2026): small buttons (rows, toolbars, table cells) on the desktop and in
   the Android app use Archivo SemiBold, uppercase with ComiDex's label tracking, instead of heavy display text, which
   was hard to read that small. Regular buttons, the web app's buttons, headings, big numbers and the logo keep

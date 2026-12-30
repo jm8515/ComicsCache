@@ -260,7 +260,8 @@ Fonts (uBlock Origin, Brave, Helium). The files and their licences (SIL OFL 1.1 
 
 Every action is a ComiDex button, never a bare text link: a chunky ink border, a hard ink shadow that grows
 when you hover and drops when you press, and uppercase labels in Bangers. Small buttons (rows, toolbars, table cells) use Archivo SemiBold
-instead, ComiDex's label style, because Bangers is hard to read that small. There are five kinds, the same on every
+instead, ComiDex's label style, because Bangers is hard to read that small. A label is painted once, with no shadow or
+second copy behind the letters. There are five kinds, the same on every
 platform: **primary** (red, the one main action of a screen), **secondary** (yellow, also used while jobs are
 running), **outline** (paper, the everyday button), **ink** (black) and **ghost** (no border). In the desktop
 code they are `DexButton` in `src/ui/buttons.rs`; on Android, `DexButton` in `ui/theme/DexButton.kt`; the web

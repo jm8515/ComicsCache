@@ -190,14 +190,8 @@ impl Widget for DexButton {
             painter.rect_stroke(rect.expand(3.0), radius, Stroke::new(2.0, p.info), StrokeKind::Outside);
         }
         let pos = rect.center() - galley.size() / 2.0;
-        let color = fade(fg);
-        if m.light {
-            painter.galley(pos, galley, color);
-        } else {
-            // Display text is heavy in ComiDex; draw it twice, half a pixel apart, for weight.
-            painter.galley(pos, galley.clone(), color);
-            painter.galley(pos + Vec2::new(0.5, 0.0), galley, color);
-        }
+        // Once only: a second copy, even half a pixel over, fills the gaps between Bangers' letters.
+        painter.galley(pos, galley, fade(fg));
         if enabled {
             resp.on_hover_cursor(egui::CursorIcon::PointingHand)
         } else {
@@ -250,5 +244,32 @@ mod tests {
         let m = metrics(Size::Sm);
         assert_eq!(size.y, m.height + m.shadow);
         assert!(size.x > m.pad_x * 2.0);
+    }
+
+    /// Drawing a label twice, a little apart, to make it bolder fills the gaps between its letters and reads
+    /// as a smeared shadow. Every button paints its words exactly once.
+    #[test]
+    fn every_button_paints_its_label_once() {
+        fn labels(s: &egui::Shape) -> usize {
+            match s {
+                egui::Shape::Text(_) => 1,
+                egui::Shape::Vec(v) => v.iter().map(labels).sum(),
+                _ => 0,
+            }
+        }
+        for size in [Size::Sm, Size::Md] {
+            for v in [Variant::Primary, Variant::Secondary, Variant::Outline, Variant::Ink, Variant::Ghost] {
+                for enabled in [true, false] {
+                    let ctx = egui::Context::default();
+                    ctx.set_fonts(crate::ui::widgets::font_definitions());
+                    let mut out = ctx.run_ui(Default::default(), |ui| {
+                        ui.add_enabled(enabled, DexButton::new(v, "Undo changes").size(size));
+                    });
+                    out.textures_delta.clear();
+                    let n: usize = out.shapes.iter().map(|c| labels(&c.shape)).sum();
+                    assert_eq!(n, 1, "{v:?} {size:?} enabled={enabled}");
+                }
+            }
+        }
     }
 }
